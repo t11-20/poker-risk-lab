@@ -190,9 +190,8 @@ export function evOfCheck(input: { pot: number; equity: number }): EvBreakdown {
     ],
     derivation:
       `EV(check) = equity x pot = ${frac(equity)} x ${chips(pot)} = ${chips(asFreeCall.ev)} chips. ` +
-      'Checking costs nothing and keeps the hand, so it is a call priced at zero: it risks nothing and ' +
-      'still holds a share of what is already in the middle. That share is what folding gives up, which ' +
-      'is why a free check is never worse than a fold.',
+      'Checking is free and keeps your share of what is already in the middle. Folding gives that share ' +
+      'up, so a free check is never worse than a fold.',
     assumptions: [
       ZERO_POINT_NOTE,
       `"Pot" is the ${chips(pot)} in the middle right now. Nothing is added by checking.`,

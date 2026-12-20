@@ -101,22 +101,22 @@ function strings(value: unknown, path: string, out: [string, string][]): [string
 /** "All" and "none" want three or more; two outs are "both" and "neither". Null when the wording fits. */
 function outsOfTwoWording(truth: Truth, prose: string): string | null {
   if (truth.ahead) return null;
-  if (truth.clean + truth.dirty === 2 && truth.dirty > 0 && /counting all of them/u.test(prose)) {
-    return '"counting all of them" with two outs';
+  if (truth.clean + truth.dirty === 2 && truth.dirty > 0 && /counting all \d+/u.test(prose)) {
+    return '"counting all" with two outs';
   }
   if (truth.clean > 0) return null;
   const expected =
     truth.dirty === 2
       ? [
-          /Both your outs are dirty[^.]*counting them would/u,
+          /Both your outs are dirty\. They improve you/u,
           /Neither of these outs is clean/u,
-          /neither of your 2 cards of outs is clean/u,
+          /neither of your 2 outs is clean/u,
         ]
       : truth.dirty > 2
         ? [
-            /of your outs are dirty[^.]*counting all of them/u,
+            /All \d+ of your outs are dirty\. They improve you/u,
             /None of these outs is clean/u,
-            /none of your \d+ cards of outs are clean/u,
+            /none of your \d+ outs is clean/u,
           ]
         : [];
   const missing = expected.find((pattern) => !pattern.test(prose));
@@ -140,7 +140,7 @@ const CHECKS = {
 };
 // On the turn the card counted is the river; on the flop the river is still to come.
 const LATER_CARD =
-  /river a way|draw out on the last card|redraw|take the pot back|card still to come|live to beat|later card/u;
+  /river a way|catch up on the river|redraw|take the pot back|card still to come|a way to beat you|later card/u;
 const NO_LATER_CARD = /the next card is the river|whatever the river is|beats or ties you/u;
 
 const FLOP_SEEDS = { first: 36001, count: 120 };

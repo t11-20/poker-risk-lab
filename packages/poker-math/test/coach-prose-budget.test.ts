@@ -1,7 +1,8 @@
 /**
- * Word ceilings for the Coach prose a reader sees at every decision without opening anything. They hold
- * over every golden view, so a template that grows on one street fails here. Words are whitespace
- * tokens, so "27.8%" and "/" each count as one.
+ * Word ceilings for the Coach prose: what a reader sees at every decision without opening anything, then
+ * what the panel's disclosures hold. They hold over every golden view, so a template that grows on one
+ * street fails here. Words are whitespace tokens, so "27.8%" and "/" each count as one. The outs working
+ * is left out, because a range written out in full is data, not prose.
  */
 
 import assert from 'node:assert/strict';
@@ -25,14 +26,33 @@ interface Budget {
 }
 
 const BUDGETS: readonly Budget[] = [
-  { field: 'potOdds.summary', text: (report) => [report.potOdds.summary ?? ''], total: 60 },
-  { field: 'suggestion.reason', text: (report) => [report.suggestion.reason], total: 60, perSentence: 25 },
-  { field: 'assumptions', text: (report) => report.assumptions, total: 100, perItem: 30 },
+  { field: 'potOdds.summary', text: (report) => [report.potOdds.summary ?? ''], total: 33 },
+  { field: 'suggestion.reason', text: (report) => [report.suggestion.reason], total: 54, perSentence: 19 },
+  { field: 'assumptions', text: (report) => report.assumptions, total: 86, perItem: 29 },
   {
     field: 'uncertainty.summary and limitations',
     text: (report) => [report.uncertainty.summary, ...report.uncertainty.limitations],
-    total: 60,
+    total: 56,
   },
+  {
+    field: 'potOdds.explanation',
+    text: (report) => [report.potOdds.explanation],
+    total: 95,
+    perSentence: 25,
+  },
+  {
+    field: 'stackContext.explanation',
+    text: (report) => [report.stackContext.explanation],
+    total: 113,
+    perSentence: 25,
+  },
+  {
+    field: 'suggestion.whatWouldChangeIt',
+    text: (report) => report.suggestion.whatWouldChangeIt,
+    total: 82,
+    perSentence: 25,
+  },
+  { field: 'teachingNotes', text: (report) => report.teachingNotes, total: 163, perSentence: 25 },
 ];
 
 /** Every way `report` breaks a budget, as sentences a failure can print. */
@@ -74,14 +94,25 @@ for (const { name, report } of PINNED) {
 test('each field padded past its ceiling fails (control)', () => {
   const [first] = PINNED;
   assert.ok(first !== undefined);
-  const padding = Array.from({ length: 61 }, () => 'word').join(' ');
+  const padding = Array.from({ length: 164 }, () => 'word').join(' ');
   const { report } = first;
+  const last = (items: readonly string[]) => [...items.slice(0, -1), `${items.at(-1) ?? ''} ${padding}`];
   const padded: CoachReport = {
     ...report,
-    potOdds: { ...report.potOdds, summary: `${report.potOdds.summary ?? ''} ${padding}` },
-    suggestion: { ...report.suggestion, reason: `${report.suggestion.reason} ${padding}` },
-    assumptions: [...report.assumptions.slice(0, -1), `${report.assumptions.at(-1) ?? ''} ${padding}`],
+    potOdds: {
+      ...report.potOdds,
+      summary: `${report.potOdds.summary ?? ''} ${padding}`,
+      explanation: `${report.potOdds.explanation} ${padding}`,
+    },
+    suggestion: {
+      ...report.suggestion,
+      reason: `${report.suggestion.reason} ${padding}`,
+      whatWouldChangeIt: last(report.suggestion.whatWouldChangeIt),
+    },
+    assumptions: last(report.assumptions),
     uncertainty: { ...report.uncertainty, summary: `${report.uncertainty.summary} ${padding}` },
+    stackContext: { ...report.stackContext, explanation: `${report.stackContext.explanation} ${padding}` },
+    teachingNotes: last(report.teachingNotes),
   };
   const found = overruns(padded);
   for (const budget of BUDGETS) {

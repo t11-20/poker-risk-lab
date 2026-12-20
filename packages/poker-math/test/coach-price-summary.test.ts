@@ -132,7 +132,7 @@ function figuresOf(report: CoachReport): readonly (readonly [string, string, str
   );
   if (behind !== null) {
     // The same figures as the working behind the disclosure, which has its own tests.
-    const said = /the pot you play for is (\d+) and a call needs (\d+(?:\.\d)?)%/u.exec(potOdds.explanation);
+    const said = /If they call too, you play for (\d+) and need (\d+(?:\.\d)?)%/u.exec(potOdds.explanation);
     assert.ok(said !== null, 'the summary names a seat behind that the working does not');
     out.push(['the call then', behind[1] ?? '', String(potOdds.toCall)]);
     // What a call wins excludes the call itself, as "the pot" does in the sentence before it.
@@ -196,7 +196,7 @@ test('a summary that misstates a tile is caught (control)', () => {
 
 test('a pot-by-pot call never compares one share against the price', () => {
   assert.doesNotMatch(POT_BY_POT.potOdds.summary ?? '', /Yours is|%/u);
-  assert.match(POT_BY_POT.potOdds.explanation, /does not price this call/u, 'the working agrees');
+  assert.match(POT_BY_POT.potOdds.explanation, /no single share prices this call/u, 'the working agrees');
 });
 
 test('splitAcrossPots is set exactly where the summary prices pot by pot', () => {

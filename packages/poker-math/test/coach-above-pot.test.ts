@@ -40,9 +40,9 @@ test('a bet reading stops at pot, though the all-in row reads higher on the tabl
   assert.equal(
     report.suggestion.reason,
     'Betting is ahead by 65.0 units over checking. ' +
-      'Betting 1000 shows a higher figure only because every figure here assumes the same hands call at ' +
-      'any size. Past a pot-sized bet, each extra unit then reads as profit, but real opponents fold more ' +
-      'of the hands you beat as the size grows. So the reading goes no higher than a pot-sized bet, or all ' +
+      'Betting 1000 shows a higher figure only because every figure here assumes the same hands call ' +
+      'any size. Then each unit past a pot-sized bet reads as profit. Real opponents fold more ' +
+      'of the hands you beat as bets grow. So the reading stops at a pot-sized bet, or all ' +
       'in when that is at most twice the pot.',
   );
 });
@@ -57,7 +57,7 @@ test('a raise reading stops at the pot after the call', () => {
   assert.match(report.suggestion.reason, /^Raising is ahead by 130\.0 units over calling\. /);
   assert.match(
     report.suggestion.reason,
-    /Raising to 1000 shows a higher figure .* no higher than a pot-sized raise, or all in when/,
+    /Raising to 1000 shows a higher figure .* stops at a pot-sized raise, or all in when/,
   );
 });
 
@@ -82,7 +82,7 @@ test('an all-in of up to twice the pot is the reading, because a pot-sized bet w
     assert.deepEqual(report.suggestion.sizeRange, { min: stack, max: stack }, `all in for ${stack}`);
     assert.match(
       report.suggestion.reason,
-      new RegExp(`Betting ${stack} is more than the pot\\. .* assumes the same hands call at any size`),
+      new RegExp(`Betting ${stack} is more than the pot\\. .* assumes the same hands call any size`),
     );
   }
 });

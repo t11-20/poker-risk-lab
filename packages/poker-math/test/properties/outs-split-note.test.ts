@@ -103,21 +103,18 @@ test(`P12: the clean/dirty note agrees with the cards, never splits a count with
       heroStack: 900,
       bigBlind: 10,
     }).teachingNotes.join('\n');
-    assert.doesNotMatch(notes, /\b1 outs\b|\b1 dirty ones\b|Notice the split: 0 clean/u, context);
-    const split = /Notice the split: (\d+) clean and (\d+) dirty, out of (\d+) outs in total\./u.exec(notes);
-    const allDirty = /Notice that (?:all (\d+) of|both) your outs are dirty\./u.exec(notes);
-    const oneDirty = notes.includes('Notice that your one out is dirty.');
-    const aheadSplit =
-      /Notice the split: (\d+) clean and (\d+) dirty — and notice that neither figure is a number of outs\./u.exec(
-        notes,
-      );
-    const aheadAllDirty =
-      /Notice that (?:all (\d+) cards|both cards) after which you are the favourite are dirty — and notice that the count is not a number of outs\./u.exec(
-        notes,
-      );
-    const aheadOneDirty = notes.includes(
-      'Notice that the one card after which you are the favourite is dirty',
+    assert.doesNotMatch(notes, /\b1 outs\b|\b1 dirty ones\b|split is 0 clean|split into 0 clean/u, context);
+    const split = /Your (\d+) outs split into (\d+) clean and (\d+) dirty\./u.exec(notes);
+    const allDirty = /(?:All (\d+) of|Both) your outs are dirty\./u.exec(notes);
+    const oneDirty = notes.includes('Your one out is dirty.');
+    const aheadSplit = /The split is (\d+) clean and (\d+) dirty, but neither is a number of outs\./u.exec(
+      notes,
     );
+    const aheadAllDirty =
+      /(?:All (\d+) cards|Both cards) after which you are the favourite are dirty\. They are not outs/u.exec(
+        notes,
+      );
+    const aheadOneDirty = notes.includes('The one card after which you are the favourite is dirty');
     const said = [split, allDirty, oneDirty || null, aheadSplit, aheadAllDirty, aheadOneDirty || null].filter(
       (form) => form !== null,
     ).length;
@@ -131,11 +128,8 @@ test(`P12: the clean/dirty note agrees with the cards, never splits a count with
           `${context}: in front, ${truth.clean} clean, ${truth.dirty} dirty: ${notes}`,
         );
         assert.deepEqual(aheadSplit.slice(1).map(Number), [truth.clean, truth.dirty], context);
-        const on = truth.dirty === 1 ? 'on the dirty one' : `on each of the ${truth.dirty} dirty ones`;
-        assert.ok(
-          notes.includes(`${on} a hand the opponent can hold beats or ties you.`),
-          `${context}: ${notes}`,
-        );
+        const on = truth.dirty === 1 ? 'On the dirty one' : `On each of the ${truth.dirty} dirty ones`;
+        assert.ok(notes.includes(`${on}, a hand they can hold beats or ties you.`), `${context}: ${notes}`);
         if (truth.dirty === 1) reach.aheadSplitOneDirty += 1;
         else reach.aheadSplit += 1;
       } else if (truth.dirty === 1) {
@@ -155,7 +149,7 @@ test(`P12: the clean/dirty note agrees with the cards, never splits a count with
       reach.noDirty += 1;
     } else if (truth.clean > 0) {
       assert.ok(split && said === 1, `${context}: ${truth.clean} clean, ${truth.dirty} dirty: ${notes}`);
-      assert.deepEqual(split.slice(1).map(Number), [truth.clean, truth.dirty, truth.clean + truth.dirty]);
+      assert.deepEqual(split.slice(1).map(Number), [truth.clean + truth.dirty, truth.clean, truth.dirty]);
       reach.split += 1;
     } else if (truth.dirty === 1) {
       assert.ok(oneDirty && said === 1, `${context}: one dirty out, told ${JSON.stringify(notes)}`);

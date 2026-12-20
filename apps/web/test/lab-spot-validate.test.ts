@@ -450,8 +450,11 @@ describe('a hero short of the bet', () => {
     assert.ok(Math.abs(report.potOdds.breakEvenEquity - 100 / 300) < 1e-12);
     const equity = report.equity.heroEquity;
     assert.ok(Math.abs(call.ev - (equity * 300 - 100)) < 1e-9, 'EV is against the pot break-even uses');
-    assert.match(report.potOdds.explanation, /You risk 100 to win the 200/u);
-    assert.match(report.potOdds.explanation, /goes back to the bettor uncalled/u);
+    assert.match(report.potOdds.explanation, /Calling costs 100 to win the 200 in the middle/u);
+    assert.match(
+      report.potOdds.explanation,
+      /does not reach 400 of it\. That part of the bet goes back to the bettor\./u,
+    );
   });
 
   it('multiway, counts from each bet only what hero can match', () => {
@@ -459,7 +462,10 @@ describe('a hero short of the bet', () => {
     assert.equal(both.report.potOdds.pot, 300);
     assert.equal(both.report.potOdds.toCall, 100);
     assert.equal(both.report.outOfReach, 'side-pot');
-    assert.match(both.report.potOdds.explanation, /800 of it is a side pot you are not in/u);
+    assert.match(
+      both.report.potOdds.explanation,
+      /does not reach 800 of it\. That is a side pot you are not in\./u,
+    );
     const mixed = priced(short([seat('o1', 'Ledger', '1000', '500'), seat('o2', 'Mira', '60', '60')]));
     assert.equal(mixed.report.potOdds.pot, 260, "100 before, Mira's 60 and 100 of Ledger's 500");
     assert.equal(mixed.report.outOfReach, 'uncalled');

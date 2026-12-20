@@ -54,12 +54,9 @@ test('a fold that only the missing chips of the seat behind decide is low confid
   assert.equal(report.potOdds.breakEvenEquity, 90 / 240);
   assert.equal(report.suggestion.action, 'fold');
   assert.equal(report.suggestion.confidence, 'low');
-  assert.match(report.potOdds.explanation, /There is 1 player after you yet to match the bet/);
-  assert.match(
-    report.potOdds.explanation,
-    /If they call too, the pot you play for is 330 and a call needs 27\.3%/,
-  );
-  assert.match(report.suggestion.reason, /leaves out what the player yet to match the bet would put in/);
+  assert.match(report.potOdds.explanation, /1 player after you has yet to match the bet/);
+  assert.match(report.potOdds.explanation, /If they call too, you play for 330 and need 27\.3%/);
+  assert.match(report.suggestion.reason, /leaves out what the player yet to match the bet would add/);
   assert.ok(
     report.suggestion.whatWouldChangeIt.some((line) => /27\.3%, which your 33\.3% clears/.test(line)),
     report.suggestion.whatWouldChangeIt.join('\n'),
@@ -121,7 +118,7 @@ test('control: a fold that stays a fold when the seat behind calls keeps its con
   assert.equal(report.suggestion.confidence, 'reasonable');
   assert.match(
     report.potOdds.explanation,
-    /There is 1 player after you yet to match the bet/,
+    /1 player after you has yet to match the bet/,
     'the price still names the gap',
   );
   assert.ok(!report.suggestion.whatWouldChangeIt.some((line) => /clears/.test(line)));
@@ -152,9 +149,9 @@ test('live table: first to act five-handed, the price names the three seats yet 
   // 15 in, 10 to call. Two seats owe 10 and the small blind 5: 15 + 10 + 25 = 50, so 10 / 50 = 20%.
   // Four seats act after this one, but the big blind with the option owes nothing.
   assert.equal(report.potOdds.breakEvenEquity, 0.4);
-  assert.match(report.potOdds.explanation, /There are 3 players after you yet to match the bet/);
+  assert.match(report.potOdds.explanation, /3 players after you have yet to match the bet/);
   assert.doesNotMatch(report.potOdds.explanation, /3 players still to act/);
-  assert.match(report.potOdds.explanation, /the pot you play for is 50 and a call needs 20%/);
+  assert.match(report.potOdds.explanation, /you play for 50 and need 20%/);
 });
 
 test('a player behind who can only call all in for less gets no "if they call too" price', () => {

@@ -254,7 +254,7 @@ describe('the Coach in chat', () => {
       assert.doesNotMatch(why, /\bchips?\b/i, why);
       assert.doesNotMatch(why, /Scenario Lab/, why);
     }
-    assert.ok(whys.some((why) => why.includes('units already in the pot are gone either way.')));
+    assert.ok(whys.some((why) => why.includes('Units already in the pot are gone either way.')));
     assert.ok(whys.some((why) => why.includes('/learn has a lesson on fold equity')));
     assert.ok(lessonsInReadingOrder().some((lesson) => lesson.id === 'fold-equity'));
   });

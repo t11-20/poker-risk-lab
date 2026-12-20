@@ -24,7 +24,7 @@ function shallowNote(stack: number, pot: number): string | undefined {
 }
 
 const COMMITS_NOW = 'one more bet commits them';
-const LESS_BEHIND = 'a called pot-sized bet leaves less behind than the pot then holds';
+const LESS_BEHIND = 'a called pot-sized bet leaves less behind than the pot will then hold';
 
 describe('the Coach low-SPR note agrees with the arithmetic of its own band', () => {
   it('example: 250 into 100 leaves 150 behind a pot of 300 after a called pot-sized bet', () => {
