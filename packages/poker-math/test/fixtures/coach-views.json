@@ -758,7 +758,7 @@
           "max": 15
         },
         "confidence": "low",
-        "reason": "Calling is ahead of raising to 30 (both against the hands that call it) by only 0.2 units, under a quarter of a big blind. Treat this as a near tie. Raising to 30 shows more in the table, 17.0 against 13.8, but that figure assumes the weakest 30% of the range folds to it.",
+        "reason": "Calling is ahead of raising to 30 (both against the hands that call it) by only 0.2 units, under a quarter of a big blind. Against those hands it is a near tie. Raising to 30 shows more in the table, 17.0 against 13.8, but that figure assumes the weakest 30% of the range folds to it.",
         "whatWouldChangeIt": [
           "A wider opponent range would raise your equity and can flip a fold into a call.",
           "A narrower, stronger range does the opposite.",

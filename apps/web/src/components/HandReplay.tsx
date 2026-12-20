@@ -27,6 +27,7 @@ import {
   PokerTable,
   type PokerTableProps,
   pluralise,
+  SPLIT_POTS,
   UI_LABELS,
 } from '@prl/ui';
 import { type ReactElement, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -164,6 +165,11 @@ function StepMetrics({ step }: { readonly step: ReplayStep }): ReactElement {
       : analysis.equity.method === 'monte-carlo'
         ? `${pluralise(analysis.equity.trials, 'run')} sampled.`
         : `${pluralise(analysis.equity.trials, 'board')}, every one counted.`;
+  // Equity over every opponent at once is no one pot's share once an all-in for less splits them.
+  const note =
+    method !== undefined && analysis?.potOdds.splitAcrossPots === true
+      ? `${method} ${SPLIT_POTS.equity}`
+      : method;
 
   return (
     <div className="prl-replay__metrics">
@@ -179,7 +185,7 @@ function StepMetrics({ step }: { readonly step: ReplayStep }): ReactElement {
           countUp
           size="md"
           {...(interval === undefined ? {} : { interval })}
-          {...(method === undefined ? {} : { note: method })}
+          {...(note === undefined ? {} : { note })}
         />
       ) : step.decision !== null ? (
         <Metric

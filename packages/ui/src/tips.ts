@@ -58,6 +58,15 @@ export const UI_LABELS = {
   breakEven: 'Share a call needs',
 } as const;
 
+/**
+ * Shown in place of the break-even share and the equity's margin over it when an opponent all in for
+ * less splits the middle (`PotOddsSummary.splitAcrossPots`): each pot then has its own price.
+ */
+export const SPLIT_POTS = {
+  breakEven: 'No single share',
+  equity: 'As if the pots were one.',
+} as const;
+
 /** The tips `@prl/ui` components attach. Keyed by what they sit beside. */
 export const UI_TIPS = {
   sizeButtons: {
@@ -94,22 +103,22 @@ export const UI_TIPS = {
   },
   effectiveStack: {
     term: 'effective stack',
-    text: 'The most you can win or lose this hand, which is the smaller of your stack and the biggest other one.',
+    text: 'The most you can win or lose this hand, the smaller of your stack and the biggest other one.',
   },
   stackToPot: {
     term: 'stack-to-pot ratio',
-    text: 'Your chips left to bet divided by the pot, so a small number means you are close to all in.',
+    text: 'Your chips left to bet divided by the pot, so a small number means you are nearly all in.',
   },
   expectedValue: {
     term: 'expected value',
-    text: 'What a choice wins or loses on average, if you made it in this same spot many times.',
+    text: 'What a choice wins or loses on average over many plays of this same spot.',
   },
   assumedHands: {
     term: 'the assumed hands',
-    text: 'The hands the Coach assumes each opponent could hold, with every one of them counted as equally likely.',
+    text: 'The hands the Coach assumes each opponent could hold, each counted as equally likely.',
   },
   marginOfError: {
     term: 'margin of error',
-    text: 'The true figure sits within this many points of this estimate 19 times in 20.',
+    text: '19 in 20 estimates made this way land within this many points of the true figure.',
   },
 } as const satisfies Readonly<Record<string, TipCopy>>;

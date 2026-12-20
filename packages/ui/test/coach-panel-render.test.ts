@@ -12,7 +12,7 @@ import type { CoachReport } from '@prl/contracts';
 import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { tipSubjectOf } from '../src/tip-state.ts';
-import { UI_LABELS } from '../src/tips.ts';
+import { SPLIT_POTS, UI_LABELS } from '../src/tips.ts';
 import { findAll, hasClass, type MarkupElement, markupTree } from './support/markup-tree.ts';
 import { loadComponent } from './support/render-component.ts';
 
@@ -732,6 +732,48 @@ test('a negative margin over break-even is said to be under it (REGRESSION)', as
   assert.equal(label(await render(priced(0.0616))), 'over break-even');
   // Rounds to 0.0 points, which the metric renders flat: neither over nor under.
   assert.equal(label(await render(priced(-0.0004))), 'at break-even');
+});
+
+/** The equity and price sections' text, tags stripped, as a learner reads the two tiles. */
+async function tilesOf(report: CoachReport): Promise<{ equity: string; price: string }> {
+  const tree = markupTree(await render(report));
+  const text = (className: string): string => {
+    const [section] = findAll(tree, (element) => hasClass(element, className));
+    assert.ok(section !== undefined, `${className} renders`);
+    return section.inner.replace(/<[^>]*>/gu, ' ').replace(/\s+/gu, ' ');
+  };
+  return { equity: text('prl-coach__section--equity'), price: text('prl-coach__section--price') };
+}
+
+/** An opponent all in for less: the share and margin the report carries price no single pot. */
+const SPLIT: CoachReport = {
+  ...NINE_OUT_DRAW,
+  potOdds: {
+    ...NINE_OUT_DRAW.potOdds,
+    splitAcrossPots: true,
+    summary:
+      'Calling costs 50. An opponent all in for less splits the middle into separate pots, so no single ' +
+      'share prices this call. The call row prices each pot.',
+  },
+};
+
+test('separate pots show no single share and no margin over it', async () => {
+  const { equity, price } = await tilesOf(SPLIT);
+  assert.ok(price.includes(SPLIT_POTS.breakEven), price);
+  assert.doesNotMatch(price, /33\.3/u, 'the break-even share is not printed');
+  assert.ok(equity.includes(SPLIT_POTS.equity), equity);
+  assert.doesNotMatch(equity, /break-even|points/u, 'no margin over break-even');
+});
+
+test('a single pot, and an older report without the field, keep the share and the margin', async () => {
+  assert.equal('splitAcrossPots' in NINE_OUT_DRAW.potOdds, false, 'the fixture is an older report');
+  for (const report of [NINE_OUT_DRAW, { ...NINE_OUT_DRAW, potOdds: { ...NINE_OUT_DRAW.potOdds } }]) {
+    const { equity, price } = await tilesOf(report);
+    assert.match(price, /33\.3/u);
+    assert.ok(!price.includes(SPLIT_POTS.breakEven));
+    assert.match(equity, /6\.2 points over break-even/u);
+    assert.ok(!equity.includes(SPLIT_POTS.equity));
+  }
 });
 
 /** The Outs section's text, tags stripped, so a reason is read as the learner reads it. */

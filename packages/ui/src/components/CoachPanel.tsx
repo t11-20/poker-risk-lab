@@ -65,7 +65,7 @@ import {
   isProbabilityPoints,
   NOT_A_PROBABILITY,
 } from '../probability.ts';
-import { UI_LABELS, UI_TIPS } from '../tips.ts';
+import { SPLIT_POTS, UI_LABELS, UI_TIPS } from '../tips.ts';
 import { AssumptionList } from './AssumptionList.tsx';
 import { Callout } from './Callout.tsx';
 import { Chip } from './Chip.tsx';
@@ -275,6 +275,8 @@ interface EquitySectionProps {
   readonly interval: string | null;
   /** Equity minus break-even, as a fraction (§6.5). */
   readonly surplus: number;
+  /** No single break-even, so no margin over it either. */
+  readonly splitAcrossPots: boolean;
 }
 
 /**
@@ -286,7 +288,7 @@ function surplusPreposition(surplus: number): 'over' | 'under' | 'at' {
   return surplus > 0 ? 'over' : 'under';
 }
 
-function EquitySection({ id, equity, interval, surplus }: EquitySectionProps): ReactElement {
+function EquitySection({ id, equity, interval, surplus, splitAcrossPots }: EquitySectionProps): ReactElement {
   const method = METHOD_CHIP[equity.method];
   const intervalProps = interval === null ? {} : { interval };
 
@@ -294,9 +296,11 @@ function EquitySection({ id, equity, interval, surplus }: EquitySectionProps): R
    * Rule 5 for the delta. A difference of probabilities is legitimately negative, so it uses
    * `isProbabilityDifference`. Checked apart from the equity, so one bad delta keeps the headline.
    */
-  const deltaProps = isProbabilityDifference(surplus)
-    ? { delta: { value: surplus, label: `${surplusPreposition(surplus)} break-even` } }
-    : {};
+  const deltaProps = splitAcrossPots
+    ? { note: SPLIT_POTS.equity }
+    : isProbabilityDifference(surplus)
+      ? { delta: { value: surplus, label: `${surplusPreposition(surplus)} break-even` } }
+      : {};
 
   return (
     // Both tips in the head explain the share below it, so the whole section is their subject.
@@ -368,7 +372,9 @@ function PriceSection({
           moves with the price, so counting it would announce the same event a fourth time. No note: its
           tip and the summary under this section already say what break-even means.
         */}
-        {isProbabilityFraction(potOdds.breakEvenEquity) ? (
+        {potOdds.splitAcrossPots === true ? (
+          <StatTile label={UI_LABELS.breakEven} tip={UI_TIPS.breakEven} value={SPLIT_POTS.breakEven} />
+        ) : isProbabilityFraction(potOdds.breakEvenEquity) ? (
           <Metric
             label={UI_LABELS.breakEven}
             tip={UI_TIPS.breakEven}
@@ -771,6 +777,7 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
           equity={equity}
           interval={intervalText}
           surplus={report.potOdds.equitySurplus}
+          splitAcrossPots={report.potOdds.splitAcrossPots === true}
         />
         <PriceSection
           id={ids.price}

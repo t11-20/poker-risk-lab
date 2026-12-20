@@ -682,6 +682,7 @@ function buildPotOddsSummary(
     breakEvenEquity: odds.breakEvenEquity,
     oddsRatio: odds.oddsRatio,
     equitySurplus: heroEquity - odds.breakEvenEquity,
+    ...(pricedPotByPot ? { splitAcrossPots: true as const } : {}),
     summary: priceSummary(
       pot,
       contestablePot,
@@ -694,7 +695,7 @@ function buildPotOddsSummary(
     explanation:
       toCall === 0
         ? 'Nothing to call, so there is no price to beat — checking keeps you in for free.'
-        : `${odds.explanation} ${gap}${behind === null ? '' : theyCallSentence(behind)}${outOfReachNote(pot, contestablePot, toCall, outOfReach)}`,
+        : `${pricedPotByPot ? `Calling costs ${chips(toCall)} into the ${chips(contestablePot)} in the middle.` : odds.explanation} ${gap}${behind === null ? '' : theyCallSentence(behind)}${outOfReachNote(pot, contestablePot, toCall, outOfReach)}`,
   };
 }
 
@@ -1865,7 +1866,7 @@ function buildSuggestion(
       : openBehind !== null
         ? `${ahead} The price leaves out what ${yetToMatch(openBehind)} would put in, so treat this as close.`
         : confidence === 'low' && smallMargin
-          ? `${actionWord} is ahead of ${rivalName} by ${onlyUnits(margin)}, under a quarter of a big blind. Treat this as a near tie.`
+          ? `${actionWord} is ahead of ${rivalName} by ${onlyUnits(margin)}, under a quarter of a big blind. ${nearTie(rival)}`
           : confidence === 'low' && overtaker !== undefined
             ? `${ahead} Your share is sampled to ±${intervalPoints.toFixed(2)} points, and at the ${overtaker.end} end ${nameOfRival(overtaker)} is ahead by ${overtaker.ahead.toFixed(1)} units, so treat this as close.`
             : ahead;
@@ -1885,6 +1886,11 @@ function buildSuggestion(
     reason,
     whatWouldChangeIt,
   };
+}
+
+/** A tie measured against the hands that call holds only against them, so it says so. */
+function nearTie(rival: { readonly byCallers?: boolean } | undefined): string {
+  return rival?.byCallers === true ? 'Against those hands it is a near tie.' : 'Treat this as a near tie.';
 }
 
 /** Each limitation is a thing not counted, read after "Not counted:", so none is a sentence of its own. */
@@ -2051,9 +2057,11 @@ function buildTeachingNotes(
     const beyondReach = input.pot - input.contestablePot;
     // Only where the pots differ, so ordinary spots carry no qualification.
     const againstWhat = beyondReach > 0 ? ` on the ${chips(potOddsSummary.pot)} you can win` : '';
-    notes.push(
-      `The pot is laying you ${potOddsSummary.oddsRatio.toFixed(1)} to 1${againstWhat}, so you need ${(potOddsSummary.breakEvenEquity * 100).toFixed(1)}% to break even on a call. That number depends only on the price — not on your cards.`,
-    );
+    // Separate pots have no single break-even share, and the price section already says so.
+    if (potOddsSummary.splitAcrossPots !== true)
+      notes.push(
+        `The pot is laying you ${potOddsSummary.oddsRatio.toFixed(1)} to 1${againstWhat}, so you need ${(potOddsSummary.breakEvenEquity * 100).toFixed(1)}% to break even on a call. That number depends only on the price — not on your cards.`,
+      );
     if (beyondReach > 0) {
       const goesTo =
         outOfReachOf(input) === 'uncalled'
@@ -2104,7 +2112,12 @@ function buildTeachingNotes(
   }
   // Keyed to hero's equity under 50%, the only case where a profitable call loses more often than it
   // wins. Keyed to `equitySurplus > 0` alone, it was false on 15 of the 23 Lab scenarios it fired on.
-  if (potOddsSummary.equitySurplus > 0 && potOddsSummary.toCall > 0 && equitySummary.heroEquity < 0.5) {
+  if (
+    potOddsSummary.equitySurplus > 0 &&
+    potOddsSummary.toCall > 0 &&
+    potOddsSummary.splitAcrossPots !== true &&
+    equitySummary.heroEquity < 0.5
+  ) {
     notes.push(
       'A profitable call can still lose more often than it wins: you are under 50% here and the price is lower than that. Losing this hand would not make the call wrong.',
     );
@@ -2354,6 +2367,9 @@ export function summariseCoachReport(report: CoachReport): string {
     report.equity.confidenceHalfWidthPoints === null
       ? ' (exact)'
       : ` (±${report.equity.confidenceHalfWidthPoints.toFixed(2)}pts)`;
-  const needs = report.toCall > 0 ? `, needs ${(report.potOdds.breakEvenEquity * 100).toFixed(1)}%` : '';
+  const needs =
+    report.toCall > 0 && report.potOdds.splitAcrossPots !== true
+      ? `, needs ${(report.potOdds.breakEvenEquity * 100).toFixed(1)}%`
+      : '';
   return `${equityText}${interval}${needs} → suggests ${report.suggestion.action} (${report.suggestion.confidence} confidence)`;
 }
