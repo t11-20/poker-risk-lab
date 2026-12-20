@@ -2578,7 +2578,7 @@ test('what the glossary says about seats, blinds, checking and the outs bars is 
     ],
     [
       'the clean bar negated',
-      rewriteOnce('you are at or above 90%', 'you are not at or above 90%'),
+      rewriteOnce('winning is at or above 90%', 'winning is not at or above 90%'),
       /says "not" outside its claim/,
     ],
     [

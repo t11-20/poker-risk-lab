@@ -199,7 +199,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Clean out',
     short: 'a card that wins you the hand and keeps you ahead',
     definition:
-      "A card after which you are at or above 90% against the hand you assume. The 90% line is this lab's, not poker's. Only these make a price comparison safe.",
+      "A card after which your chance of winning is at or above 90% against the assumed hand. The 90% line is this lab's. Only these make a price comparison safe.",
     topics: ['hand-reading-and-outs'],
     seeAlso: ['outs', 'dirty-out', 'blocker', 'nuts'],
   },
@@ -668,7 +668,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Reverse implied odds',
     short: 'units you expect to lose later with a second-best hand',
     definition:
-      'Units you expect to lose when second best. You hit and pay off better hands, or keep paying while beaten. It can make a cheap call wrong.',
+      'Units you expect to lose on later bets when second best. You hit and pay off better hands. It can make a cheap call wrong.',
     topics: ['pot-odds-and-ev', 'hand-reading-and-outs'],
     seeAlso: ['implied-odds', 'dirty-out', 'dominated-hand', 'counterfeit'],
   },

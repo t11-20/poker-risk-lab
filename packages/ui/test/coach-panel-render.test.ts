@@ -366,7 +366,7 @@ test('a hand already in front is not given an outs count', async () => {
 
   assert.ok(
     markup.includes(
-      'An out is a card that rescues a hand that is behind. Your hand is not behind on this board',
+      'An out is a card that rescues a hand that is behind. Yours is not behind',
     ),
     'the refusal has to carry its reason, exactly as the rule-of-thumb refusal does',
   );
@@ -386,7 +386,7 @@ test('a hand behind on the board keeps its outs count even as the favourite', as
     },
   });
   assert.ok(favourite.includes('Outs — 9 cards in total'), 'the count is decided by the board, not 50%');
-  assert.ok(!favourite.includes('not behind on this board'), 'and nothing says it is not behind');
+  assert.ok(!favourite.includes('Yours is not behind'), 'and nothing says it is not behind');
 });
 
 test('a report without the field neither sums outs nor says the hand is not behind', async () => {
@@ -396,7 +396,7 @@ test('a report without the field neither sums outs nor says the hand is not behi
   const { behindNow: _unknown, ...stale } = outs;
   const markup = await render({ ...NINE_OUT_DRAW, outs: stale as unknown as CoachReport['outs'] });
   assert.ok(markup.includes('Outs — no outs count for this spot'), 'no sum is published as outs');
-  assert.ok(!markup.includes('not behind on this board'), 'and no standing is asserted');
+  assert.ok(!markup.includes('Yours is not behind'), 'and no standing is asserted');
 });
 
 test('on the turn the dirty bucket does not promise a card after the river', async () => {
@@ -469,7 +469,7 @@ test('a count of zero outs says which of three things it means', async () => {
       'drawing dead',
       noOuts('turn', 0, 0, 0),
       'Outs — none, you are drawing dead',
-      'No card that can still come wins or splits this pot for you',
+      'No card that can come wins or splits this pot for you',
     ],
     // As Ks on Qc 7c 2h against Ac Kc: a tie unless the opponent's fifth club comes, (36/45)(35/44) = 63.6%.
     [

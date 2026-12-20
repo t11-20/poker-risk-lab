@@ -70,7 +70,7 @@ export const UI_TIPS = {
   },
   stackAfter: {
     term: 'stack after',
-    text: 'The chips you would have left in front of you once this amount goes in.',
+    text: 'The chips you would have left once this amount goes in.',
   },
   equity: {
     term: 'equity',
@@ -86,7 +86,7 @@ export const UI_TIPS = {
   },
   breakEven: {
     term: 'break-even equity',
-    text: 'The average share of the pot a call needs to pay for itself, so a bigger share wins chips over time.',
+    text: 'The average share of the pot a call needs to pay for itself.',
   },
   potOdds: {
     term: 'pot odds',

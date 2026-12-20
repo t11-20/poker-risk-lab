@@ -204,7 +204,7 @@ function outsWithheldProse(reason: OutsWithheld | null, opponents: number): stri
 const NO_OUTS_TEXT: Readonly<Record<NoOuts, { readonly heading: string; readonly lead: string }>> = {
   'drawing-dead': {
     heading: 'Outs — none, you are drawing dead',
-    lead: 'No card that can still come wins or splits this pot for you against the range assumed below.',
+    lead: 'No card that can come wins or splits this pot for you against the range assumed below.',
   },
   'split-at-best': {
     heading: 'Outs — none, a split is the best you can make',
@@ -256,9 +256,8 @@ function OutsSection({ outs, equity, street, opponents }: OutsSectionProps): Rea
           <>
             {standing === 'not-behind' ? (
               <p className="prl-coach__prose">
-                An out is a card that rescues a hand that is behind. Your hand is not behind on this board, so
-                there are no outs to count. The two numbers above are the cards after which you are the
-                favourite.
+                An out is a card that rescues a hand that is behind. Yours is not behind, so there are no outs
+                to count. The two numbers above are the cards that leave you the favourite.
               </p>
             ) : null}
             <p className="prl-coach__prose">{outs.explanation}</p>
