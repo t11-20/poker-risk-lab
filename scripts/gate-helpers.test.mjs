@@ -349,7 +349,9 @@ describe('Chrome, as each gate launches it', () => {
   const ROWS = [
     {
       script: 'ax-tree-audit.mjs',
-      args: (url) => ['--base-url', url, '--no-assertions'],
+      // A journey with no offline route: the review journey makes the gate refuse a busy :3459, which a
+      // running test:ax holds, and otherwise start a web app there.
+      args: (url) => ['--base-url', url, '--no-assertions', '--journeys', 'learn'],
       port: () => 0,
       freshProfile: 'prl-ax-tree-audit-',
       flags: ['--window-size=1440,900'],
@@ -392,6 +394,7 @@ describe('Chrome, as each gate launches it', () => {
         PRL_FAKE_CHROME_LOG: LOG,
       });
       const port = row.port(run.pid);
+      assert.ok(existsSync(LOG), `Chrome was never launched:\n${run.output}`);
       const launches = readFileSync(LOG, 'utf8').trim().split('\n').map(JSON.parse);
       assert.equal(launches.length, 1, `Chrome was launched ${launches.length} times`);
       const [argv] = launches;
