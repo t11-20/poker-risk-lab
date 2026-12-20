@@ -39,7 +39,7 @@ export const METHOD_CHIP: Readonly<
 
 /**
  * Both figures are range-checked again here (`../probability.ts`), because a `level` of 1.6 renders as
- * a 160% confidence interval. A refused interval never falls back to the no-sampling-error sentence,
+ * a 160% confidence interval. A refused interval never falls back to the no-margin sentence,
  * which would be a stronger claim.
  */
 function intervalSentence(note: UncertaintyNoteData): string {
@@ -57,7 +57,7 @@ function intervalSentence(note: UncertaintyNoteData): string {
     );
   }
   if (note.method === 'exact-enumeration') {
-    // Labelled like the sampled line, because the summary above it already says "no sampling error".
+    // Labelled like the sampled line, so an exact figure reads as having no margin, not an unreported one.
     return 'Margin of error: none. Every possible deal was counted.';
   }
   return 'This figure was sampled but no interval was reported with it, so treat it as approximate rather than precise.';

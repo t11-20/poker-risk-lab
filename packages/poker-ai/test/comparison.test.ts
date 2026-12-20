@@ -72,6 +72,7 @@ function coachReport(options: {
       options.outsCards === undefined
         ? null
         : {
+            behindNow: true,
             clean: options.outsCards.length,
             dirty: 0,
             total: options.outsCards.length,

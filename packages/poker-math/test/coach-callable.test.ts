@@ -149,7 +149,7 @@ test('control: an uncalled size within a big blind of the capped ones still wide
 });
 
 test('a hand with no outs at all is not told that none of its 0 outs is clean', () => {
-  // AsKs against AcKc on Qc 7c 2h 9d: every river chops or loses, so there is no out to count.
+  // AsKs against AcKc on Qc 7c 2h 9d ties now: every river chops or loses, so there is no out to count.
   const report = buildCoachReport(
     setVersusDraw({
       heroCards: parseCards('As Ks'),
@@ -160,7 +160,8 @@ test('a hand with no outs at all is not told that none of its 0 outs is clean', 
   );
   const said = JSON.stringify(report);
   assert.doesNotMatch(said, /none of your 0 cards/u);
-  assert.match(said, /No rule-of-2-and-4 figure here: no card that can come puts you in front/u);
+  assert.match(said, /No rule-of-2-and-4 figure here, deliberately: your hand is not behind on this board/u);
+  assert.doesNotMatch(said, /already ahead/u, 'a hand that only ties is not ahead');
 });
 
 test('with no equity when called, the half-pot line is the bet / (pot + bet) figure and says so once', () => {

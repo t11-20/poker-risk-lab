@@ -10,7 +10,7 @@ import { type Card, cardsToString } from '@prl/poker-engine';
 import { buildCoachReport } from '../../src/coach.ts';
 import { computeOuts } from '../../src/outs.ts';
 import { type Combo, exactRange, type ParsedRange } from '../../src/ranges.ts';
-import { shares, showdownScores, shuffledDeck, stub } from './showdown-oracle.ts';
+import { aheadOnBoard, shares, showdownScores, shuffledDeck, stub } from './showdown-oracle.ts';
 
 interface Truth {
   readonly considered: number;
@@ -61,25 +61,7 @@ function truthOf(
     if (equity >= 0.9) clean += 1;
     else if (equity > 0.5) dirty += 1;
   }
-  // Equity now: each villain hand equally likely, then every run-out it leaves.
-  let now = 0;
-  for (const villain of villains) {
-    const left = stub([...board, ...hero, ...villain]);
-    if (board.length === 4) {
-      now += left.reduce((sum, river) => sum + heroShare([...board, river], hero, villain), 0) / left.length;
-    } else {
-      let pairs = 0;
-      let sum = 0;
-      for (let i = 0; i < left.length; i += 1) {
-        for (let j = i + 1; j < left.length; j += 1) {
-          sum += runout(villain, left[i] as Card, left[j] as Card);
-          pairs += 1;
-        }
-      }
-      now += sum / pairs;
-    }
-  }
-  return { considered: unseen.length, clean, dirty, ahead: now / villains.length >= 0.5 };
+  return { considered: unseen.length, clean, dirty, ahead: aheadOnBoard(board, hero, villains) };
 }
 
 const COUNT_SENTENCE =

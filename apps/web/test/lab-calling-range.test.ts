@@ -70,24 +70,27 @@ describe('the Lab reads a bet or raise against what continues', () => {
       ),
     );
     for (const [id, set, reading] of [
-      ['rk-counting-the-combos-that-beat-you', 560, 'calling'],
-      ['rk-a-right-call-that-usually-loses', 125, 'calling'],
-      ['eq-implied-odds-deep-stacks-turn', 240, 'folding'],
+      ['rk-counting-the-combos-that-beat-you', 560, 'call'],
+      ['rk-a-right-call-that-usually-loses', 125, 'call'],
+      ['eq-implied-odds-deep-stacks-turn', 240, 'fold'],
     ] as const) {
-      const report = buildCoachReport(inputOf(id));
+      const input = inputOf(id);
+      const report = buildCoachReport(input);
       const row = report.candidates.find((c) => c.action === 'raise' && c.to === set);
+      const read = report.candidates.find((c) => c.action === reading);
       assert.ok(row?.continuingShare !== undefined, `${id}: the premise: ${set} is priced narrowed`);
-      const worth =
-        reading === 'folding'
-          ? 'it loses \\d+\\.\\d units, where folding loses nothing'
-          : `it is worth -?\\d+\\.\\d units, behind calling's \\d+\\.\\d`;
-      assert.match(
-        report.suggestion.reason,
-        new RegExp(
-          `Raising to ${set} looks better only because it assumes the weakest ${whole(1 - row.continuingShare)} of the range folds to it, which is a guess\\. Called only by the strongest ${whole(row.continuingShare)}, ${worth}\\.$`,
-        ),
-        id,
-      );
+      assert.ok(read !== undefined, `${id}: the reading's row`);
+      // Heads-up, one pot: the raise called by every hand, worked here without the Coach.
+      const final = input.contestablePot + input.toCall + 2 * (row.cost - input.toCall);
+      const byAll = report.equity.heroEquity * final - row.cost;
+      const folds = `the weakest ${whole(1 - row.continuingShare)} of the range folds to it`;
+      // "Only because" of the folds is true only where every hand calling would leave it behind too.
+      const said =
+        byAll < read.ev
+          ? `Raising to ${set} looks better only because it assumes ${folds}, which is a guess.`
+          : `Raising to ${set} shows more in the table, ${row.ev.toFixed(1)} against ${read.ev.toFixed(1)}, but that figure assumes ${folds}.`;
+      assert.match(report.suggestion.reason, new RegExp(`${said}$`), id);
+      assert.doesNotMatch(report.suggestion.reason, /Called only by the strongest/u, id);
     }
   });
 

@@ -4,8 +4,8 @@
  * clean is equityAfter >= cleanThreshold (0.90), dirty is > aheadThreshold (0.50), neutral is the rest.
  * The thresholds are a modelling choice, so they are parameters and every result names them.
  * Only the next card counts as an out. Equity is exact, from one enumeration of every run-out.
- * A hand already in front has no outs count, so the result carries `refusal` and its sentences stop
- * saying "outs". `totalOuts` stays clean + dirty, because zero would read as drawing dead.
+ * A hand not behind on the board as it stands has no outs count, so the result carries `refusal` and
+ * its sentences stop saying "outs". `totalOuts` stays clean + dirty, because zero would read as drawing dead.
  */
 
 import {
@@ -37,18 +37,28 @@ export type OutClassification = 'clean' | 'dirty' | 'neutral';
  */
 export type OutsCountRefusal = {
   readonly kind: 'already-ahead';
-  /** Hero's equity before any card arrives, the figure that cleared the bar. */
+  /** Hero's equity before any card arrives. Not the test: a hand can be behind now and still the favourite. */
   readonly equityNow: number;
-  /** The equity a card has to beat to count as an out at all. */
-  readonly threshold: number;
+  /** The opponent's combinations hero's made hand beats, and ties, on the board as it stands. */
+  readonly beaten: number;
+  readonly tied: number;
+  readonly combos: number;
 };
 
 /**
- * The one definition of "this spot has no outs to count". It uses the same `aheadThreshold` a card
- * is judged by, because two bars let the panel say 100% to win and 45 outs at once.
+ * The one definition of "this spot has no outs to count": hero's made hand beats or ties at least half
+ * of the opponent's combinations now. Equity cannot decide it, because jack high against aces is 56%.
+ * `kind` keeps its name for the contract, though a hand that only ties is not behind rather than ahead.
  */
-export function outsCountRefusalFor(equityNow: number, aheadThreshold: number): OutsCountRefusal | null {
-  if (equityNow >= aheadThreshold) return { kind: 'already-ahead', equityNow, threshold: aheadThreshold };
+export function outsCountRefusalFor(
+  beaten: number,
+  tied: number,
+  combos: number,
+  equityNow: number,
+): OutsCountRefusal | null {
+  if (combos > 0 && 2 * (beaten + tied) >= combos) {
+    return { kind: 'already-ahead', equityNow, beaten, tied, combos };
+  }
   return null;
 }
 
@@ -505,24 +515,26 @@ function describeOpponent(opponent: ParsedRange, legal: readonly Combo[]): strin
   return `"${opponent.notation}" (${pluralCombos(legal.length)} still possible)`;
 }
 
-/**
- * The sentence that explains the refusal. It must return non-null for exactly the spots
- * `outsCountRefusalFor` refuses, `equityNow >= aheadThreshold`.
- */
-function alreadyAheadNote(equityNow: number, cleanThreshold: number, aheadThreshold: number): string | null {
-  if (equityNow >= cleanThreshold) {
-    return (
-      'You are already at or above the clean threshold before any card arrives, so this is not a drawing ' +
-      'spot: the counts are cards that keep you in front, not cards that rescue the hand'
-    );
+/** Non-null exactly where `refusal` is set, or where hero is behind now and still the favourite. */
+function standingNote(
+  refusal: OutsCountRefusal | null,
+  equityNow: number,
+  aheadThreshold: number,
+): string | null {
+  if (refusal !== null) {
+    // "Ahead" only when it beats, not ties, at least half: a hand that chops now is not ahead.
+    const ahead = 2 * refusal.beaten >= refusal.combos;
+    const verb = ahead ? 'beats' : 'beats or ties';
+    const what =
+      refusal.combos === 1
+        ? 'theirs'
+        : `${ahead ? refusal.beaten : refusal.beaten + refusal.tied} of the ${refusal.combos} combinations`;
+    const standing = ahead ? 'you are already ahead' : 'you are not behind';
+    const counted = aheadThreshold >= 0.5 ? 'after which you are the favourite' : 'that clear the bars above';
+    return `Your hand ${verb} ${what} now, so ${standing} and not drawing: the counts are cards ${counted}, not cards that rescue the hand`;
   }
-  if (equityNow >= aheadThreshold) {
-    return (
-      'You are already in front before any card arrives — your equity now is above the same threshold a ' +
-      'card has to clear to count as an out — so read the counts as cards that keep you ahead rather than ' +
-      'as the size of a draw'
-    );
-  }
+  // Strictly over a half, since "favourite" is false at an even chance.
+  if (equityNow > 0.5) return 'You are behind now, but the favourite with the cards still to come';
   return null;
 }
 
@@ -574,7 +586,7 @@ function buildExplanation(args: {
       `means above ${formatPercent(args.aheadThreshold)} but below ${formatPercent(args.cleanThreshold)}` +
       (args.aheadThreshold >= 0.5 ? ', so a card that only splits the pot is not an out' : ''),
   ];
-  const ahead = alreadyAheadNote(args.equityNow, args.cleanThreshold, args.aheadThreshold);
+  const ahead = standingNote(args.refusal, args.equityNow, args.aheadThreshold);
   if (ahead !== null) sentences.push(ahead);
   return `${sentences.join('. ')}.`;
 }
@@ -593,6 +605,7 @@ function buildAssumptions(args: {
   readonly cleanThreshold: number;
   readonly aheadThreshold: number;
   readonly equityNow: number;
+  readonly refusal: OutsCountRefusal | null;
   readonly skipped: readonly string[];
 }): string[] {
   const notes: string[] = [];
@@ -632,7 +645,7 @@ function buildAssumptions(args: {
       `${args.skipped.length} ${cards} (${args.skipped.join(', ')}) ${args.skipped.length === 1 ? 'is' : 'are'} left out of the count because the opponent's range cannot exist behind ${args.skipped.length === 1 ? 'it' : 'them'}: every combination the range has left uses that card.`,
     );
   }
-  const ahead = alreadyAheadNote(args.equityNow, args.cleanThreshold, args.aheadThreshold);
+  const ahead = standingNote(args.refusal, args.equityNow, args.aheadThreshold);
   if (ahead !== null) notes.push(`${ahead}.`);
   return notes;
 }
@@ -692,8 +705,8 @@ export function computeOuts(input: OutsInput): OutsResult {
   const dirty = sorted.filter((outcome) => outcome.classification === 'dirty');
   const neutral = sorted.filter((outcome) => outcome.classification === 'neutral');
 
-  // Decided once and carried on the result, so no consumer re-tests the equity against another bar.
-  const refusal = outsCountRefusalFor(equities.now, aheadThreshold);
+  // Decided once and carried on the result, so no consumer re-decides "ahead" from the equity.
+  const refusal = outsCountRefusalFor(standingNow.ahead, standingNow.tied, standingNow.combos, equities.now);
 
   const explanation = buildExplanation({
     heroCards,
@@ -728,6 +741,7 @@ export function computeOuts(input: OutsInput): OutsResult {
       cleanThreshold,
       aheadThreshold,
       equityNow: equities.now,
+      refusal,
       skipped,
     }),
     method: 'exact-per-card',

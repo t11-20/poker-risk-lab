@@ -26,6 +26,7 @@ import { sprBandFor } from '../../src/spr-band.ts';
 import { stackToPotRatio } from '../../src/stacks.ts';
 import {
   aggressionValue,
+  aheadOnBoard,
   callValue,
   hitChance,
   seeded,
@@ -269,7 +270,11 @@ function expectOutsByShowdown(spec: EquitySpec, context: string) {
   }
   assert.equal(outs.totalOuts, tally.wins, context);
   near(outs.equityNow, trialShare / 44, `${context}, equity before the river`);
-  assert.equal(outs.refusal === null, trialShare / 44 < 0.5, `${context}, already ahead`);
+  assert.equal(
+    outs.refusal !== null,
+    aheadOnBoard(spec.board, hero.range.combos[0], [villain.range.combos[0] ?? []]),
+    `${context}, already ahead`,
+  );
   return { outs, tally };
 }
 

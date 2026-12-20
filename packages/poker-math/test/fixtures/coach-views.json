@@ -352,7 +352,7 @@
         "whatWouldChangeIt": [
           "Nothing about the opponent range can make folding better than this: checking costs nothing and keeps the hand, so it is never behind a fold. What the range changes is whether betting would beat checking.",
           "The equity figure is sampled, ±1.62 points at 95% confidence. A close decision could sit either side of that.",
-          "The gap to raising to 20 (if always called) is only 6.7 units, well under a big blind — this is close to indifferent."
+          "The gap to raising to 20 (if always called) is only 6.7 units, under a big blind — this is close to indifferent."
         ]
       },
       "stackContext": {
@@ -364,7 +364,7 @@
       "assumptions": [
         "Your share assumes no more betting from here to the showdown.",
         "You hold exactly Jh4h.",
-        "Seat 1, Seat 2, Seat 4 and Seat 5 each hold one of 500 starting hands from the strongest 40%, each equally likely.",
+        "Seat 1, Seat 2, Seat 4 and Seat 5 each hold one of 500 two-card combinations from the strongest 40%, each equally likely.",
         "Bet and raise figures assume everyone else folds to them 35% of the time. That is a guess, not a measurement. You can change it in the Scenario Lab.",
         "Each choice is compared with folding, which counts as zero because units already in the pot are gone either way."
       ],
@@ -378,7 +378,7 @@
         "limitations": [
           "Betting on later rounds, and what you could win or lose there.",
           "How opponents really play: here every hand they could hold counts the same.",
-          "Your share assumes every opponent stays to the end, which overstates your risk when some would fold."
+          "Folds before the showdown, since your share assumes every opponent stays to the end."
         ]
       },
       "teachingNotes": [
@@ -598,6 +598,7 @@
       "potTotal": 35,
       "toCall": 15,
       "outs": {
+        "behindNow": false,
         "clean": 2,
         "dirty": 37,
         "total": 39,
@@ -641,7 +642,7 @@
           "9h",
           "9d"
         ],
-        "explanation": "On 7h Qd 9c you hold Th 7d — a pair of sevens, queen kicker — for 58% equity against \"AA, KK, QQ, JJ, TT, 99, 88, AKs, AQs, 77, AKo, AJs, ATs, AQo, 66, AJo, KQs, ATo, KJs, A9s, KTs, A8s, KQo, A7s, 55, A9o, KJo, QJs, KTo, K9s, A6s, A5s, QTs, A8o, A4s, A7o, QJo, A3s, JTs, K8s, K7s, K9o, A6o, Q9s, 44, A5o, QTo, A2s, K6s, A4o, K5s, A3o, Q8s, K8o, J9s, JTo, K7o, Q9o, K4s, A2o, Q7s, K6o, K3s, 33, J8s, T9s, Q6s, Q8o, K5o, K2s, Q5s, J9o, J7s, K4o\" (444 combinations still possible). Of the 47 cards that can come next, 2 are clean and 37 are dirty — but none of them is an out and there is no outs count here, deliberately: an out is a card that rescues a hand that is behind, and yours is not behind. Clean means your equity after that card is at least 90%; dirty means above 50% but below 90%, so a card that only splits the pot is not an out. You are already in front before any card arrives — your equity now is above the same threshold a card has to clear to count as an out — so read the counts as cards that keep you ahead rather than as the size of a draw."
+        "explanation": "On 7h Qd 9c you hold Th 7d — a pair of sevens, queen kicker — for 58% equity against \"AA, KK, QQ, JJ, TT, 99, 88, AKs, AQs, 77, AKo, AJs, ATs, AQo, 66, AJo, KQs, ATo, KJs, A9s, KTs, A8s, KQo, A7s, 55, A9o, KJo, QJs, KTo, K9s, A6s, A5s, QTs, A8o, A4s, A7o, QJo, A3s, JTs, K8s, K7s, K9o, A6o, Q9s, 44, A5o, QTo, A2s, K6s, A4o, K5s, A3o, Q8s, K8o, J9s, JTo, K7o, Q9o, K4s, A2o, Q7s, K6o, K3s, 33, J8s, T9s, Q6s, Q8o, K5o, K2s, Q5s, J9o, J7s, K4o\" (444 combinations still possible). Of the 47 cards that can come next, 2 are clean and 37 are dirty — but none of them is an out and there is no outs count here, deliberately: an out is a card that rescues a hand that is behind, and yours is not behind. Clean means your equity after that card is at least 90%; dirty means above 50% but below 90%, so a card that only splits the pot is not an out. Your hand beats 280 of the 444 combinations now, so you are already ahead and not drawing: the counts are cards after which you are the favourite, not cards that rescue the hand."
       },
       "equity": {
         "heroEquity": 0.5763490763490764,
@@ -670,7 +671,7 @@
         "breakEvenEquity": 0.3,
         "oddsRatio": 2.3333333333333335,
         "equitySurplus": 0.2763490763490764,
-        "summary": "Calling costs 15 to win the 35 in the pot, so you need a 30.0% share to break even. Yours is 57.6%, 27.6 points more.",
+        "summary": "Calling costs 15 to win the 35 in the pot. You break even with an average share of 30.0% of the pot after your call. Yours is 57.6%, 27.6 points more.",
         "explanation": "You risk 15 to win the 35 already in the middle, a price of 2.33 to 1. Calling breaks even at 15 / (35 + 15) = 30.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 35 is what is in the middle before your own 15 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 57.6% equity, a 27.6 point surplus."
       },
       "candidates": [
@@ -756,13 +757,13 @@
           "min": 15,
           "max": 15
         },
-        "confidence": "moderate",
-        "reason": "Calling is ahead by 4.4 units over raising to 30 (against the hands that call it). Raising to 30 looks better only because it assumes the weakest 30% of the range folds to it, which is a guess. Called only by the strongest 70%, it is worth 9.5 units, behind calling's 13.8.",
+        "confidence": "low",
+        "reason": "Calling is ahead of raising to 30 (both against the hands that call it) by only 0.2 units, under a quarter of a big blind. Treat this as a near tie. Raising to 30 shows more in the table, 17.0 against 13.8, but that figure assumes the weakest 30% of the range folds to it.",
         "whatWouldChangeIt": [
           "A wider opponent range would raise your equity and can flip a fold into a call.",
           "A narrower, stronger range does the opposite.",
-          "37 of the 39 cards that keep you in front leave a way to lose or split — they are not outs, because you are not drawing, but they are the cards a river can still take the pot back with.",
-          "The gap to raising to 30 (against the hands that call it) is only 4.4 units, well under a big blind — this is close to indifferent."
+          "37 of the 39 cards that make you the favourite leave a way to lose or split — they are not outs, because you are not drawing, but they are the cards a river can still take the pot back with.",
+          "The gap to raising to 30 (both against the hands that call it) is only 0.2 units, under a big blind — this is close to indifferent."
         ]
       },
       "stackContext": {
@@ -774,7 +775,7 @@
       "assumptions": [
         "Your share assumes no more betting from here to the showdown.",
         "You hold exactly Th7d.",
-        "Seat 2 holds one of 444 starting hands from the strongest 40%, each equally likely.",
+        "Seat 2 holds one of 444 two-card combinations from the strongest 40%, each equally likely.",
         "Bet and raise figures assume only the hands strongest on this board call, and more of them fold to a bigger size. That is a guess, not a measurement.",
         "Each choice is compared with folding, which counts as zero because units already in the pot are gone either way."
       ],
@@ -785,13 +786,14 @@
         "limitations": [
           "Betting on later rounds, and what you could win or lose there.",
           "How opponents really play: here every hand they could hold counts the same.",
-          "Clean and dirty use cut-offs the Coach chose, and you are already ahead, so no card counts as an out."
+          "Outs, because your hand is already ahead.",
+          "Other cut-offs for clean and dirty, which the Coach chose."
         ]
       },
       "teachingNotes": [
         "The pot is laying you 2.3 to 1, so you need 30.0% to break even on a call. That number depends only on the price — not on your cards.",
-        "Notice the split: 2 clean and 37 dirty — and notice that neither figure is a number of outs. You are in front already at 57.6%, so no card here rescues anything: these are the cards that keep you in front, and the 37 dirty ones leave the river a way to take it back.",
-        "No rule-of-2-and-4 figure here, deliberately: at 57.6% you are already ahead, so you are not drawing to anything. The shortcut counts the cards that rescue a hand that is behind; applied to a hand that is already winning it counts cards that change nothing and returns a number that is not a probability of anything.",
+        "Notice the split: 2 clean and 37 dirty — and notice that neither figure is a number of outs. Your hand is already ahead on this board, so no card here rescues anything: these are the cards after which you are the favourite, and the 37 dirty ones leave the river a way to take it back.",
+        "No rule-of-2-and-4 figure here, deliberately: your hand is already ahead on this board, so you are not drawing to anything. The shortcut counts the cards that rescue a hand that is behind; applied to a hand that is already winning it counts cards that change nothing and returns a number that is not a probability of anything.",
         "At an SPR of 28.3 there is a lot of money left behind, so hands that can keep improving are worth more than their current strength suggests.",
         "The ½-pot raise to 40 risks 40 to win 35. It is already break-even or better purely on the equity you have when called — it does not need to win uncontested at all."
       ]
@@ -1033,7 +1035,7 @@
         "breakEvenEquity": 0.2702702702702703,
         "oddsRatio": 2.7,
         "equitySurplus": -0.03685360360360365,
-        "summary": "Calling costs 50 to win the 135 in the pot, so you need a 27.0% share to break even. Yours is 23.3%, 3.7 points short.",
+        "summary": "Calling costs 50 to win 135 of the 615 in the middle. You break even with an average share of 27.0% of the pot after your call. Yours is 23.3%, 3.7 points short.",
         "explanation": "You risk 50 to win the 135 already in the middle, a price of 2.70 to 1. Calling breaks even at 50 / (135 + 50) = 27.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 135 is what is in the middle before your own 50 goes in — counting the call inside the pot understates the equity a call needs. You do not clear that: 23.3% equity is 3.7 points short of it. There are 615 in the middle, but you are all-in for less than the bet in front of you: 480 of it is a side pot you are not in, because your 50 does not reach that far. The price above is against the 135 you can actually win. Calling cannot win the rest of the middle no matter which hand is best."
       },
       "candidates": [
@@ -1061,7 +1063,7 @@
           "A wider opponent range would raise your equity and can flip a fold into a call.",
           "A narrower, stronger range does the opposite.",
           "The equity figure is sampled, ±1.83 points at 95% confidence. A close decision could sit either side of that.",
-          "The gap to calling is only 6.8 units, well under a big blind — this is close to indifferent."
+          "The gap to calling is only 6.8 units, under a big blind — this is close to indifferent."
         ]
       },
       "stackContext": {
@@ -1073,7 +1075,7 @@
       "assumptions": [
         "Your share assumes no more betting from here to the showdown.",
         "You hold exactly Qc5h.",
-        "Seat 1 and Seat 4 each hold one of 494 starting hands from the strongest 40%, each equally likely.",
+        "Seat 1 and Seat 4 each hold one of 494 two-card combinations from the strongest 40%, each equally likely.",
         "Each choice is compared with folding, which counts as zero because units already in the pot are gone either way."
       ],
       "uncertainty": {
@@ -1084,9 +1086,8 @@
           "halfWidthPoints": 1.832283477638427
         },
         "limitations": [
-          "Betting on later rounds, and what you could win or lose there.",
           "How opponents really play: here every hand they could hold counts the same.",
-          "Your share assumes every opponent stays to the end, which overstates your risk when some would fold."
+          "Folds before the showdown, since your share assumes every opponent stays to the end."
         ]
       },
       "teachingNotes": [
@@ -1385,7 +1386,7 @@
         "breakEvenEquity": 0.4,
         "oddsRatio": 1.5,
         "equitySurplus": -0.3442970822281167,
-        "summary": "Calling costs 40 to win the 60 in the pot, so you need a 40.0% share to break even. Yours is 5.6%, 34.4 points short.",
+        "summary": "Calling costs 40 to win the 60 in the pot. You break even with an average share of 40.0% of the pot after your call. Yours is 5.6%, 34.4 points short.",
         "explanation": "You risk 40 to win the 60 already in the middle, a price of 1.50 to 1. Calling breaks even at 40 / (60 + 40) = 40.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 60 is what is in the middle before your own 40 goes in — counting the call inside the pot understates the equity a call needs. You do not clear that: 5.6% equity is 34.4 points short of it."
       },
       "candidates": [
@@ -1473,7 +1474,7 @@
       "assumptions": [
         "Your share assumes no more betting from here to the showdown.",
         "You hold exactly Qd2c.",
-        "Seat 1 holds one of 377 starting hands from the strongest 40%, each equally likely.",
+        "Seat 1 holds one of 377 two-card combinations from the strongest 40%, each equally likely.",
         "Bet and raise figures assume only the hands strongest on this board call, and more of them fold to a bigger size. That is a guess, not a measurement.",
         "Each choice is compared with folding, which counts as zero because units already in the pot are gone either way."
       ],
@@ -1481,14 +1482,10 @@
         "method": "exact-enumeration",
         "summary": "An exact count over the opponent range: 377 showdowns.",
         "confidenceInterval": null,
-        "limitations": [
-          "Betting on later rounds, and what you could win or lose there.",
-          "How opponents really play: here every hand they could hold counts the same."
-        ]
+        "limitations": ["How opponents really play: here every hand they could hold counts the same."]
       },
       "teachingNotes": [
         "The pot is laying you 1.5 to 1, so you need 40.0% to break even on a call. That number depends only on the price — not on your cards.",
-        "At an SPR of 16.5 there is a lot of money left behind, so hands that can keep improving are worth more than their current strength suggests.",
         "The ½-pot raise to 90 risks 90 to win 60. To break even it would need to win uncontested 60% of the time: with no equity when called, that is 90 / (60 + 90)."
       ]
     },
@@ -1847,7 +1844,7 @@
         "reason": "Checking is ahead by 3.0 units over betting 10 (if always called). Betting 10 looks better only because it assumes they fold 35% of the time, which is a guess. It beats checking only if they fold more than 13.3% of the time.",
         "whatWouldChangeIt": [
           "Nothing about the opponent range can make folding better than this: checking costs nothing and keeps the hand, so it is never behind a fold. What the range changes is whether betting would beat checking.",
-          "The gap to betting 10 (if always called) is only 3.0 units, well under a big blind — this is close to indifferent."
+          "The gap to betting 10 (if always called) is only 3.0 units, under a big blind — this is close to indifferent."
         ]
       },
       "stackContext": {
@@ -1859,7 +1856,7 @@
       "assumptions": [
         "Your share assumes no more betting from here to the showdown.",
         "You hold exactly Th2d.",
-        "Seat 1 and Seat 2 each hold one of 231 starting hands, each equally likely: 22+, A2s+, K9s+, QTs+, JTs, A9o+, KTo+, QJo.",
+        "Seat 1 and Seat 2 each hold one of 231 two-card combinations, each equally likely: 22+, A2s+, K9s+, QTs+, JTs, A9o+, KTo+, QJo.",
         "Bet and raise figures assume everyone else folds to them 35% of the time. That is a guess, not a measurement. You can change it in the Scenario Lab.",
         "Each choice is compared with folding, which counts as zero because units already in the pot are gone either way."
       ],
@@ -1870,7 +1867,7 @@
         "limitations": [
           "Betting on later rounds, and what you could win or lose there.",
           "How opponents really play: here every hand they could hold counts the same.",
-          "Your share assumes every opponent stays to the end, which overstates your risk when some would fold."
+          "Folds before the showdown, since your share assumes every opponent stays to the end."
         ]
       },
       "teachingNotes": [

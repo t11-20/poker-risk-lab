@@ -27,6 +27,7 @@ import {
   PokerTable,
   type PokerTableProps,
   pluralise,
+  UI_LABELS,
 } from '@prl/ui';
 import { type ReactElement, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { type EndingFrame, replayTableOutcome } from '../lib/hand-ending.ts';
@@ -172,7 +173,7 @@ function StepMetrics({ step }: { readonly step: ReplayStep }): ReactElement {
       )}
       {analysis !== null ? (
         <Metric
-          label="Your share of the pot"
+          label={UI_LABELS.heroShare}
           value={analysis.equity.heroEquity}
           format="percent"
           countUp
@@ -182,7 +183,7 @@ function StepMetrics({ step }: { readonly step: ReplayStep }): ReactElement {
         />
       ) : step.decision !== null ? (
         <Metric
-          label="Your share of the pot"
+          label={UI_LABELS.heroShare}
           value={Number.NaN}
           format="percent"
           size="md"

@@ -989,7 +989,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           oddsRatio: 3,
           equitySurplus: 0.4164375,
           summary:
-            'Calling costs 10 to win the 30 in the pot, so you need a 25.0% share to break even. Yours is 66.6%, 41.6 points more.',
+            'Calling costs 10 to win the 30 in the pot. You break even with an average share of 25.0% of the pot after your call. Yours is 66.6%, 41.6 points more.',
           explanation:
             'You risk 10 to win the 30 already in the middle, a price of 3 to 1. Calling breaks even at 10 / (30 + 10) = 25.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 30 is what is in the middle before your own 10 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 66.6% equity, a 41.6 point surplus.',
         },
@@ -1059,12 +1059,12 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           },
           confidence: 'moderate',
           reason:
-            'Raising is ahead by 13.3 units over calling. Raising to 400 shows a higher figure only because every figure here assumes the whole range calls any size. Past a pot-sized raise, each extra unit then reads as profit, but real opponents fold more of the hands you beat as the size grows. So the reading goes no higher than a pot-sized raise, or all in when that is at most twice the pot.',
+            'Raising is ahead by 13.3 units over calling. Raising to 400 shows a higher figure only because every figure here assumes the same hands call at any size. Past a pot-sized raise, each extra unit then reads as profit, but real opponents fold more of the hands you beat as the size grows. So the reading goes no higher than a pot-sized raise, or all in when that is at most twice the pot.',
           whatWouldChangeIt: [
             'This assumes the line wins uncontested 35% of the time. An opponent who folds less often makes it worse.',
             'Being raised is not modelled here, so treat the figure as optimistic.',
             'The equity figure is sampled, ±1.01 points at 95% confidence. A close decision could sit either side of that.',
-            'The gap to calling is only 13.3 units, well under a big blind — this is close to indifferent.',
+            'The gap to calling is only 13.3 units, under a big blind — this is close to indifferent.',
           ],
         },
         stackContext: {
@@ -1077,7 +1077,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
         assumptions: [
           'Your share assumes no more betting from here to the showdown.',
           'You hold exactly AhKh.',
-          'Opponent 1 holds one of 380 starting hands, each equally likely: the top 35% of hands, as ordered by the measured strength table.',
+          'Opponent 1 holds one of 380 two-card combinations, each equally likely: the top 35% of hands, as ordered by the measured strength table.',
           'Bet and raise figures assume everyone else folds to them 35% of the time. That is a guess, not a measurement. You can change it in the Scenario Lab.',
           'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
         ],
@@ -1269,6 +1269,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
         potTotal: 120,
         toCall: 0,
         outs: {
+          behindNow: false,
           clean: 12,
           dirty: 35,
           total: 47,
@@ -1311,7 +1312,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             'Qd',
           ],
           explanation:
-            'On Kd 7h 2h you hold Ah Kh — a pair of kings, ace kicker — for 88% equity against "pairs and heart flush draws from the top 35% of hands" (155 combinations still possible). Of the 47 cards that can come next, 12 are clean and 35 are dirty — but none of them is an out and there is no outs count here, deliberately: an out is a card that rescues a hand that is behind, and yours is not behind. Clean means your equity after that card is at least 90%; dirty means above 50% but below 90%, so a card that only splits the pot is not an out. You are already in front before any card arrives — your equity now is above the same threshold a card has to clear to count as an out — so read the counts as cards that keep you ahead rather than as the size of a draw.',
+            'On Kd 7h 2h you hold Ah Kh — a pair of kings, ace kicker — for 88% equity against "pairs and heart flush draws from the top 35% of hands" (155 combinations still possible). Of the 47 cards that can come next, 12 are clean and 35 are dirty — but none of them is an out and there is no outs count here, deliberately: an out is a card that rescues a hand that is behind, and yours is not behind. Clean means your equity after that card is at least 90%; dirty means above 50% but below 90%, so a card that only splits the pot is not an out. Your hand beats 136 of the 155 combinations now, so you are already ahead and not drawing: the counts are cards after which you are the favourite, not cards that rescue the hand.',
         },
         equity: {
           heroEquity: 0.8777321603128054,
@@ -1438,7 +1439,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           whatWouldChangeIt: [
             'This assumes a bet of 120 is called by the strongest 72% of the stated range as the board stands and the rest fold. If the whole range called, it would be worth 196.0 units instead of 168.8.',
             'Being raised is not modelled here, so treat the figure as optimistic.',
-            '35 of the 47 cards that keep you in front leave a way to lose or split — they are not outs, because you are not drawing, but they are the cards a river can still take the pot back with.',
+            '35 of the 47 cards that make you the favourite leave a way to lose or split — they are not outs, because you are not drawing, but they are the cards a river can still take the pot back with.',
           ],
         },
         stackContext: {
@@ -1451,7 +1452,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
         assumptions: [
           'Your share assumes no more betting from here to the showdown.',
           'You hold exactly AhKh.',
-          'Opponent 1 holds one of 155 starting hands, each equally likely: pairs and heart flush draws from the top 35% of hands.',
+          'Opponent 1 holds one of 155 two-card combinations, each equally likely: pairs and heart flush draws from the top 35% of hands.',
           'Bet and raise figures assume only the hands strongest on this board call, and more of them fold to a bigger size. That is a guess, not a measurement.',
           'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
         ],
@@ -1462,12 +1463,13 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           limitations: [
             'Betting on later rounds, and what you could win or lose there.',
             'How opponents really play: here every hand they could hold counts the same.',
-            'Clean and dirty use cut-offs the Coach chose, and you are already ahead, so no card counts as an out.',
+            'Outs, because your hand is already ahead.',
+            'Other cut-offs for clean and dirty, which the Coach chose.',
           ],
         },
         teachingNotes: [
-          'Notice the split: 12 clean and 35 dirty — and notice that neither figure is a number of outs. You are in front already at 87.8%, so no card here rescues anything: these are the cards that keep you in front, and the 35 dirty ones leave the river a way to take it back.',
-          'No rule-of-2-and-4 figure here, deliberately: at 87.8% you are already ahead, so you are not drawing to anything. The shortcut counts the cards that rescue a hand that is behind; applied to a hand that is already winning it counts cards that change nothing and returns a number that is not a probability of anything.',
+          'Notice the split: 12 clean and 35 dirty — and notice that neither figure is a number of outs. Your hand is already ahead on this board, so no card here rescues anything: these are the cards after which you are the favourite, and the 35 dirty ones leave the river a way to take it back.',
+          'No rule-of-2-and-4 figure here, deliberately: your hand is already ahead on this board, so you are not drawing to anything. The shortcut counts the cards that rescue a hand that is behind; applied to a hand that is already winning it counts cards that change nothing and returns a number that is not a probability of anything.',
           'At an SPR of 2.8 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
           'The ½-pot bet of 60 risks 60 to win 120. It is already break-even or better purely on the equity you have when called — it does not need to win uncontested at all.',
         ],
@@ -1654,6 +1656,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
         potTotal: 550,
         toCall: 250,
         outs: {
+          behindNow: true,
           clean: 8,
           dirty: 4,
           total: 12,
@@ -1694,7 +1697,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           oddsRatio: 2.2,
           equitySurplus: 0.11232517482517484,
           summary:
-            'Calling costs 250 to win the 550 in the pot, so you need a 31.3% share to break even. Yours is 42.5%, 11.2 points more.',
+            'Calling costs 250 to win the 550 in the pot. You break even with an average share of 31.3% of the pot after your call. Yours is 42.5%, 11.2 points more.',
           explanation:
             'You risk 250 to win the 550 already in the middle, a price of 2.20 to 1. Calling breaks even at 250 / (550 + 250) = 31.3% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 550 is what is in the middle before your own 250 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 42.5% equity, a 11.2 point surplus.',
         },
@@ -1740,7 +1743,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
         assumptions: [
           'Your share assumes no more betting from here to the showdown.',
           'You hold exactly AhKh.',
-          'Opponent 1 holds one of 26 starting hands, each equally likely: sets, two pair and heart flush draws from the flop-continuing range.',
+          'Opponent 1 holds one of 26 two-card combinations, each equally likely: sets, two pair and heart flush draws from the flop-continuing range.',
           'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
         ],
         uncertainty: {
@@ -1748,9 +1751,8 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           summary: 'An exact count over the opponent range and every board to come: 1,144 showdowns.',
           confidenceInterval: null,
           limitations: [
-            'Betting on later rounds, and what you could win or lose there.',
             'How opponents really play: here every hand they could hold counts the same.',
-            'Clean and dirty outs use cut-offs the Coach chose, not rules of the game.',
+            'Other cut-offs for clean and dirty, which the Coach chose.',
           ],
         },
         teachingNotes: [
@@ -1859,6 +1861,7 @@ const COMPARE_ANALYSIS: CoachReport = {
   potTotal: 210,
   toCall: 180,
   outs: {
+    behindNow: true,
     clean: 9,
     dirty: 3,
     total: 12,

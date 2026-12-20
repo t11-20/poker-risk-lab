@@ -80,6 +80,17 @@ export function showdownScores(board: readonly Card[], hands: readonly (readonly
   return hands.map((hand) => showdownScore([...hand, ...board]));
 }
 
+/** Hero's hand on the board as it stands beats or ties at least half the villain hands. Equity plays no part. */
+export function aheadOnBoard(
+  board: readonly Card[],
+  hero: readonly Card[],
+  villains: readonly (readonly Card[])[],
+): boolean {
+  const mine = showdownScore([...hero, ...board]);
+  const beaten = villains.filter((villain) => showdownScore([...villain, ...board]) <= mine).length;
+  return 2 * beaten >= villains.length;
+}
+
 export function winners(scores: readonly number[]): number[] {
   const best = Math.max(...scores);
   return scores.flatMap((score, seat) => (score === best ? [seat] : []));

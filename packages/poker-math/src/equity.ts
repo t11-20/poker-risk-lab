@@ -351,8 +351,11 @@ function holdsClause(label: string): string {
 }
 
 /** A sampled result's method note. `combineMonteCarlo` finds each shard's own by value, not by wording. */
+/** Every sampling note opens with this, a shard's and a pooled result's alike, so pooling drops each. */
+const SAMPLING_NOTE = 'Estimated by sampling ';
+
 export function samplingAssumption(samples: number): string {
-  return `Estimated by sampling ${samples.toLocaleString('en-US')} random run-outs, not by exhaustive enumeration.`;
+  return `${SAMPLING_NOTE}${samples.toLocaleString('en-US')} random run-outs, not by exhaustive enumeration.`;
 }
 
 function assumptionsFor(spec: EquitySpec, method: EquityResult['method'], samples: number): string[] {
@@ -733,8 +736,8 @@ export function combineMonteCarlo(shards: readonly EquityResult[]): EquityResult
     elapsedMs: shards.reduce((max, shard) => Math.max(max, shard.elapsedMs), 0),
     ...(contestShares === undefined ? {} : { contestShares }),
     assumptions: [
-      ...first.assumptions.filter((note) => note !== samplingAssumption(first.trials)),
-      `Estimated by sampling ${totalTrials.toLocaleString('en-US')} random run-outs across ${shards.length} independent shards.`,
+      ...first.assumptions.filter((note) => !note.startsWith(SAMPLING_NOTE)),
+      `${SAMPLING_NOTE}${totalTrials.toLocaleString('en-US')} random run-outs across ${shards.length} independent shards.`,
     ],
   };
 }

@@ -440,6 +440,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     potTotal: 195,
     toCall: 65,
     outs: {
+      behindNow: true,
       clean: 9,
       dirty: 0,
       total: 9,
@@ -480,7 +481,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       oddsRatio: 3,
       equitySurplus: 0.13434343434343432,
       summary:
-        'Calling costs 65 to win the 195 in the pot, so you need a 25.0% share to break even. Yours is 38.4%, 13.4 points more.',
+        'Calling costs 65 to win the 195 in the pot. You break even with an average share of 25.0% of the pot after your call. Yours is 38.4%, 13.4 points more.',
       explanation:
         'You risk 65 to win the 195 already in the middle, a price of 3 to 1. Calling breaks even at 65 / (195 + 65) = 25.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 195 is what is in the middle before your own 65 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 38.4% equity, a 13.4 point surplus.',
     },
@@ -579,7 +580,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       whatWouldChangeIt: [
         'A wider opponent range would raise your equity and can flip a fold into a call.',
         'A narrower, stronger range does the opposite.',
-        'The gap to raising to 130 is only 15.0 units, well under a big blind — this is close to indifferent.',
+        'The gap to raising to 130 is only 15.0 units, under a big blind — this is close to indifferent.',
       ],
     },
     stackContext: {
@@ -602,8 +603,8 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       confidenceInterval: null,
       limitations: [
         'Betting on later rounds, and what you could win or lose there.',
-        'How opponents really play: here every hand they could hold counts the same.',
-        'Clean and dirty outs use cut-offs the Coach chose, not rules of the game.',
+        'Any hand other than the one the opponent is assumed to hold.',
+        'Other cut-offs for clean and dirty, which the Coach chose.',
       ],
     },
     teachingNotes: [
@@ -618,6 +619,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     potTotal: 300,
     toCall: 100,
     outs: {
+      behindNow: true,
       clean: 4,
       dirty: 0,
       total: 4,
@@ -658,7 +660,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       oddsRatio: 3,
       equitySurplus: -0.1590909090909091,
       summary:
-        'Calling costs 100 to win the 300 in the pot, so you need a 25.0% share to break even. Yours is 9.1%, 15.9 points short.',
+        'Calling costs 100 to win the 300 in the pot. You break even with an average share of 25.0% of the pot after your call. Yours is 9.1%, 15.9 points short.',
       explanation:
         'You risk 100 to win the 300 already in the middle, a price of 3 to 1. Calling breaks even at 100 / (300 + 100) = 25.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 300 is what is in the middle before your own 100 goes in — counting the call inside the pot understates the equity a call needs. You do not clear that: 9.1% equity is 15.9 points short of it.',
     },
@@ -775,8 +777,8 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       confidenceInterval: null,
       limitations: [
         'Betting on later rounds, and what you could win or lose there.',
-        'How opponents really play: here every hand they could hold counts the same.',
-        'Clean and dirty outs use cut-offs the Coach chose, not rules of the game.',
+        'Any hand other than the one the opponent is assumed to hold.',
+        'Other cut-offs for clean and dirty, which the Coach chose.',
       ],
     },
     teachingNotes: [
@@ -819,7 +821,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       oddsRatio: 1.5,
       equitySurplus: -0.014912499999999995,
       summary:
-        'Calling costs 80 to win the 120 in the pot, so you need a 40.0% share to break even. Yours is 38.5%, 1.5 points short.',
+        'Calling costs 80 to win the 120 in the pot. You break even with an average share of 40.0% of the pot after your call. Yours is 38.5%, 1.5 points short.',
       explanation:
         'You risk 80 to win the 120 already in the middle, a price of 1.50 to 1. Calling breaks even at 80 / (120 + 80) = 40.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 120 is what is in the middle before your own 80 goes in — counting the call inside the pot understates the equity a call needs. You do not clear that: 38.5% equity is 1.5 points short of it.',
     },
@@ -900,7 +902,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         'A wider opponent range would raise your equity and can flip a fold into a call.',
         'A narrower, stronger range does the opposite.',
         'The equity figure is sampled, ±0.48 points at 95% confidence. A close decision could sit either side of that.',
-        'The gap to calling is only 3.0 units, well under a big blind — this is close to indifferent.',
+        'The gap to calling is only 3.0 units, under a big blind — this is close to indifferent.',
       ],
     },
     stackContext: {
@@ -913,7 +915,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     assumptions: [
       'Your share assumes no more betting from here to the showdown.',
       'You hold exactly 5c5d.',
-      'A tight opening range holds one of 70 starting hands, each equally likely: TT+, AJs+, KQs, AQo+.',
+      'The opponent holds one of 70 two-card combinations from a tight opening range, each equally likely: TT+, AJs+, KQs, AQo+.',
       'Bet and raise figures assume everyone else folds to them 30% of the time. That is a guess, not a measurement. You can change it in the Scenario Lab.',
       'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
     ],
@@ -939,6 +941,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     potTotal: 280,
     toCall: 0,
     outs: {
+      behindNow: false,
       clean: 2,
       dirty: 38,
       total: 40,
@@ -984,7 +987,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         'Kc',
       ],
       explanation:
-        'On Jh 7c 4d you hold Qs Qd — a pair of queens, jack kicker — for 65% equity against "JJ, 77, 44, AJ, KJs, QJs, JTs, 98s, 65s, A5s, KQo" (46 combinations still possible). Of the 47 cards that can come next, 2 are clean and 38 are dirty — but none of them is an out and there is no outs count here, deliberately: an out is a card that rescues a hand that is behind, and yours is not behind. Clean means your equity after that card is at least 90%; dirty means above 50% but below 90%, so a card that only splits the pot is not an out. You are already in front before any card arrives — your equity now is above the same threshold a card has to clear to count as an out — so read the counts as cards that keep you ahead rather than as the size of a draw.',
+        'On Jh 7c 4d you hold Qs Qd — a pair of queens, jack kicker — for 65% equity against "JJ, 77, 44, AJ, KJs, QJs, JTs, 98s, 65s, A5s, KQo" (46 combinations still possible). Of the 47 cards that can come next, 2 are clean and 38 are dirty — but none of them is an out and there is no outs count here, deliberately: an out is a card that rescues a hand that is behind, and yours is not behind. Clean means your equity after that card is at least 90%; dirty means above 50% but below 90%, so a card that only splits the pot is not an out. Your hand beats 37 of the 46 combinations now, so you are already ahead and not drawing: the counts are cards after which you are the favourite, not cards that rescue the hand.',
     },
     equity: {
       heroEquity: 0.6450812472551603,
@@ -1101,11 +1104,11 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       },
       confidence: 'reasonable',
       reason:
-        'Betting is ahead by 143.2 units over checking. Betting 520 is more than the pot. It is kept because a pot-sized bet would leave under a third of the pot behind. Its figure assumes the whole range calls any size, but real opponents fold more of the hands you beat as the size grows.',
+        'Betting is ahead by 143.2 units over checking. Betting 520 is more than the pot. It is kept because a pot-sized bet would leave under a third of the pot behind. Its figure assumes the same hands call at any size, but real opponents fold more of the hands you beat as the size grows.',
       whatWouldChangeIt: [
         'This assumes the line wins uncontested 15% of the time. Here a fold is worth less to you than a call, so an opponent who folds more often makes it worse.',
         'Being raised is not modelled here, so treat the figure as optimistic.',
-        '38 of the 40 cards that keep you in front leave a way to lose or split — they are not outs, because you are not drawing, but they are the cards a river can still take the pot back with.',
+        '38 of the 40 cards that make you the favourite leave a way to lose or split — they are not outs, because you are not drawing, but they are the cards a river can still take the pot back with.',
       ],
     },
     stackContext: {
@@ -1118,7 +1121,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     assumptions: [
       'Your share assumes no more betting from here to the showdown.',
       'You hold exactly QsQd.',
-      'A loose continuing range on this board holds one of 46 starting hands, each equally likely: JJ, 77, 44, AJ, KJs, QJs, JTs, 98s, 65s, A5s, KQo.',
+      'The opponent holds one of 46 two-card combinations from a loose continuing range on this board, each equally likely: JJ, 77, 44, AJ, KJs, QJs, JTs, 98s, 65s, A5s, KQo.',
       'Bet and raise figures assume everyone else folds to them 15% of the time. That is a guess, not a measurement. You can change it in the Scenario Lab.',
       'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
     ],
@@ -1129,12 +1132,13 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       limitations: [
         'Betting on later rounds, and what you could win or lose there.',
         'How opponents really play: here every hand they could hold counts the same.',
-        'Clean and dirty use cut-offs the Coach chose, and you are already ahead, so no card counts as an out.',
+        'Outs, because your hand is already ahead.',
+        'Other cut-offs for clean and dirty, which the Coach chose.',
       ],
     },
     teachingNotes: [
-      'Notice the split: 2 clean and 38 dirty — and notice that neither figure is a number of outs. You are in front already at 64.5%, so no card here rescues anything: these are the cards that keep you in front, and the 38 dirty ones leave the river a way to take it back.',
-      'No rule-of-2-and-4 figure here, deliberately: at 64.5% you are already ahead, so you are not drawing to anything. The shortcut counts the cards that rescue a hand that is behind; applied to a hand that is already winning it counts cards that change nothing and returns a number that is not a probability of anything.',
+      'Notice the split: 2 clean and 38 dirty — and notice that neither figure is a number of outs. Your hand is already ahead on this board, so no card here rescues anything: these are the cards after which you are the favourite, and the 38 dirty ones leave the river a way to take it back.',
+      'No rule-of-2-and-4 figure here, deliberately: your hand is already ahead on this board, so you are not drawing to anything. The shortcut counts the cards that rescue a hand that is behind; applied to a hand that is already winning it counts cards that change nothing and returns a number that is not a probability of anything.',
       'At an SPR of 1.9 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
       'The ½-pot bet of 140 risks 140 to win 280. It is already break-even or better purely on the equity you have when called — it does not need to win uncontested at all.',
     ],
@@ -1172,7 +1176,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       oddsRatio: 1.6666666666666667,
       equitySurplus: -0.13175675675675674,
       summary:
-        'Calling costs 540 to win the 900 in the pot, so you need a 37.5% share to break even. Yours is 24.3%, 13.2 points short.',
+        'Calling costs 540 to win the 900 in the pot. You break even with an average share of 37.5% of the pot after your call. Yours is 24.3%, 13.2 points short.',
       explanation:
         'You risk 540 to win the 900 already in the middle, a price of 1.67 to 1. Calling breaks even at 540 / (900 + 540) = 37.5% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 900 is what is in the middle before your own 540 goes in — counting the call inside the pot understates the equity a call needs. You do not clear that: 24.3% equity is 13.2 points short of it.',
     },
@@ -1224,7 +1228,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     assumptions: [
       'Your share assumes no more betting from here to the showdown.',
       'You hold exactly 9h9c.',
-      'The value hands and missed draws that get here betting holds one of 37 starting hands, each equally likely: JJ, 66, 33, AJs, KJs, QJs, JTs, T9s, 88, 76s, 54s, A5s.',
+      'The opponent holds one of 37 two-card combinations from the value hands and missed draws that get here betting, each equally likely: JJ, 66, 33, AJs, KJs, QJs, JTs, T9s, 88, 76s, 54s, A5s.',
       'Bet and raise figures assume only the hands strongest on this board call, and more of them fold to a bigger size. That is a guess, not a measurement.',
       'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
     ],
@@ -1232,15 +1236,12 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       method: 'exact-enumeration',
       summary: 'An exact count over the opponent range: 37 showdowns.',
       confidenceInterval: null,
-      limitations: [
-        'Betting on later rounds, and what you could win or lose there.',
-        'How opponents really play: here every hand they could hold counts the same.',
-      ],
+      limitations: ['How opponents really play: here every hand they could hold counts the same.'],
     },
     teachingNotes: [
       'The pot is laying you 1.7 to 1, so you need 37.5% to break even on a call. That number depends only on the price — not on your cards.',
       'At an SPR of 1.0 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
-      'The ½-pot raise to 900 risks 900 to win 900. To break even it would need to win uncontested 50% of the time: with no equity when called, that is 900 / (900 + 900).',
+      'The ½-pot button puts you all in here, a raise to 900, which risks 900 to win 900. To break even it would need to win uncontested 50% of the time: with no equity when called, that is 900 / (900 + 900).',
     ],
   },
   'preflop-squeeze-fold-equity': {
@@ -1276,7 +1277,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       oddsRatio: 3.75,
       equitySurplus: 0.2352736842105263,
       summary:
-        'Calling costs 40 to win the 150 in the pot, so you need a 21.1% share to break even. Yours is 44.6%, 23.5 points more.',
+        'Calling costs 40 to win the 150 in the pot. You break even with an average share of 21.1% of the pot after your call. Yours is 44.6%, 23.5 points more.',
       explanation:
         'You risk 40 to win the 150 already in the middle, a price of 3.75 to 1. Calling breaks even at 40 / (150 + 40) = 21.1% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 150 is what is in the middle before your own 40 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 44.6% equity, a 23.5 point surplus.',
     },
@@ -1371,7 +1372,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         'A wider opponent range would raise your equity and can flip a fold into a call.',
         'A narrower, stronger range does the opposite.',
         'The equity figure is sampled, ±0.47 points at 95% confidence. A close decision could sit either side of that.',
-        'The gap to raising to 100 (if always called) is only 4.3 units, well under a big blind — this is close to indifferent.',
+        'The gap to raising to 100 (if always called) is only 4.3 units, under a big blind — this is close to indifferent.',
       ],
     },
     stackContext: {
@@ -1384,7 +1385,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     assumptions: [
       'Your share assumes no more betting from here to the showdown.',
       'You hold exactly As5s.',
-      'The top 22% of hands holds one of 255 starting hands, each equally likely: AA, KK, QQ, JJ, TT, 99, 88, AKs, AQs, 77, AKo, AJs, ATs, AQo, 66, AJo, KQs, ATo, KJs, A9s, KTs, A8s, KQo, A7s, 55, A9o, KJo, QJs, KTo, K9s, A6s, A5s, QTs, A8o, A4s, A7o, QJo, A3s, JTs, K8s, K7s, K9o, A6o.',
+      'The opponent holds one of 255 two-card combinations from the top 22% of hands, each equally likely: AA, KK, QQ, JJ, TT, 99, 88, AKs, AQs, 77, AKo, AJs, ATs, AQo, 66, AJo, KQs, ATo, KJs, A9s, KTs, A8s, KQo, A7s, 55, A9o, KJo, QJs, KTo, K9s, A6s, A5s, QTs, A8o, A4s, A7o, QJo, A3s, JTs, K8s, K7s, K9o, A6o.',
       'Bet and raise figures assume everyone else folds to them 40% of the time. That is a guess, not a measurement. You can change it in the Scenario Lab.',
       'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
     ],

@@ -40,8 +40,9 @@ function workingFigure(explanation: string): { figure: string; band: string } {
 function coachReport(ratio: Ratio) {
   return buildCoachReport({
     heroCards: parseCards('Qh Jc'),
-    board: parseCards('6s 8s 7d 8d 5h'),
-    street: 'river',
+    // The turn, because on the river no card is left for the deep-stack note's "keep improving".
+    board: parseCards('6s 8s 7d 8d'),
+    street: 'turn',
     opponents: [{ label: 'the caller', range: exactRange(parseCards('9c 9d')) }],
     pot: ratio.den,
     contestablePot: ratio.den,
@@ -175,4 +176,23 @@ describe('the printed SPR reads back inside its own band', () => {
     );
     assert.ok(counts.nearEdge >= 300, `only ${counts.nearEdge} notes reached a band edge`);
   });
+});
+
+it('on the river the deep-stack note does not promise a card that can improve a hand', () => {
+  const deep = (street: 'turn' | 'river', board: string) =>
+    buildCoachReport({
+      heroCards: parseCards('Qh Jc'),
+      board: parseCards(board),
+      street,
+      opponents: [{ label: 'the caller', range: exactRange(parseCards('9c 9d')) }],
+      pot: 100,
+      contestablePot: 100,
+      toCall: 0,
+      heroCommittedThisStreet: 0,
+      heroStack: 10_000_000,
+      opponentStacks: [{ behind: 2_000, committedThisStreet: 0 }],
+      bigBlind: 10,
+    }).teachingNotes.join(' ');
+  assert.match(deep('turn', '6s 8s 7d 8d'), /keep improving/u, 'the control: the note is there on the turn');
+  assert.doesNotMatch(deep('river', '6s 8s 7d 8d 5h'), /keep improving/u);
 });

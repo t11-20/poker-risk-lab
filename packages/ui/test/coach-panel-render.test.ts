@@ -12,6 +12,7 @@ import type { CoachReport } from '@prl/contracts';
 import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { tipSubjectOf } from '../src/tip-state.ts';
+import { UI_LABELS } from '../src/tips.ts';
 import { findAll, hasClass, type MarkupElement, markupTree } from './support/markup-tree.ts';
 import { loadComponent } from './support/render-component.ts';
 
@@ -69,6 +70,7 @@ const NINE_OUT_DRAW: CoachReport = {
   potTotal: 100,
   toCall: 50,
   outs: {
+    behindNow: true,
     clean: 9,
     dirty: 0,
     total: 9,
@@ -207,11 +209,12 @@ const STALE_FIXTURE: CoachReport = {
 /**
  * Hero already in front (two pair, 88.2% on the flop), so all 47 unseen cards clear the outs bar.
  * The `explanation` is deliberately the old prose ("47 outs in total"), because a report can reach
- * the panel from a stale cache or file. The panel must refuse on the equity, not on the prose.
+ * the panel from a stale cache or file. The panel must refuse on `behindNow`, not on the prose.
  */
 const ALREADY_AHEAD: CoachReport = {
   ...NINE_OUT_DRAW,
   outs: {
+    behindNow: false,
     clean: 10,
     dirty: 37,
     total: 47,
@@ -357,14 +360,43 @@ test('a hand already in front is not given an outs count', async () => {
     'a card that leaves hero in front has not necessarily improved anything',
   );
   assert.ok(
-    markup.includes('These leave you in front but not safe'),
+    markup.includes('These leave you the favourite but not safe'),
     'the bucket still has to say what it means, in words that are true of this spot',
   );
 
   assert.ok(
-    markup.includes('An out is a card that rescues a hand that is behind. You are already ahead'),
+    markup.includes(
+      'An out is a card that rescues a hand that is behind. Your hand is not behind on this board',
+    ),
     'the refusal has to carry its reason, exactly as the rule-of-thumb refusal does',
   );
+});
+
+test('a hand behind on the board keeps its outs count even as the favourite', async () => {
+  // Jack high against aces with a flush and a straight draw is 56%, and still behind.
+  const favourite = await render({
+    ...NINE_OUT_DRAW,
+    equity: {
+      ...NINE_OUT_DRAW.equity,
+      heroEquity: 0.5626,
+      perPlayer: [
+        { label: 'you', equity: 0.5626, win: 0.5596, tie: 0.006 },
+        { label: 'opponent', equity: 0.4374, win: 0.4344, tie: 0.006 },
+      ],
+    },
+  });
+  assert.ok(favourite.includes('Outs — 9 cards in total'), 'the count is decided by the board, not 50%');
+  assert.ok(!favourite.includes('not behind on this board'), 'and nothing says it is not behind');
+});
+
+test('a report without the field neither sums outs nor says the hand is not behind', async () => {
+  // A stale report, from before the field: the safe direction is to claim neither.
+  const outs = NINE_OUT_DRAW.outs;
+  assert.ok(outs !== null);
+  const { behindNow: _unknown, ...stale } = outs;
+  const markup = await render({ ...NINE_OUT_DRAW, outs: stale as unknown as CoachReport['outs'] });
+  assert.ok(markup.includes('Outs — no outs count for this spot'), 'no sum is published as outs');
+  assert.ok(!markup.includes('not behind on this board'), 'and no standing is asserted');
 });
 
 test('on the turn the dirty bucket does not promise a card after the river', async () => {
@@ -408,7 +440,15 @@ function noOuts(
   return {
     ...NINE_OUT_DRAW,
     street,
-    outs: { clean: 0, dirty: 0, total: 0, cleanCards: [], dirtyCards: [], explanation: 'Zero outs.' },
+    outs: {
+      behindNow: true,
+      clean: 0,
+      dirty: 0,
+      total: 0,
+      cleanCards: [],
+      dirtyCards: [],
+      explanation: 'Zero outs.',
+    },
     equity: {
       ...NINE_OUT_DRAW.equity,
       heroEquity,
@@ -487,13 +527,13 @@ test('no figure the panel renders as a percentage can be impossible, whatever it
   );
 
   // Withheld sections stay labelled, because an absent tile reads as a figure the app never computes.
-  for (const label of ['Your share of the pot', 'Share a call needs']) {
+  for (const label of [UI_LABELS.heroShare, UI_LABELS.breakEven]) {
     assert.ok(markup.includes(label), `the "${label}" figure should still be labelled`);
   }
   assert.equal(
     markup.split('not a probability').length - 1,
     // 2 stat tiles, 2 `EquityBar` rows, 1 `EquityBar` detail (the 0 tie rate is real),
-    // 2 EV-table assumptions and the rule-of-2-and-4 refusal. The pot-sized-bet tile is gone.
+    // 2 EV-table assumptions and the rule-of-2-and-4 refusal.
     8,
     'every refused figure should say so, and the count is fixed so a lost refusal is visible',
   );
@@ -504,7 +544,7 @@ test('no figure the panel renders as a percentage can be impossible, whatever it
     markup.includes('its confidence level or its width is not a possible one'),
     'and the refused interval explains itself rather than claiming there was no sampling error',
   );
-  assert.ok(!markup.includes('Confidence interval: none'), 'a refused interval never reads as exact');
+  assert.ok(!markup.includes('Margin of error: none'), 'a refused interval never reads as exact');
 });
 
 test('the rule-of-2-and-4 figure for a real draw renders as 36.0%', async () => {
@@ -773,7 +813,7 @@ test('the derivation and the uncertainty note count what the equity tile counts 
     }),
   );
   assert.equal(sentenceOf(river, 'Equity came from'), 'Equity came from exact enumeration of 417 showdowns.');
-  // A label, as the sampled line is; the summary above it already says there is no sampling error.
+  // A label, as the sampled line is.
   assert.match(river, /Margin of error: none\. Every possible deal was counted\./u);
   assert.doesNotMatch(river, /Every remaining board/u, 'a complete river has no board to come');
   const sampled = await render(CHECKED_TO);
@@ -781,7 +821,7 @@ test('the derivation and the uncertainty note count what the equity tile counts 
     sentenceOf(sampled, 'Equity came from'),
     'Equity came from Monte Carlo sampling of 40,000 runs.',
   );
-  // The count is said once, so the equity tile no longer repeats it in a note.
+  // The count is said once, so the equity tile does not repeat it in a note.
   assert.doesNotMatch(text(sampled), /runs sampled|showdowns enumerated/u, 'the tile does not restate it');
 });
 
@@ -855,11 +895,11 @@ test('a tip opens beside what it explains, so neither equity tip covers the shar
     return tipSubjectOf(tip);
   };
   const equity = subjectOf('equity');
-  assert.ok(equity.inner.includes('Your share of the pot'), 'the share is inside what the equity tip avoids');
+  assert.ok(equity.inner.includes(UI_LABELS.heroShare), 'the share is inside what the equity tip avoids');
   assert.ok(equity.inner.includes('prl-metric__value'), 'and so is its figure');
   // The method says how the share was found, and at 390px a bubble under its own row sat on the share.
   const method = subjectOf('exact count and estimate');
-  assert.ok(method.inner.includes('Your share of the pot'), 'the share is inside what the method tip avoids');
+  assert.ok(method.inner.includes(UI_LABELS.heroShare), 'the share is inside what the method tip avoids');
 });
 
 /** Inside a `<details>` that is not open, so a reader has to open it to see the element. */
@@ -1038,7 +1078,8 @@ test('the interval sentence keeps the two decimals the figure beside the equity 
 });
 
 test('the price shows its summary, and the working behind it is one click away (REGRESSION)', async () => {
-  const summary = 'Calling costs 50 to win the 100 in the pot, so you need a 33.3% share to break even.';
+  const summary =
+    'Calling costs 50 to win the 100 in the pot. You break even with an average share of 33.3% of the pot after your call.';
   const html = await render({ ...NINE_OUT_DRAW, potOdds: { ...NINE_OUT_DRAW.potOdds, summary } });
   const tree = markupTree(html);
   const [price] = findAll(tree, (element) => hasClass(element, 'prl-coach__section--price'));
@@ -1058,6 +1099,13 @@ test('a report from before the summary shows the working in its place, once', as
   const [price] = findAll(markupTree(html), (element) => hasClass(element, 'prl-coach__section--price'));
   assert.ok(price?.inner.includes(NINE_OUT_DRAW.potOdds.explanation), 'the working stands in for it');
   assert.equal(html.split(NINE_OUT_DRAW.potOdds.explanation).length - 1, 1, 'and is not repeated');
+});
+
+test('an empty summary is treated as none: the working shows in its place, not an empty paragraph', async () => {
+  const html = await render({ ...NINE_OUT_DRAW, potOdds: { ...NINE_OUT_DRAW.potOdds, summary: '' } });
+  const [price] = findAll(markupTree(html), (element) => hasClass(element, 'prl-coach__section--price'));
+  assert.ok(price?.inner.includes(NINE_OUT_DRAW.potOdds.explanation), 'the working stands in for it');
+  assert.doesNotMatch(price?.inner ?? '', /<p class="prl-coach__prose"><\/p>/u, 'no empty paragraph');
 });
 
 test('the Coach explains expected value, the assumed hands and the margin of error in tips', async () => {

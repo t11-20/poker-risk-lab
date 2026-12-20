@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { CoachReport } from '@prl/contracts';
-import type { PlayerView } from '@prl/poker-engine';
+import { evaluate, type PlayerView } from '@prl/poker-engine';
 import { buildCoachReport } from '../src/coach.ts';
 import {
   type CoachPolicy,
@@ -132,7 +132,7 @@ test('names each opponent the way the caller names the seat, and says so in the 
   const named = report.equity.perPlayer.slice(1).map((player) => player.label);
   assert.deepEqual(named, labels);
   // Seats that share a range are named together on its one line.
-  const ranges = report.assumptions.filter((line) => / holds? one of \d+ starting hands/u.test(line));
+  const ranges = report.assumptions.filter((line) => / holds? one of \d+ two-card combinations/u.test(line));
   assert.equal(ranges.length, 1, 'one range for every seat on the live policy');
   for (const label of labels) {
     assert.ok(ranges[0]?.includes(label), `no assumption names ${label}`);
@@ -238,4 +238,33 @@ test('a name in the shape of a seat label falls back to its own seat, so it cann
       [4, 'seat 5'],
     ],
   );
+});
+
+test('the fixed claims hold in every golden view: combinations, standing, limitations and sizes', () => {
+  let withOuts = 0;
+  for (const pinned of PINNED) {
+    const reading = coachSpotForView(pinned.view, policyFor(pinned));
+    assert.ok(reading.kind === 'spot');
+    const input = coachInputFor(reading.spot);
+    const report = pinned.report;
+    const all = JSON.stringify(report);
+    assert.doesNotMatch(
+      all,
+      /starting hands|whole range calls any size|well under a big blind/u,
+      pinned.name,
+    );
+    assert.doesNotMatch(all, /Called only by the strongest [\d.]+%, it is/u, `${pinned.name}: mixed footing`);
+    const later = report.uncertainty.limitations.some((line) => line.startsWith('Betting on later rounds'));
+    const callAllIn = report.candidates.some((row) => row.action === 'call' && row.allIn === true);
+    const canFollow = input.street !== 'river' && !callAllIn && report.stackContext.effectiveStack > 0;
+    assert.equal(later, canFollow, `${pinned.name}: later betting is not counted only where it can happen`);
+    if (report.outs === null) continue;
+    // Worked apart from outs.ts: hero's made hand against each combination on the board as it stands.
+    const mine = evaluate([...input.heroCards, ...input.board]);
+    const combos = input.opponents[0]?.range.combos ?? [];
+    const notBehind = combos.filter(([a, b]) => evaluate([a, b, ...input.board]) <= mine).length;
+    assert.equal(report.outs.behindNow, 2 * notBehind < combos.length, pinned.name);
+    withOuts += 1;
+  }
+  assert.ok(withOuts >= 1, 'a sweep of nothing is not a pass');
 });

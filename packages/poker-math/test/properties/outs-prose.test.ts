@@ -11,7 +11,7 @@ import { buildCoachReport } from '../../src/coach.ts';
 import { probabilityOfHitting } from '../../src/odds.ts';
 import { computeOuts } from '../../src/outs.ts';
 import { type Combo, exactRange, type ParsedRange } from '../../src/ranges.ts';
-import { shares, showdownScores, shuffledDeck, stub } from './showdown-oracle.ts';
+import { aheadOnBoard, shares, showdownScores, shuffledDeck, stub } from './showdown-oracle.ts';
 
 interface Spot {
   readonly board: readonly Card[];
@@ -59,24 +59,7 @@ function truthOf({ board, hero, villains }: Spot): Truth {
     if (equity >= 0.9) clean += 1;
     else if (equity > 0.5) dirty += 1;
   }
-  let now = 0;
-  for (const villain of villains) {
-    const left = stub([...board, ...hero, ...villain]);
-    if (board.length === 4) {
-      now += left.reduce((sum, river) => sum + heroShare([...board, river], hero, villain), 0) / left.length;
-    } else {
-      let pairs = 0;
-      let sum = 0;
-      for (let i = 0; i < left.length; i += 1) {
-        for (let j = i + 1; j < left.length; j += 1) {
-          sum += runout(villain, left[i] as Card, left[j] as Card);
-          pairs += 1;
-        }
-      }
-      now += sum / pairs;
-    }
-  }
-  return { clean, dirty, ahead: now / villains.length >= 0.5 };
+  return { clean, dirty, ahead: aheadOnBoard(board, hero, villains) };
 }
 
 function opponentOf(spot: Spot): ParsedRange {
@@ -198,7 +181,7 @@ const TURN_SEEDS = { first: 37001, count: 240 };
 const HUNT_SEEDS = { first: 38001, count: 30 };
 const TURN_HUNT_FIRST = 34001;
 /** What the hunts below find from these seeds; deterministic, so a change in it is a change in the library. */
-const HUNTED = 95;
+const HUNTED = 97;
 
 test(`P12: no string in a flop or turn report pairs a count of one with a plural, says "of your 1" or "0 clean", says "all" or "none" of two outs, promises a card after the river, names the wrong multiplier, or rests on counts the oracle disagrees with (property-tested, ${FLOP_SEEDS.count} flop spots seeds ${FLOP_SEEDS.first}.., ${TURN_SEEDS.count} turn spots seeds ${TURN_SEEDS.first}.., plus ${HUNTED} hunted for counts of one and two)`, () => {
   const spots: { spot: Spot; context: string }[] = [];

@@ -170,6 +170,11 @@ export interface CoachReport {
 }
 
 export interface OutsBreakdown {
+  /**
+   * False when hero's made hand beats or ties at least half the opponent's combinations on the board as
+   * it stands: then the counts below are not outs. Equity cannot say this, as jack high against aces is 56%.
+   */
+  readonly behindNow: boolean;
   /** Cards that make hero the winner against the assumed range. */
   readonly clean: number;
   /** Cards that improve hero but can still lose, such as a flush card that also completes a straight. */

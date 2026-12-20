@@ -1,7 +1,6 @@
 /**
  * The Coach's assumptions state each range once, however many seats hold it, and name a policy range
- * rather than list its hands. Pooled equity shards drop each shard's own sampling note by value, and
- * that is checked against the wording match it replaced.
+ * rather than list its hands. Pooled equity keeps one sampling note, however many times it is pooled.
  */
 
 import assert from 'node:assert/strict';
@@ -35,7 +34,7 @@ function flop(opponents: CoachInput['opponents']): ReturnType<typeof buildCoachR
 }
 
 const rangeLines = (report: ReturnType<typeof buildCoachReport>) =>
-  report.assumptions.filter((line) => / one of \d+ starting hands/u.test(line));
+  report.assumptions.filter((line) => / one of \d+ two-card combinations/u.test(line));
 
 test('seats that share a range are named together on one line', () => {
   const report = flop([
@@ -44,7 +43,7 @@ test('seats that share a range are named together on one line', () => {
     { label: 'seat 5', range: WIDE },
   ]);
   assert.deepEqual(rangeLines(report), [
-    `Seat 2, Seat 3 and Seat 5 each hold one of ${WIDE.combos.length} starting hands, each equally likely: ${WIDE.notation}.`,
+    `Seat 2, Seat 3 and Seat 5 each hold one of ${WIDE.combos.length} two-card combinations, each equally likely: ${WIDE.notation}.`,
   ]);
 });
 
@@ -67,10 +66,20 @@ test('a named range is named, not listed, and an exact hand is still spelled out
   ]);
   assert.deepEqual(report.assumptions.slice(1, 4), [
     'You hold exactly AhKh.',
-    `Seat 2 holds one of ${WIDE.combos.length} starting hands from the strongest 40%, each equally likely.`,
+    `Seat 2 holds one of ${WIDE.combos.length} two-card combinations from the strongest 40%, each equally likely.`,
     'Seat 3 holds exactly QsQd.',
   ]);
   assert.doesNotMatch(report.assumptions.join(' '), /22\+/u, 'the hand list is not repeated');
+});
+
+test('a range whose label describes it is not made the subject of the sentence', () => {
+  // The Lab labels the opponent with the range's description and names the range the same.
+  const label = 'a tight opening range';
+  const report = flop([{ label, range: WIDE, rangeName: label }]);
+  assert.deepEqual(rangeLines(report), [
+    `The opponent holds one of ${WIDE.combos.length} two-card combinations from a tight opening range, each equally likely: ${WIDE.notation}.`,
+  ]);
+  assert.doesNotMatch(report.assumptions.join(' '), /starting hands|^A tight opening range holds/mu);
 });
 
 test('the method is said under "How certain is this?", not among the assumptions', () => {
@@ -79,7 +88,7 @@ test('the method is said under "How certain is this?", not among the assumptions
   assert.match(report.uncertainty.summary, /^(?:An estimate from|An exact count over) /u);
 });
 
-test('pooled shards keep one sampling note, as the wording match before them did', () => {
+test('pooled shards keep one sampling note, and so does a pooled result pooled again', () => {
   const spec = {
     players: [
       { label: 'you', range: exactRange(HERO) },
@@ -98,4 +107,9 @@ test('pooled shards keep one sampling note, as the wording match before them did
   ];
   assert.deepEqual(pooled.assumptions, byWording);
   assert.equal(pooled.assumptions.filter((note) => note.startsWith('Estimated by sampling')).length, 1);
+  const again = combineMonteCarlo([pooled, pooled]);
+  assert.deepEqual(
+    again.assumptions.filter((note) => note.startsWith('Estimated by sampling')),
+    ['Estimated by sampling 4,000 random run-outs across 2 independent shards.'],
+  );
 });

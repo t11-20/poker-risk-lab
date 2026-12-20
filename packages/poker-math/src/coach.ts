@@ -191,7 +191,8 @@ export interface CoachInput {
   readonly street: Street;
   /**
    * One entry per opponent still in the hand. `rangeName` says what the range is when it has a short
-   * name, such as "the strongest 40%", so the assumptions need not list every hand in it.
+   * name, such as "the strongest 40%", so the assumptions need not list every hand in it. The Lab sets it
+   * to the label, which describes the range, so the assumption names "the opponent" instead.
    */
   readonly opponents: readonly {
     readonly label: string;
@@ -383,10 +384,15 @@ function validateWinnable(input: CoachInput): void {
   }
 }
 
+/** "Ahead" only where hero beats, not merely ties, half the hands now. A hand that chops is not ahead. */
+function aheadNotTied(outs: OutsResult): boolean {
+  return outs.refusal !== null && 2 * outs.refusal.beaten >= outs.refusal.combos;
+}
+
 /** Why the rule of 2 and 4 does not apply, or `null` when it does. Each kind gets its own sentence. */
 export type RuleOfThumbRefusal =
   | { readonly kind: 'no-cards-to-come' }
-  | { readonly kind: 'already-ahead'; readonly equityNow: number }
+  | { readonly kind: 'already-ahead'; readonly equityNow: number; readonly ahead: boolean }
   | { readonly kind: 'no-clean-outs'; readonly dirty: number }
   | { readonly kind: 'not-a-probability'; readonly cleanOuts: number; readonly ceiling: number };
 
@@ -395,10 +401,9 @@ export function ruleOfThumbRefusalFor(
   cardsToCome: 1 | 2 | null,
 ): RuleOfThumbRefusal | null {
   if (outs === null || cardsToCome === null) return { kind: 'no-cards-to-come' };
-  // "Drawing" uses the threshold `computeOuts` uses for an out, read from `outs.refusal` so a moved
-  // `aheadThreshold` cannot split them.
+  // Read from `outs.refusal`, so the shortcut and the outs count never disagree on "ahead".
   if (outs.refusal !== null) {
-    return { kind: 'already-ahead', equityNow: outs.refusal.equityNow };
+    return { kind: 'already-ahead', equityNow: outs.refusal.equityNow, ahead: aheadNotTied(outs) };
   }
   if (outs.cleanCount === 0) return { kind: 'no-clean-outs', dirty: outs.dirtyCount };
   const ceiling = maximumOutsForRuleOf24(cardsToCome);
@@ -502,6 +507,7 @@ function buildEquitySummary(
 function buildOutsBreakdown(outs: OutsResult | null): OutsBreakdown | null {
   if (outs === null) return null;
   return {
+    behindNow: outs.refusal === null,
     clean: outs.cleanCount,
     dirty: outs.dirtyCount,
     total: outs.totalOuts,
@@ -607,6 +613,7 @@ function tilePercent(fraction: number): string {
  * caveats are left to the pot tile and the limitations, which already state them.
  */
 function priceSummary(
+  pot: number,
   contestablePot: number,
   toCall: number,
   heroEquity: number,
@@ -615,14 +622,24 @@ function priceSummary(
   behind: CallIfTheyCall | null,
 ): string {
   if (toCall === 0) return 'Nothing to call, so checking is free.';
-  const price =
-    `Calling costs ${chips(toCall)} to win the ${chips(contestablePot)} in the pot, so you need ` +
-    `a ${tilePercent(breakEvenEquity)} share to break even.`;
   // Equity against the whole table does not price a call into pots with different players in them.
   if (pricedPotByPot) {
-    return `${price} An opponent all in for less splits the pot, so the call row prices it pot by pot.`;
+    return (
+      `Calling costs ${chips(toCall)}. An opponent all in for less splits the middle into separate pots, ` +
+      'so no single share prices this call. The call row prices each pot.'
+    );
   }
-  const gap = (Math.abs(heroEquity - breakEvenEquity) * 100).toFixed(1);
+  // The share is of the pot after the call, which is why it is said separately from "the pot".
+  const winnable =
+    pot > contestablePot
+      ? `${chips(contestablePot)} of the ${chips(pot)} in the middle`
+      : `the ${chips(contestablePot)} in the pot`;
+  const price =
+    `Calling costs ${chips(toCall)} to win ${winnable}. You break even ` +
+    `with an average share of ${tilePercent(breakEvenEquity)} of the pot after your call.`;
+  // The difference of the two figures as printed, so it always agrees with them.
+  const shown = (fraction: number) => Number((fraction * 100).toFixed(1));
+  const gap = Math.abs(shown(heroEquity) - shown(breakEvenEquity)).toFixed(1);
   const verdict =
     gap === '0.0'
       ? 'right at break-even'
@@ -634,8 +651,8 @@ function priceSummary(
   const who =
     behind.seats === 1 ? '1 player after you still has' : `${behind.seats} players after you still have`;
   return (
-    `${price}${yours} ${who} to match the bet. If they call too, the pot is ${chips(behind.pot)} and ` +
-    `you need ${tilePercent(behind.breakEvenEquity)}.`
+    `${price}${yours} ${who} to match the bet. If they call too, you would call ${chips(toCall)} to win ` +
+    `${chips(behind.pot - toCall)}, and you need ${tilePercent(behind.breakEvenEquity)}.`
   );
 }
 
@@ -665,7 +682,15 @@ function buildPotOddsSummary(
     breakEvenEquity: odds.breakEvenEquity,
     oddsRatio: odds.oddsRatio,
     equitySurplus: heroEquity - odds.breakEvenEquity,
-    summary: priceSummary(contestablePot, toCall, heroEquity, odds.breakEvenEquity, pricedPotByPot, behind),
+    summary: priceSummary(
+      pot,
+      contestablePot,
+      toCall,
+      heroEquity,
+      odds.breakEvenEquity,
+      pricedPotByPot,
+      behind,
+    ),
     explanation:
       toCall === 0
         ? 'Nothing to call, so there is no price to beat — checking keeps you in for free.'
@@ -1304,7 +1329,7 @@ function branchesOf(row: ActionCandidate, input: CoachInput, split: PotSplit) {
  * assumed one, or, where the fold rate is the hands that do not call, what those that do are worth.
  */
 function foldRateNote(row: ActionCandidate, reading: ActionCandidate, input: CoachInput, split: PotSplit) {
-  const { whenCalled, calledAtWorst, whenFolded } = branchesOf(row, input, split);
+  const { whenCalled, calledAtWorst, whenFolded, byAll } = branchesOf(row, input, split);
   // Not behind when called, so it was set aside for its size, and that note says so.
   if (calledAtWorst >= reading.ev) return '';
   const line = row.action === 'bet' ? `Betting ${row.to}` : `Raising to ${row.to}`;
@@ -1315,22 +1340,19 @@ function foldRateNote(row: ActionCandidate, reading: ActionCandidate, input: Coa
     );
   }
   const narrowed = row.continuingShare !== undefined && row.continuingShare < 1;
-  const shown =
-    ` ${line} looks better only because it assumes ` +
-    (narrowed
-      ? `the weakest ${shareOf(1 - (row.continuingShare ?? 1))} of the range folds to it`
-      : `they fold ${shareOf(row.foldEquityAssumed ?? 0)} of the time`) +
-    ', which is a guess.';
   if (narrowed) {
-    const [worth, bar] = [whenCalled.toFixed(1), reading.ev.toFixed(1)];
-    const value =
-      whenCalled < 0 ? `it loses ${(-whenCalled).toFixed(1)} units` : `it is worth ${worth} units`;
-    const behind =
-      reading.ev === 0
-        ? `, where ${lineName(reading)} loses nothing`
-        : `, ${worth === bar ? 'a fraction of a unit ' : ''}behind ${lineName(reading)}'s ${bar}`;
-    return `${shown} Called only by the strongest ${shareOf(row.continuingShare)}, ${value}${behind}.`;
+    const folds = `the weakest ${shareOf(1 - (row.continuingShare ?? 1))} of the range folds to it`;
+    // "Only because" is true only where every hand calling would leave it behind too.
+    if (byAll < reading.ev)
+      return ` ${line} looks better only because it assumes ${folds}, which is a guess.`;
+    const [shown, bar] = [row.ev.toFixed(1), reading.ev.toFixed(1)];
+    const more =
+      shown === bar
+        ? 'a fraction of a unit more in the table,'
+        : `more in the table, ${shown} against ${bar},`;
+    return ` ${line} shows ${more} but that figure assumes ${folds}.`;
   }
+  const shown = ` ${line} looks better only because it assumes they fold ${shareOf(row.foldEquityAssumed ?? 0)} of the time, which is a guess.`;
   const needed = foldRateReaching(reading.ev, whenFolded, whenCalled);
   return `${shown} It beats ${reading.action}ing only if they fold more than ${percent(needed)} of the time.`;
 }
@@ -1391,7 +1413,7 @@ function abovePotNote(
     const kind = best.action === 'bet' ? 'bet' : 'raise';
     const kept = ` ${capitalised(lineName(best))} is more than the pot. It is kept because a pot-sized ${kind} would leave under a third of the pot behind. Its figure `;
     return best.continuingShare === undefined
-      ? `${kept}assumes the whole range calls any size, but real opponents fold more of the hands you beat as the size grows.`
+      ? `${kept}assumes the same hands call at any size, but real opponents fold more of the hands you beat as the size grows.`
       : `${kept}rests on how often a ${kind} that large is assumed to be called.`;
   }
   const shown = ranked.find((row) => setAside.get(row) === 'above-pot');
@@ -1403,7 +1425,7 @@ function abovePotNote(
   }
   return (
     ` ${capitalised(lineName(shown))} shows a higher figure only because every figure here assumes the ` +
-    `whole range calls any size. Past a pot-sized ${kind}, each extra unit then reads as profit, but real ` +
+    `same hands call at any size. Past a pot-sized ${kind}, each extra unit then reads as profit, but real ` +
     `opponents fold more of the hands you beat as the size grows. ${limit}`
   );
 }
@@ -1415,12 +1437,15 @@ interface Rival {
   /** True when that is against the hands that continue, not the whole range. */
   readonly byCallers: boolean;
   readonly value: number;
+  /** How far the reading is ahead of it, like for like: against the same hands where `byCallers`. */
+  readonly gap: number;
 }
 
 /**
- * The best other action. A row set aside still competes at its always-called value, so the margin is
- * not measured to a line that only the fold rate put behind. The next-best action, not the next row:
- * two sizes of one action can price within a chip, which made 12 of 36 Lab scenarios read as indifferent.
+ * The other action closest to the reading. A row set aside still competes at its always-called value, so
+ * the margin is not measured to a line that only the fold rate put behind. The next-best action, not the
+ * next row: two sizes of one action can price within a chip, which made 12 of 36 Lab scenarios read as
+ * indifferent.
  */
 function rivalOf(
   ranked: readonly ActionCandidate[],
@@ -1434,34 +1459,65 @@ function rivalOf(
     if (row.action === best.action) continue;
     const called = eligible.includes(row) ? null : branchesOf(row, input, split);
     const value = called?.calledAtWorst ?? row.ev;
-    if (found === undefined || value > found.value) {
-      found = { row, alwaysCalled: called !== null, byCallers: called?.byCallers === true, value };
+    const byCallers = called?.byCallers === true;
+    const gap = byCallers ? sameHandsGap(best, row, input, split) : best.ev - value;
+    if (found === undefined || gap < found.gap) {
+      found = { row, alwaysCalled: called !== null, byCallers, value, gap };
     }
   }
   return found;
 }
 
+/**
+ * The reading against the hands that call `row`, less `row` against those same hands. A size priced
+ * against part of the range is measured this way, because the reading's own row is against all of it.
+ */
+function sameHandsGap(
+  best: ActionCandidate,
+  row: ActionCandidate,
+  input: CoachInput,
+  split: PotSplit,
+): number {
+  const continuing = split.continuing(row.cost);
+  if (continuing === null || best.action === 'bet' || best.action === 'raise') {
+    throw new CoachError(`internal: ${lineName(row)} is not priced against hands a ${best.action} can face.`);
+  }
+  const same: PotSplit = { ...split, share: () => continuing.equity };
+  return valueUnder(best, false, input, same) - branchesOf(row, input, split).whenCalled;
+}
+
 /** Named, because the table shows a set-aside row at its fold-rate figure, not the one measured to. */
 function nameOfRival(rival: Rival | undefined): string {
   if (rival === undefined) return 'the next-best action';
-  const counted = rival.byCallers ? 'against the hands that call it' : 'if always called';
+  const counted = rival.byCallers ? 'both against the hands that call it' : 'if always called';
   return `${lineName(rival.row)}${rival.alwaysCalled ? ` (${counted})` : ''}`;
 }
 
-/** Empty unless the highest row of another action sits above the rival on the table only by the fold rate. */
+/**
+ * Empty unless the highest row of another action sits closer to the reading on the table than the rival.
+ * "Only because" it assumes folds is said only where, called by every hand, it would not be closer.
+ */
 function readsCloserNote(
   ranked: readonly ActionCandidate[],
   best: ActionCandidate,
   rival: Rival | undefined,
+  input: CoachInput,
+  split: PotSplit,
 ) {
   const shown = ranked.find((c) => c.action !== best.action);
-  if (shown === undefined || rival === undefined || shown === rival.row || shown.ev <= rival.value) return '';
-  const closer = ` ${capitalised(lineName(shown))} looks closer in the table only because it assumes`;
+  if (shown === undefined || rival === undefined || shown === rival.row) return '';
+  if (best.ev - shown.ev >= rival.gap) return '';
   // Priced against the hands that continue, the fold rate is who does not call, not a separate guess.
-  if (shown.continuingShare !== undefined && shown.continuingShare < 1) {
-    return `${closer} the weakest ${shareOf(1 - shown.continuingShare)} of the range folds to it.`;
+  const folds =
+    shown.continuingShare !== undefined && shown.continuingShare < 1
+      ? `the weakest ${shareOf(1 - shown.continuingShare)} of the range folds to it`
+      : `they fold ${((shown.foldEquityAssumed ?? 0) * 100).toFixed(0)}% of the time`;
+  const byAll =
+    shown.action === 'bet' || shown.action === 'raise' ? branchesOf(shown, input, split).byAll : shown.ev;
+  if (best.ev - byAll >= rival.gap) {
+    return ` ${capitalised(lineName(shown))} looks closer in the table only because it assumes ${folds}.`;
   }
-  return `${closer} they fold ${((shown.foldEquityAssumed ?? 0) * 100).toFixed(0)}% of the time.`;
+  return ` ${capitalised(lineName(shown))} shows ${shown.ev.toFixed(1)} in the table, but that figure assumes ${folds}.`;
 }
 
 /**
@@ -1508,11 +1564,23 @@ function cappedAheadOf(
   );
 }
 
+/**
+ * The reason where a size set aside for its fold rate beats the reading even against the hands that call
+ * it. It is still not the reading, so the reason says which rule made it so.
+ */
+function sameHandsBehind(best: ActionCandidate, rival: Rival, by: number, measuredBest: number): string {
+  const callers = `the strongest ${shareOf(rival.row.continuingShare ?? 1)}, the hands that call it`;
+  const units = by < 0.05 ? 'under 0.05 units' : `${by.toFixed(1)} units`;
+  const behind = `Against ${callers}, ${lineName(rival.row)} is ahead by ${units} over ${lineName(best)}.`;
+  if (best.ev < measuredBest) return behind;
+  return `${behind} ${ACTION_GERUND[best.action]} is the best of the lines that need no assumed fold rate.`;
+}
+
 /** Empty at a big blind or more, and where the reading already says the other line is ahead. */
 function closeGapNotes(margin: number, bigBlind: number, rivalName: string, cappedAhead: string | null) {
-  if (margin >= bigBlind || cappedAhead !== null) return [];
+  if (margin >= bigBlind || margin < 0 || cappedAhead !== null) return [];
   return [
-    `The gap to ${rivalName} is ${onlyUnits(margin)}, well under a big blind — this is close to indifferent.`,
+    `The gap to ${rivalName} is ${onlyUnits(margin)}, under a big blind — this is close to indifferent.`,
   ];
 }
 
@@ -1553,16 +1621,16 @@ function overtakerOf(
       if (row.action === best.action) continue;
       const alwaysCalled = !eligible.includes(row);
       const value = valueUnder(row, alwaysCalled, input, shifted);
-      if (value > reading && (found === undefined || value - reading > found.ahead)) {
-        const byCallers = alwaysCalled && branchesOf(row, input, shifted).byCallers;
-        found = { row, alwaysCalled, byCallers, value, end, ahead: value - reading };
+      const byCallers = alwaysCalled && branchesOf(row, input, shifted).byCallers;
+      const ahead = byCallers ? -sameHandsGap(best, row, input, shifted) : value - reading;
+      if (ahead > 0 && (found === undefined || ahead > found.ahead)) {
+        found = { row, alwaysCalled, byCallers, value, gap: -ahead, end, ahead };
       }
     }
   }
   return found;
 }
 
-/** A row as the reading names it: "calling", "raising to 88". */
 /** Opens the reason, as the table's own rows read: "Calling is ahead by…". */
 const ACTION_GERUND: Readonly<Record<CoachAction, string>> = {
   fold: 'Folding',
@@ -1572,6 +1640,7 @@ const ACTION_GERUND: Readonly<Record<CoachAction, string>> = {
   raise: 'Raising',
 };
 
+/** A row as the reading names it: "calling", "raising to 88". */
 function lineName(row: ActionCandidate): string {
   if (row.action === 'bet') return `betting ${chips(row.to ?? row.cost)}`;
   if (row.action === 'raise') return `raising to ${chips(row.to ?? row.cost)}`;
@@ -1686,10 +1755,10 @@ function dirtyOutsCaveat(outs: OutsResult, street: Street): string {
   }
   const cards =
     outs.cleanCount > 0
-      ? `${dirty} of the ${outs.cleanCount + dirty} cards that keep you in front ${one ? 'leaves' : 'leave'}`
+      ? `${dirty} of the ${outs.cleanCount + dirty} cards that make you the favourite ${one ? 'leaves' : 'leave'}`
       : one
-        ? 'The one card that keeps you in front leaves'
-        : `${dirty === 2 ? 'Both' : `All ${dirty}`} cards that keep you in front leave`;
+        ? 'The one card after which you are the favourite leaves'
+        : `${dirty === 2 ? 'Both' : `All ${dirty}`} cards after which you are the favourite leave`;
   const notOuts = one ? 'it is not an out' : 'they are not outs';
   const why =
     street === 'turn'
@@ -1729,7 +1798,6 @@ function buildSuggestion(
   const eligible = ranked.filter((c) => !setAsideBy.has(c));
   const best = eligible[0] ?? top;
   const rival = rivalOf(ranked, eligible, best, input, split);
-  const runnerUp = rival?.value ?? Number.NEGATIVE_INFINITY;
   const rivalName = nameOfRival(rival);
 
   if (input.toCall === 0) {
@@ -1744,7 +1812,8 @@ function buildSuggestion(
     }
   }
 
-  const margin = best.ev - runnerUp;
+  // Like for like: a rival priced against the hands that call it is measured against those hands only.
+  const margin = rival?.gap ?? Number.POSITIVE_INFINITY;
   const marginInBigBlinds = margin / input.bigBlind;
   const cappedAhead = cappedAheadOf(best, rival, margin, setAsideBy);
   const intervalPoints = equitySummary.confidenceHalfWidthPoints ?? 0;
@@ -1791,18 +1860,20 @@ function buildSuggestion(
   const setAside = best.action === top.action ? '' : foldRateNote(top, best, input, split);
   const ahead = `${actionWord} is ahead by ${margin.toFixed(1)} units over ${rivalName}.`;
   const byMargin =
-    openBehind !== null
-      ? `${ahead} The price leaves out what ${yetToMatch(openBehind)} would put in, so treat this as close.`
-      : confidence === 'low' && smallMargin
-        ? `${actionWord} is ahead of ${rivalName} by ${onlyUnits(margin)}, under a quarter of a big blind. Treat this as a near tie.`
-        : confidence === 'low' && overtaker !== undefined
-          ? `${ahead} Your share is sampled to ±${intervalPoints.toFixed(2)} points, and at the ${overtaker.end} end ${nameOfRival(overtaker)} is ahead by ${overtaker.ahead.toFixed(1)} units, so treat this as close.`
-          : ahead;
+    margin < 0 && rival?.byCallers === true
+      ? sameHandsBehind(best, rival, -margin, measuredBest)
+      : openBehind !== null
+        ? `${ahead} The price leaves out what ${yetToMatch(openBehind)} would put in, so treat this as close.`
+        : confidence === 'low' && smallMargin
+          ? `${actionWord} is ahead of ${rivalName} by ${onlyUnits(margin)}, under a quarter of a big blind. Treat this as a near tie.`
+          : confidence === 'low' && overtaker !== undefined
+            ? `${ahead} Your share is sampled to ±${intervalPoints.toFixed(2)} points, and at the ${overtaker.end} end ${nameOfRival(overtaker)} is ahead by ${overtaker.ahead.toFixed(1)} units, so treat this as close.`
+            : ahead;
   const bar = { name: barRow === undefined ? 'folding' : lineName(barRow), ev: measuredBest };
   const reason =
     (cappedAhead ?? byMargin) +
     aheadOfCallersNote(best, bar, input, split) +
-    (setAside === '' ? readsCloserNote(ranked, best, rival) : setAside) +
+    (setAside === '' ? readsCloserNote(ranked, best, rival, input, split) : setAside) +
     abovePotNote(ranked, best, setAsideBy, input);
 
   return {
@@ -1816,30 +1887,34 @@ function buildSuggestion(
   };
 }
 
+/** Each limitation is a thing not counted, read after "Not counted:", so none is a sentence of its own. */
 function buildUncertainty(
   result: EquityResult,
   input: CoachInput,
   outs: OutsResult | null,
   behind: CallIfTheyCall | null,
+  bettingCanFollow: boolean,
 ): UncertaintyNote {
   // The method and the interval are said once, here and in the line under it, not in each limitation.
-  const limitations: string[] = [
-    'Betting on later rounds, and what you could win or lose there.',
-    'How opponents really play: here every hand they could hold counts the same.',
-  ];
+  const limitations: string[] = [];
+  if (bettingCanFollow && input.street !== 'river') {
+    limitations.push('Betting on later rounds, and what you could win or lose there.');
+  }
+  limitations.push(
+    input.opponents.every((opponent) => opponent.range.combos.length === 1)
+      ? `Any hand other than the one ${input.opponents.length === 1 ? 'the opponent is' : 'each opponent is'} assumed to hold.`
+      : 'How opponents really play: here every hand they could hold counts the same.',
+  );
   if (input.opponents.length > 1) {
-    limitations.push(
-      behind === null
-        ? 'Your share assumes every opponent stays to the end, which overstates your risk when some would fold.'
-        : `A raise from ${yetToMatch(behind)}, which could cost the whole call. Your share assumes every opponent stays to the end.`,
-    );
+    if (behind !== null)
+      limitations.push(`A raise from ${yetToMatch(behind)}, which could cost the whole call.`);
+    limitations.push('Folds before the showdown, since your share assumes every opponent stays to the end.');
   }
   if (outs !== null) {
-    limitations.push(
-      outs.refusal === null
-        ? 'Clean and dirty outs use cut-offs the Coach chose, not rules of the game.'
-        : 'Clean and dirty use cut-offs the Coach chose, and you are already ahead, so no card counts as an out.',
-    );
+    if (outs.refusal !== null) {
+      limitations.push(`Outs, because your hand is ${aheadNotTied(outs) ? 'already ahead' : 'not behind'}.`);
+    }
+    limitations.push('Other cut-offs for clean and dirty, which the Coach chose.');
   }
 
   const count = result.trials.toLocaleString('en-US');
@@ -1878,8 +1953,8 @@ function refusalNote(refusal: RuleOfThumbRefusal | null, cardsToCome: 1 | 2 | nu
       return null; // No draw and no outs section, so nothing to explain.
     case 'already-ahead':
       return (
-        `No rule-of-2-and-4 figure here, deliberately: at ${(refusal.equityNow * 100).toFixed(1)}% you are ` +
-        'already ahead, so you are not drawing to anything. The shortcut counts the cards that rescue a ' +
+        `No rule-of-2-and-4 figure here, deliberately: your hand is ${refusal.ahead ? 'already ahead' : 'not behind'} ` +
+        'on this board, so you are not drawing to anything. The shortcut counts the cards that rescue a ' +
         'hand that is behind; applied to a hand that is already winning it counts cards that change ' +
         'nothing and returns a number that is not a probability of anything.'
       );
@@ -1913,12 +1988,12 @@ function outsNotes(outs: OutsResult, street: Street): string[] {
     ? 'A card that improves you is not the same as a card that wins you the hand — the next card is the river, and on a dirty one a hand the opponent can hold still beats or ties you.'
     : 'A card that improves you is not the same as a card that wins you the hand — an opponent who is behind after it lands can still draw out on the last card.';
   if (outs.refusal !== null) {
-    const inFront = `You are in front already at ${(outs.equityNow * 100).toFixed(1)}%, so no card here rescues anything`;
+    const inFront = `Your hand is ${aheadNotTied(outs) ? 'already ahead' : 'not behind'} on this board, so no card here rescues anything`;
     const live = turn
       ? 'which is worth sitting with: whatever the river is, a hand the opponent can hold beats or ties you on it.'
       : 'which is worth sitting with: every card that can come leaves somebody live to beat you.';
     const safe =
-      'Being in front is not the same as being safe, and the difference is invisible if you only count cards.';
+      'Being the favourite is not the same as being safe, and the difference is invisible if you only count cards.';
     if (outs.cleanCount > 0) {
       const one = outs.dirtyCount === 1;
       const dirtyOnes = turn
@@ -1926,16 +2001,16 @@ function outsNotes(outs: OutsResult, street: Street): string[] {
         : `the ${one ? 'dirty one leaves' : `${outs.dirtyCount} dirty ones leave`} the river a way to take it back`;
       return [
         `Notice the split: ${outs.cleanCount} clean and ${outs.dirtyCount} dirty — and notice that neither figure is a number of outs. ` +
-          `${inFront}: these are the cards that keep you in front, and ${dirtyOnes}.`,
+          `${inFront}: these are the cards after which you are the favourite, and ${dirtyOnes}.`,
       ];
     }
     const one = outs.dirtyCount === 1;
     const all = outs.dirtyCount === 2 ? 'both cards' : `all ${outs.dirtyCount} cards`;
     const keeps = turn
-      ? `${one ? 'it keeps you in front, but on it' : 'each keeps you in front, but on each'} a hand the opponent can hold beats or ties you`
-      : `${one ? 'it keeps you in front and leaves' : 'each keeps you in front and leaves'} the river a way to take it back`;
+      ? `${one ? 'it leaves you the favourite, but on it' : 'each leaves you the favourite, but on each'} a hand the opponent can hold beats or ties you`
+      : `${one ? 'it leaves you the favourite and leaves' : 'each leaves you the favourite and leaves'} the river a way to take it back`;
     return [
-      `Notice that ${one ? 'the one card that keeps you in front is' : `${all} that keep you in front are`} dirty — and notice that ${one ? 'it is not an out' : 'the count is not a number of outs'}. ` +
+      `Notice that ${one ? 'the one card after which you are the favourite is' : `${all} after which you are the favourite are`} dirty — and notice that ${one ? 'it is not an out' : 'the count is not a number of outs'}. ` +
         `${inFront}: ${keeps}.`,
       `${one ? 'That card is not clean' : 'Not one of those cards is clean'}, ${live} ${safe}`,
     ];
@@ -2002,7 +2077,8 @@ function buildTeachingNotes(
         `${sign}stating the exact chance of hitting ${outs.cleanCount === 1 ? 'it' : 'one of them'} ` +
         `by ${Math.abs(ruleOfThumb.errorPoints).toFixed(1)} points. Your equity here is ` +
         `${(equitySummary.heroEquity * 100).toFixed(1)}%, which is a different question again: hitting ` +
-        'is not the same as winning.',
+        'is not the same as winning.' +
+        (equitySummary.heroEquity > 0.5 ? ' You are behind now, but the favourite.' : ''),
     );
   } else {
     const refusal = ruleOfThumbRefusalFor(outs, cardsToCome);
@@ -2020,7 +2096,8 @@ function buildTeachingNotes(
     notes.push(
       `At an SPR of ${stacks.spr.toFixed(sprPlaces(stacks.spr, 1))} the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.`,
     );
-  } else if (bettingToCome && stacks.spr > 10) {
+  } else if (bettingToCome && stacks.spr > 10 && input.street !== 'river') {
+    // On the river no card is left to improve a hand.
     notes.push(
       `At an SPR of ${stacks.spr.toFixed(sprPlaces(stacks.spr, 1))} there is a lot of money left behind, so hands that can keep improving are worth more than their current strength suggests.`,
     );
@@ -2091,7 +2168,13 @@ export function buildCoachReport(input: CoachInput): CoachReport {
   const heroCallIsAllIn = callIsAllIn(candidates);
   const stackContext = buildStackContext(input, heroCallIsAllIn);
   const suggestion = buildSuggestion(candidates, input, equitySummary, outs, split, behind);
-  const uncertainty = buildUncertainty(equityResult, input, outs, behind);
+  const uncertainty = buildUncertainty(
+    equityResult,
+    input,
+    outs,
+    behind,
+    stackContext.effectiveStack > 0 && !heroCallIsAllIn,
+  );
 
   // The Coach's own list, not the equity calculator's: the method is stated under "How certain is
   // this?", and a range shared by several seats is stated once.
@@ -2177,7 +2260,12 @@ function rangeAssumptions(input: CoachInput): string[] {
     const several = labels.length > 1;
     if (range.combos.length === 1)
       return `${who} ${several ? 'each hold' : 'holds'} exactly ${range.notation}.`;
-    const hold = `${who} ${several ? 'each hold' : 'holds'} one of ${range.combos.length} starting hands`;
+    // Combinations, not hands: AK is 16 of them, the difference the lessons teach.
+    const combos = `one of ${range.combos.length} two-card combinations`;
+    if (name !== undefined && !several && labels[0] === name) {
+      return `The opponent holds ${combos} from ${name}, each equally likely: ${range.notation}.`;
+    }
+    const hold = `${who} ${several ? 'each hold' : 'holds'} ${combos}`;
     return name === undefined
       ? `${hold}, each equally likely: ${range.notation}.`
       : `${hold} from ${name}, each equally likely.`;
@@ -2208,7 +2296,12 @@ function halfPotBreakEven(
   if (row === undefined) throw new CoachError(`internal: the ½-pot size ${to} has no priced row`);
   const { whenCalled, whenFolded } = branchesOf(row, input, split);
   const breakEven = breakEvenFoldRate(whenFolded, whenCalled);
-  const line = `The ½-pot ${row.action === 'bet' ? `bet of ${to}` : `raise to ${to}`} risks ${chips(row.cost)}`;
+  const sized = row.action === 'bet' ? `bet of ${to}` : `raise to ${to}`;
+  // A capped size is not half the pot, so it is named as the all-in it is.
+  const line =
+    row.allIn === true
+      ? `The ½-pot button puts you all in here, a ${sized}, which risks ${chips(row.cost)}`
+      : `The ½-pot ${sized} risks ${chips(row.cost)}`;
   const layered = split.allIn.length > 0;
   const size = layered
     ? `${line}. ${allInClause(split)}, so everyone else folding is worth ${chips(whenFolded)} to you, not the ${chips(input.contestablePot)} in the middle.`

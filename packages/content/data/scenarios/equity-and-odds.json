@@ -176,7 +176,7 @@
       "You add flush outs to straight outs and leave the overlap in. Then you multiply that inflated count by four.",
       "You use the four-times estimate when more betting can follow. With chips behind on both sides, you buy one card at a time and pay separately for the second.",
       "You assume any big draw is a favourite. If they share your suit, or block the straight card, the same shape can be a clear underdog.",
-      "You treat the shortcut's answer as the answer. It is a table aid with a known direction of error. Here you are already the favourite, so the app declines to print that estimate."
+      "You treat the shortcut's answer as the answer. It is a table aid with a known direction of error. Here the app will show you both figures: the estimate and its error."
     ],
     "glossaryTerms": [
       "rule-of-2-and-4",

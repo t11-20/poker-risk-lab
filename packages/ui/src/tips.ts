@@ -49,6 +49,15 @@ export function tipSentenceProblems(copy: TipCopy): readonly string[] {
   return problems;
 }
 
+/**
+ * Figure labels shown in more than one place. "Average", because in one hand you take all of the pot,
+ * half or none, and the figure is what you take over many.
+ */
+export const UI_LABELS = {
+  heroShare: 'Your average share of the pot',
+  breakEven: 'Share a call needs',
+} as const;
+
 /** The tips `@prl/ui` components attach. Keyed by what they sit beside. */
 export const UI_TIPS = {
   sizeButtons: {
@@ -65,19 +74,19 @@ export const UI_TIPS = {
   },
   equity: {
     term: 'equity',
-    text: 'Equity is how often your hand would win if every card still to come were dealt out.',
+    text: 'Equity is your average share of the pot if every card still to come were dealt out.',
   },
   method: {
     term: 'exact count and estimate',
     text: 'An exact count checks every possible deal, and an estimate uses a large random sample of deals.',
   },
   heroShare: {
-    term: 'your share of the pot',
+    term: 'your average share of the pot',
     text: 'The part of the pot your hand wins on average, with ties counted as a split.',
   },
   breakEven: {
     term: 'break-even equity',
-    text: 'The share of the pot a call needs to pay for itself, so a bigger share wins chips over time.',
+    text: 'The average share of the pot a call needs to pay for itself, so a bigger share wins chips over time.',
   },
   potOdds: {
     term: 'pot odds',
@@ -101,6 +110,6 @@ export const UI_TIPS = {
   },
   marginOfError: {
     term: 'margin of error',
-    text: 'How far the true figure could sit from this estimate, in percentage points of your share.',
+    text: 'The true figure sits within this many points of this estimate 19 times in 20.',
   },
 } as const satisfies Readonly<Record<string, TipCopy>>;

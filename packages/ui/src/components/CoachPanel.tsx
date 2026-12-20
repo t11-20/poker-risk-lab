@@ -55,6 +55,7 @@ import {
   type NoOuts,
   noOutsBecause,
   type OutsWithheld,
+  outsStandingOf,
   outsWithheldBecause,
 } from '../outs-count.ts';
 import {
@@ -64,7 +65,7 @@ import {
   isProbabilityPoints,
   NOT_A_PROBABILITY,
 } from '../probability.ts';
-import { UI_TIPS } from '../tips.ts';
+import { UI_LABELS, UI_TIPS } from '../tips.ts';
 import { AssumptionList } from './AssumptionList.tsx';
 import { Callout } from './Callout.tsx';
 import { Chip } from './Chip.tsx';
@@ -144,8 +145,8 @@ interface OutsBucketProps {
   readonly kind: 'clean' | 'dirty';
   readonly count: number;
   /**
-   * False when hero is already in front. The consequence sentence changes with it, because a blank
-   * does not improve two pair.
+   * False when hero is not behind, or the report does not say. The consequence sentence changes with
+   * it, because a blank does not improve two pair.
    */
   readonly areOuts: boolean;
   /** On the turn the card counted is the river, so nothing comes after it to take the pot back. */
@@ -159,10 +160,10 @@ function OutsBucket({ kind, count, areOuts, street }: OutsBucketProps): ReactEle
       ? 'These win the pot against the range assumed below if they arrive.'
       : 'These improve your hand but can still lose — the same card can complete a better hand for an opponent.'
     : kind === 'clean'
-      ? 'These keep you in front of the range assumed below, with almost nothing left to go wrong.'
+      ? 'These leave you far ahead of the range assumed below, with almost nothing left to go wrong.'
       : street === 'turn'
-        ? 'These leave you in front but not safe — on each, a hand in the range assumed below beats or ties you.'
-        : 'These leave you in front but not safe — the card still to come can take the pot back.';
+        ? 'These leave you the favourite but not safe — on each, a hand in the range assumed below beats or ties you.'
+        : 'These leave you the favourite but not safe — the card still to come can take the pot back.';
   return (
     <div className={cx('prl-outs__bucket', `prl-outs__bucket--${kind}`)}>
       <div className="prl-outs__bucket-head">
@@ -177,7 +178,7 @@ function OutsBucket({ kind, count, areOuts, street }: OutsBucketProps): ReactEle
 
 interface OutsSectionProps {
   readonly outs: OutsBreakdown | null;
-  /** Decides whether this section has an outs count at all (`../outs-count.ts`), and what a zero means. */
+  /** What a zero means. Whether there is an outs count at all is `outs.behindNow` (`../outs-count.ts`). */
   readonly equity: EquitySummary;
   readonly street: string;
   readonly opponents: number;
@@ -234,7 +235,8 @@ function OutsSection({ outs, equity, street, opponents }: OutsSectionProps): Rea
       </section>
     );
   }
-  const areOuts = countsAsOuts(equity.heroEquity);
+  const standing = outsStandingOf(outs);
+  const areOuts = standing === 'behind';
   const none = areOuts && outs.total === 0 ? NO_OUTS_TEXT[noOutsBecause(equity)] : null;
   let heading = 'Outs — no outs count for this spot';
   if (none !== null) heading = none.heading;
@@ -252,10 +254,13 @@ function OutsSection({ outs, equity, street, opponents }: OutsSectionProps): Rea
           <p className="prl-coach__prose">{outs.explanation}</p>
         ) : (
           <>
-            <p className="prl-coach__prose">
-              An out is a card that rescues a hand that is behind. You are already ahead, so there are no outs
-              to count. The two numbers above are the cards that keep you ahead.
-            </p>
+            {standing === 'not-behind' ? (
+              <p className="prl-coach__prose">
+                An out is a card that rescues a hand that is behind. Your hand is not behind on this board, so
+                there are no outs to count. The two numbers above are the cards after which you are the
+                favourite.
+              </p>
+            ) : null}
             <p className="prl-coach__prose">{outs.explanation}</p>
           </>
         )}
@@ -319,7 +324,7 @@ function EquitySection({ id, equity, interval, surplus }: EquitySectionProps): R
       {/* Rule 5. `Metric` formats internally, so the check happens before it gets the value. */}
       {isProbabilityFraction(equity.heroEquity) ? (
         <Metric
-          label="Your share of the pot"
+          label={UI_LABELS.heroShare}
           tip={UI_TIPS.heroShare}
           value={equity.heroEquity}
           format="percent"
@@ -329,7 +334,7 @@ function EquitySection({ id, equity, interval, surplus }: EquitySectionProps): R
           {...deltaProps}
         />
       ) : (
-        <RefusedFigure label="Your share of the pot" what="your share of the pot" />
+        <RefusedFigure label={UI_LABELS.heroShare} what={UI_LABELS.heroShare.toLowerCase()} />
       )}
 
       <EquityBar players={equity.perPlayer} label="Equity by player" />
@@ -366,14 +371,14 @@ function PriceSection({
         */}
         {isProbabilityFraction(potOdds.breakEvenEquity) ? (
           <Metric
-            label="Share a call needs"
+            label={UI_LABELS.breakEven}
             tip={UI_TIPS.breakEven}
             value={potOdds.breakEvenEquity}
             format="percent"
             size="md"
           />
         ) : (
-          <RefusedFigure label="Share a call needs" what="the share a call needs" />
+          <RefusedFigure label={UI_LABELS.breakEven} what={`the ${UI_LABELS.breakEven.toLowerCase()}`} />
         )}
 
         {/*
@@ -455,7 +460,7 @@ function StackSection({
           note={NO_MORE_BETTING[noMoreBetting]}
         />
       ) : (
-        // No pot-sized-bet tile: that price is a third on every hand, so it told the reader nothing.
+        // No pot-sized-bet tile: a pot-sized bet asks a caller for a third on every hand.
         <StatTile label="Stack-to-pot ratio" tip={UI_TIPS.stackToPot} value={spr.label} note={spr.meaning} />
       )}
       <Disclose summary="What this depth means for the decision">
@@ -797,7 +802,7 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
         {outs === null ? null : (
           <Disclose
             summary={
-              countsAsOuts(equity.heroEquity)
+              countsAsOuts(outs)
                 ? `Outs, card by card (${pluralise(outs.total, 'card')})`
                 : `Every card that can come, one by one (${pluralise(outs.total, 'card')})`
             }

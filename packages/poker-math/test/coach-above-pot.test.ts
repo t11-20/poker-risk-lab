@@ -1,5 +1,5 @@
 /**
- * With the whole range assumed to call any size, the largest size would always rank first, so the reading
+ * With the same hands assumed to call any size, the largest size would always rank first, so the reading
  * stops at pot or a twice-pot all-in. Hero holds the nut straight, so e = 1 and a bet of B into P shows
  * 0.35P + 0.65(P + 2B - B).
  */
@@ -40,7 +40,7 @@ test('a bet reading stops at pot, though the all-in row reads higher on the tabl
   assert.equal(
     report.suggestion.reason,
     'Betting is ahead by 65.0 units over checking. ' +
-      'Betting 1000 shows a higher figure only because every figure here assumes the whole range calls ' +
+      'Betting 1000 shows a higher figure only because every figure here assumes the same hands call at ' +
       'any size. Past a pot-sized bet, each extra unit then reads as profit, but real opponents fold more ' +
       'of the hands you beat as the size grows. So the reading goes no higher than a pot-sized bet, or all ' +
       'in when that is at most twice the pot.',
@@ -67,7 +67,7 @@ test('an all-in no larger than the pot is still the reading, and says nothing ab
   assert.equal(ev(report, 100), '165.0');
   assert.equal(report.suggestion.action, 'bet');
   assert.deepEqual(report.suggestion.sizeRange, { min: 100, max: 100 });
-  assert.doesNotMatch(report.suggestion.reason, /whole range calls/);
+  assert.doesNotMatch(report.suggestion.reason, /same hands call at any size/);
 });
 
 test('an all-in of up to twice the pot is the reading, because a pot-sized bet would commit the stack', () => {
@@ -82,7 +82,7 @@ test('an all-in of up to twice the pot is the reading, because a pot-sized bet w
     assert.deepEqual(report.suggestion.sizeRange, { min: stack, max: stack }, `all in for ${stack}`);
     assert.match(
       report.suggestion.reason,
-      new RegExp(`Betting ${stack} is more than the pot\\. .* assumes the whole range calls any size`),
+      new RegExp(`Betting ${stack} is more than the pot\\. .* assumes the same hands call at any size`),
     );
   }
 });

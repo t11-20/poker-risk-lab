@@ -252,7 +252,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           oddsRatio: 1.5,
           equitySurplus: -0.12311666666666654,
           summary:
-            'Calling costs 20 to win the 30 in the pot, so you need a 40.0% share to break even. Yours is 27.7%, 12.3 points short. 1 player after you still has to match the bet. If they call too, the pot is 60 and you need 33.3%.',
+            'Calling costs 20 to win the 30 in the pot. You break even with an average share of 40.0% of the pot after your call. Yours is 27.7%, 12.3 points short. 1 player after you still has to match the bet. If they call too, you would call 20 to win 40, and you need 33.3%.',
           explanation:
             'You risk 20 to win the 30 already in the middle, a price of 1.50 to 1. Calling breaks even at 20 / (30 + 20) = 40.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 30 is what is in the middle before your own 20 goes in — counting the call inside the pot understates the equity a call needs. You do not clear that: 27.7% equity is 12.3 points short of it. There is 1 player after you yet to match the bet: the equity above assumes they all reach showdown, but this price leaves out what they would put in. If they call too, the pot you play for is 60 and a call needs 33.3%. A raise behind you is not modelled, and it can cost the whole call.',
         },
@@ -333,7 +333,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             'A wider opponent range would raise your equity and can flip a fold into a call.',
             'A narrower, stronger range does the opposite.',
             'The equity figure is sampled, ±0.87 points at 95% confidence. A close decision could sit either side of that.',
-            'The gap to calling is only 6.2 units, well under a big blind — this is close to indifferent.',
+            'The gap to calling is only 6.2 units, under a big blind — this is close to indifferent.',
           ],
         },
         stackContext: {
@@ -346,7 +346,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
         assumptions: [
           'Your share assumes no more betting from here to the showdown.',
           'You hold exactly 9h8h.',
-          'Opponent 1 and Opponent 2 each hold one of 262 starting hands, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
+          'Opponent 1 and Opponent 2 each hold one of 262 two-card combinations, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
           'Bet and raise figures assume everyone else folds to them 35% of the time. That is a guess, not a measurement. You can change it in the Scenario Lab.',
           'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
           'Each of the 2 opponents still in the hand is modelled with the same fixed range, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". That is a stated assumption for the review, not a read of what they actually held: their cards are never disclosed unless they showed down, and this range does not narrow as the hand goes on.',
@@ -361,7 +361,8 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           limitations: [
             'Betting on later rounds, and what you could win or lose there.',
             'How opponents really play: here every hand they could hold counts the same.',
-            'A raise from the player yet to match the bet, which could cost the whole call. Your share assumes every opponent stays to the end.',
+            'A raise from the player yet to match the bet, which could cost the whole call.',
+            'Folds before the showdown, since your share assumes every opponent stays to the end.',
           ],
         },
         teachingNotes: [
@@ -422,6 +423,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
         potTotal: 195,
         toCall: 65,
         outs: {
+          behindNow: true,
           clean: 8,
           dirty: 7,
           total: 15,
@@ -462,7 +464,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           oddsRatio: 3,
           equitySurplus: 0.18323988786543854,
           summary:
-            'Calling costs 65 to win the 195 in the pot, so you need a 25.0% share to break even. Yours is 43.3%, 18.3 points more.',
+            'Calling costs 65 to win the 195 in the pot. You break even with an average share of 25.0% of the pot after your call. Yours is 43.3%, 18.3 points more.',
           explanation:
             'You risk 65 to win the 195 already in the middle, a price of 3 to 1. Calling breaks even at 65 / (195 + 65) = 25.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 195 is what is in the middle before your own 65 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 43.3% equity, a 18.3 point surplus.',
         },
@@ -558,12 +560,12 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           },
           confidence: 'moderate',
           reason:
-            "Calling is ahead by 17.2 units over raising to 130 (against the hands that call it). Raising to 195 looks better only because it assumes the weakest 31% of the range folds to it, which is a guess. Called only by the strongest 69%, it is worth 13.9 units, behind calling's 47.6.",
+            'Calling is ahead by 11.5 units over raising to 130 (both against the hands that call it). Raising to 195 looks better only because it assumes the weakest 31% of the range folds to it, which is a guess.',
           whatWouldChangeIt: [
             'A wider opponent range would raise your equity and can flip a fold into a call.',
             'A narrower, stronger range does the opposite.',
             '7 of your 15 outs are dirty — they improve you without making you safe, so counting all of them would overstate your chances.',
-            'The gap to raising to 130 (against the hands that call it) is only 17.2 units, well under a big blind — this is close to indifferent.',
+            'The gap to raising to 130 (both against the hands that call it) is only 11.5 units, under a big blind — this is close to indifferent.',
           ],
         },
         stackContext: {
@@ -576,7 +578,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
         assumptions: [
           'Your share assumes no more betting from here to the showdown.',
           'You hold exactly 9h8h.',
-          'Opponent 1 holds one of 227 starting hands, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
+          'Opponent 1 holds one of 227 two-card combinations, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
           'Bet and raise figures assume only the hands strongest on this board call, and more of them fold to a bigger size. That is a guess, not a measurement.',
           'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
           'The one opponent still in the hand is modelled with the same fixed range, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". That is a stated assumption for the review, not a read of what they actually held: their cards are never disclosed unless they showed down, and this range does not narrow as the hand goes on.',
@@ -588,7 +590,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           limitations: [
             'Betting on later rounds, and what you could win or lose there.',
             'How opponents really play: here every hand they could hold counts the same.',
-            'Clean and dirty outs use cut-offs the Coach chose, not rules of the game.',
+            'Other cut-offs for clean and dirty, which the Coach chose.',
           ],
         },
         teachingNotes: [
@@ -627,6 +629,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
         potTotal: 390,
         toCall: 130,
         outs: {
+          behindNow: true,
           clean: 12,
           dirty: 0,
           total: 12,
@@ -667,7 +670,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           oddsRatio: 3,
           equitySurplus: 0.07139217284957194,
           summary:
-            'Calling costs 130 to win the 390 in the pot, so you need a 25.0% share to break even. Yours is 32.1%, 7.1 points more.',
+            'Calling costs 130 to win the 390 in the pot. You break even with an average share of 25.0% of the pot after your call. Yours is 32.1%, 7.1 points more.',
           explanation:
             'You risk 130 to win the 390 already in the middle, a price of 3 to 1. Calling breaks even at 130 / (390 + 130) = 25.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 390 is what is in the middle before your own 130 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 32.1% equity, a 7.1 point surplus.',
         },
@@ -763,7 +766,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           },
           confidence: 'reasonable',
           reason:
-            "Calling is ahead by 37.1 units over folding. Raising to 260 looks better only because it assumes the weakest 25% of the range folds to it, which is a guess. Called only by the strongest 75%, it loses 25.5 units, behind calling's 37.1.",
+            'Calling is ahead by 37.1 units over folding. Raising to 260 looks better only because it assumes the weakest 25% of the range folds to it, which is a guess.',
           whatWouldChangeIt: [
             'A wider opponent range would raise your equity and can flip a fold into a call.',
             'A narrower, stronger range does the opposite.',
@@ -779,7 +782,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
         assumptions: [
           'Your share assumes no more betting from here to the showdown.',
           'You hold exactly 9h8h.',
-          'Opponent 1 holds one of 223 starting hands, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
+          'Opponent 1 holds one of 223 two-card combinations, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
           'Bet and raise figures assume only the hands strongest on this board call, and more of them fold to a bigger size. That is a guess, not a measurement.',
           'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
           'The one opponent still in the hand is modelled with the same fixed range, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". That is a stated assumption for the review, not a read of what they actually held: their cards are never disclosed unless they showed down, and this range does not narrow as the hand goes on.',
@@ -791,7 +794,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           limitations: [
             'Betting on later rounds, and what you could win or lose there.',
             'How opponents really play: here every hand they could hold counts the same.',
-            'Clean and dirty outs use cut-offs the Coach chose, not rules of the game.',
+            'Other cut-offs for clean and dirty, which the Coach chose.',
           ],
         },
         teachingNotes: [
@@ -858,7 +861,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           oddsRatio: 3.6,
           equitySurplus: 0.7679745493107105,
           summary:
-            'Calling costs 200 to win the 720 in the pot, so you need a 21.7% share to break even. Yours is 98.5%, 76.8 points more.',
+            'Calling costs 200 to win the 720 in the pot. You break even with an average share of 21.7% of the pot after your call. Yours is 98.5%, 76.8 points more.',
           explanation:
             'You risk 200 to win the 720 already in the middle, a price of 3.60 to 1. Calling breaks even at 200 / (720 + 200) = 21.7% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 720 is what is in the middle before your own 200 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 98.5% equity, a 76.8 point surplus.',
         },
@@ -949,7 +952,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
         assumptions: [
           'Your share assumes no more betting from here to the showdown.',
           'You hold exactly 9h8h.',
-          'Opponent 1 holds one of 205 starting hands, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
+          'Opponent 1 holds one of 205 two-card combinations, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
           'Bet and raise figures assume only the hands strongest on this board call, and more of them fold to a bigger size. That is a guess, not a measurement.',
           'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
           'The one opponent still in the hand is modelled with the same fixed range, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". That is a stated assumption for the review, not a read of what they actually held: their cards are never disclosed unless they showed down, and this range does not narrow as the hand goes on.',
@@ -958,10 +961,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           method: 'exact-enumeration',
           summary: 'An exact count over the opponent range: 205 showdowns.',
           confidenceInterval: null,
-          limitations: [
-            'Betting on later rounds, and what you could win or lose there.',
-            'How opponents really play: here every hand they could hold counts the same.',
-          ],
+          limitations: ['How opponents really play: here every hand they could hold counts the same.'],
         },
         teachingNotes: [
           'The pot is laying you 3.6 to 1, so you need 21.7% to break even on a call. That number depends only on the price — not on your cards.',
@@ -1096,7 +1096,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
           oddsRatio: 1.5,
           equitySurplus: -0.12216666666666665,
           summary:
-            'Calling costs 20 to win the 30 in the pot, so you need a 40.0% share to break even. Yours is 27.8%, 12.2 points short. 1 player after you still has to match the bet. If they call too, the pot is 60 and you need 33.3%.',
+            'Calling costs 20 to win the 30 in the pot. You break even with an average share of 40.0% of the pot after your call. Yours is 27.8%, 12.2 points short. 1 player after you still has to match the bet. If they call too, you would call 20 to win 40, and you need 33.3%.',
           explanation:
             'You risk 20 to win the 30 already in the middle, a price of 1.50 to 1. Calling breaks even at 20 / (30 + 20) = 40.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 30 is what is in the middle before your own 20 goes in — counting the call inside the pot understates the equity a call needs. You do not clear that: 27.8% equity is 12.2 points short of it. There is 1 player after you yet to match the bet: the equity above assumes they all reach showdown, but this price leaves out what they would put in. If they call too, the pot you play for is 60 and a call needs 33.3%. A raise behind you is not modelled, and it can cost the whole call.',
         },
@@ -1177,7 +1177,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
             'A wider opponent range would raise your equity and can flip a fold into a call.',
             'A narrower, stronger range does the opposite.',
             'The equity figure is sampled, ±0.87 points at 95% confidence. A close decision could sit either side of that.',
-            'The gap to calling is only 6.1 units, well under a big blind — this is close to indifferent.',
+            'The gap to calling is only 6.1 units, under a big blind — this is close to indifferent.',
           ],
         },
         stackContext: {
@@ -1190,7 +1190,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
         assumptions: [
           'Your share assumes no more betting from here to the showdown.',
           'You hold exactly 9h8h.',
-          'Opponent 1 and Opponent 2 each hold one of 262 starting hands, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
+          'Opponent 1 and Opponent 2 each hold one of 262 two-card combinations, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
           'Bet and raise figures assume everyone else folds to them 35% of the time. That is a guess, not a measurement. You can change it in the Scenario Lab.',
           'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
           'Each of the 2 opponents still in the hand is modelled with the same fixed range, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". That is a stated assumption for the review, not a read of what they actually held: their cards are never disclosed unless they showed down, and this range does not narrow as the hand goes on.',
@@ -1205,7 +1205,8 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
           limitations: [
             'Betting on later rounds, and what you could win or lose there.',
             'How opponents really play: here every hand they could hold counts the same.',
-            'A raise from the player yet to match the bet, which could cost the whole call. Your share assumes every opponent stays to the end.',
+            'A raise from the player yet to match the bet, which could cost the whole call.',
+            'Folds before the showdown, since your share assumes every opponent stays to the end.',
           ],
         },
         teachingNotes: [
