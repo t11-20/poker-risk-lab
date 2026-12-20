@@ -101,8 +101,8 @@ FROM node:24.22.3-alpine3.24@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9
 WORKDIR /app
 
 # Pinned to the releases that fix HIGH CVEs trivy found in this base digest or an earlier one: OpenSSL
-# (CVE-2026-14456, CVE-2026-107494, CVE-2026-124709), busybox and ssl_client (CVE-2026-140044,
-# CVE-2026-38754, CVE-2026-124747), musl (CVE-2026-107891) and zlib (CVE-2026-85091).
+# (CVE-2026-14456, CVE-2026-107494, CVE-2026-124709), busybox and ssl_client (CVE-2026-140044; on amd64
+# also CVE-2026-38754, CVE-2026-124747), musl (CVE-2026-107891) and zlib (CVE-2026-85091).
 # Exact versions rather than a bare `apk upgrade`, so two builds of one commit match (the property
 # release-artifacts.mjs protects) and a version Alpine drops fails the build by name instead of
 # floating. In `base`, so every stage carries it; the read-only uid-1000 runtime cannot undo it.
