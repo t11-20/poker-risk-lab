@@ -59,7 +59,7 @@ describe('the Verdict panel names the reading, not a row the reading set aside',
       assert.match(
         sentence,
         new RegExp(
-          `Raising shows a higher figure than the Coach's reading, ${reading}\\. It sets aside`,
+          `Raising shows a higher figure than the Coach's reading, ${reading}\\. The Coach's reading sets aside`,
           'u',
         ),
         `${id}: ${sentence}`,

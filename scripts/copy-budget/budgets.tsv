@@ -153,7 +153,7 @@ page/apps/web/src/app/review/[handId]/ReviewNotFoundBody.tsx	24	0
 page/apps/web/src/app/review/page.tsx	240	0
 page/apps/web/src/components/ActionDistribution.tsx	57	0
 page/apps/web/src/components/BreakableText.tsx	4	0
-page/apps/web/src/components/CommitmentVerifier.tsx	596	0
+page/apps/web/src/components/CommitmentVerifier.tsx	598	0
 page/apps/web/src/components/DecisionTimeline.tsx	6	0
 page/apps/web/src/components/DifficultyPicker.tsx	78	1
 page/apps/web/src/components/EntryNotice.tsx	43	0
@@ -170,7 +170,7 @@ page/apps/web/src/components/LessonBlockRenderer.tsx	40	0
 page/apps/web/src/components/LessonContents.tsx	3	0
 page/apps/web/src/components/LessonRead.tsx	58	0
 page/apps/web/src/components/LiveCalculation.tsx	132	1
-page/apps/web/src/components/MetricsBand.tsx	59	0
+page/apps/web/src/components/MetricsBand.tsx	62	0
 page/apps/web/src/components/MobileNav.tsx	8	0
 page/apps/web/src/components/NumbersGlance.tsx	2	0
 page/apps/web/src/components/Onboarding.tsx	225	1
@@ -233,13 +233,13 @@ page/apps/web/src/lib/spot-validate.ts	372	0
 page/apps/web/src/lib/spot.ts	77	0
 page/apps/web/src/lib/table-description.ts	9	0
 page/apps/web/src/lib/table-rooms.ts	4	0
-page/apps/web/src/lib/table-socket.ts	483	0
+page/apps/web/src/lib/table-socket.ts	490	0
 page/apps/web/src/lib/table-switch.ts	16	0
 page/apps/web/src/lib/theme.ts	11	0
 page/apps/web/src/lib/tips.ts	87	0
 page/apps/web/src/lib/tour.ts	115	0
-page/apps/web/src/lib/use-live-table.ts	403	1
-page/apps/web/src/lib/verdict-rule.ts	98	0
+page/apps/web/src/lib/use-live-table.ts	409	1
+page/apps/web/src/lib/verdict-rule.ts	100	0
 page/packages/ui/src/bet-sizing.ts	10	0
 page/packages/ui/src/card-picker.ts	29	0
 page/packages/ui/src/cards.ts	10	0

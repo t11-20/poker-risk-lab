@@ -42,7 +42,7 @@ export function verdictRuleSentence(judgement: Consistency, action: ScenarioActi
       ? ''
       : gap > 0
         ? ` The Coach's reading, ${reading.name}, is there for comparison and does not have to be matched.`
-        : ` ${capital} shows a higher figure than the Coach's reading, ${reading.name}. It sets aside the rows that read higher, and says why.`;
+        : ` ${capital} shows a higher figure than the Coach's reading, ${reading.name}. The Coach's reading sets aside the rows that read higher, and says why.`;
   return (
     `The verdict asks one thing: is ${name} worth at least as much as folding? Folding is worth 0. ` +
     `${capital} counts as consistent if it falls up to ${allowance} short.${named}`

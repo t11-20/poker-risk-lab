@@ -111,7 +111,7 @@ export function describeClose(code: number, wasClean: boolean): CloseMeaning {
         code,
         title: 'The handshake did not finish in time',
         detail:
-          'The table did not answer within ' +
+          'The table closed the connection because this page did not finish joining within ' +
           `${WS_LIMITS.handshakeTimeoutMs / 1000} seconds, usually because of a slow connection.`,
         retryable: true,
       };
