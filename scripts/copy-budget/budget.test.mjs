@@ -22,7 +22,7 @@ import {
   wordSlack,
 } from './budget.mjs';
 import { collectUnits, EXCLUDED_FILE_NAMES } from './collect.mjs';
-import { extractReaderChunks } from './extract.mjs';
+import { extractReaderChunks, NON_READER_ATTRIBUTES } from './extract.mjs';
 import { mergeBaseBudgets } from './history.mjs';
 import { joinReaderChunks, measureText } from './measure.mjs';
 
@@ -154,6 +154,37 @@ describe('prose outside JSX text', () => {
       assert.ok(chunks.includes(`${sentence}.`), chunks.join(' | '));
     });
   }
+
+  const nested = [
+    ['a fragment passed as a prop', `<div><Card intro={<>${sentence}.</>} /></div>`],
+    ['an inline tag returned by a callback', `<p>{rows.map((r) => <span key={r}>${sentence}.</span>)}</p>`],
+  ];
+  for (const [name, jsx] of nested) {
+    it(`NEGATIVE CONTROL — counts ${name}`, () => {
+      const chunks = prose(view(jsx));
+      console.log(`NEGATIVE CONTROL ${name}: ${JSON.stringify(chunks)}`);
+      assert.deepEqual(chunks, [`${sentence}.`]);
+    });
+  }
+
+  it('NEGATIVE CONTROL — a non-reader attribute excludes only the value it reads', () => {
+    const fields = `const F = { id: 'pot', hint: '${sentence}.' };\n`;
+    const boolean = `const R = a ? { name: '${sentence}!' } : null;\n`;
+    const chunks = prose(
+      `${fields}${boolean}${view('<Field id={F.id} hint={F.hint} aria-disabled={R === null} />')}`,
+    );
+    console.log(`NEGATIVE CONTROL resolved exclusion: ${JSON.stringify(chunks)}`);
+    assert.deepEqual(chunks, [`${sentence}.`, `${sentence}!`]);
+  });
+
+  it('does not count the value of any attribute in NON_READER_ATTRIBUTES, or of data-*', () => {
+    const names = [...NON_READER_ATTRIBUTES, 'data-state'];
+    assert.ok(names.length > 50, 'read no attribute list; a sweep of nothing is not a pass');
+    for (const name of names) {
+      const chunks = prose(view(`<p ${name}="two words">x</p>`)).filter((chunk) => chunk !== 'x');
+      assert.deepEqual(chunks, [], name);
+    }
+  });
 
   it('NEGATIVE CONTROL — counts a one-word placeholder and alt, which the prose rule would not', () => {
     const chunks = prose(view('<p><input placeholder="search" /><img alt="logo" src="/a.png" /></p>'));

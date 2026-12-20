@@ -144,6 +144,13 @@ const STRING_KINDS = new Set([
   SyntaxKind.TemplateExpression,
 ]);
 
+const STRING_OPERATORS = new Set([
+  SyntaxKind.PlusToken,
+  SyntaxKind.BarBarToken,
+  SyntaxKind.AmpersandAmpersandToken,
+  SyntaxKind.QuestionQuestionToken,
+]);
+
 const COMPARISONS = new Set([
   SyntaxKind.EqualsEqualsEqualsToken,
   SyntaxKind.ExclamationEqualsEqualsToken,
@@ -361,22 +368,6 @@ function tagName(node) {
   return '';
 }
 
-function jsxAncestor(node) {
-  let parent = node.parent;
-  while (parent) {
-    if (parent.kind === SyntaxKind.JsxElement || parent.kind === SyntaxKind.JsxFragment) return parent;
-    parent = parent.parent;
-  }
-  return null;
-}
-
-function absorbed(node) {
-  if (node.kind === SyntaxKind.JsxSelfClosingElement) return false;
-  if (jsxAncestor(node) === null) return false;
-  if (node.kind === SyntaxKind.JsxFragment) return true;
-  return node.kind === SyntaxKind.JsxElement && INLINE_TAGS.has(tagName(node));
-}
-
 function bindingIn(node, name) {
   for (const param of node.parameters ?? []) {
     if (param.name?.kind === SyntaxKind.Identifier && param.name.text === name && param.initializer) {
@@ -501,12 +492,14 @@ function evalReader(expr, stack, state) {
     node.kind === SyntaxKind.JsxFragment ||
     (node.kind === SyntaxKind.JsxElement && INLINE_TAGS.has(tagName(node)))
   ) {
-    return flowText(node, state);
+    return state.flowed.has(node) ? '' : flowText(node, state);
   }
   return '';
 }
 
+/** Records each element it reads in `flowed`, so that element is not measured again on its own. */
 function flowText(node, state) {
+  state.flowed.add(node);
   const parts = [];
   for (const child of node.children ?? []) appendFlow(child, parts, state);
   return parts.join('');
@@ -522,6 +515,7 @@ function appendFlow(child, parts, state) {
     return;
   }
   if (child.kind === SyntaxKind.JsxFragment) {
+    state.flowed.add(child);
     for (const grandchild of child.children ?? []) appendFlow(grandchild, parts, state);
     return;
   }
@@ -533,7 +527,10 @@ function appendFlow(child, parts, state) {
   parts.push(' ');
 }
 
-/** Marks a non-reader value, following a same-file binding so a class string held in a constant stays out. */
+/**
+ * Marks the strings a non-reader value resolves to, through a same-file binding and a property with a
+ * literal name, so a class held in a constant stays out and a sentence beside it in that object counts.
+ */
 function excludeValue(expr, stack, state) {
   const node = unwrap(expr);
   if (!node || stack.has(node)) return;
@@ -547,6 +544,24 @@ function excludeValue(expr, stack, state) {
     markTree(node, state.excluded);
     return;
   }
+  if (node.kind === SyntaxKind.PropertyAccessExpression || node.kind === SyntaxKind.ElementAccessExpression) {
+    const key = node.name?.text ?? unwrap(node.argumentExpression)?.text;
+    const init = key === undefined ? undefined : objectProperties(node.expression, stack)?.get(key);
+    if (init !== undefined) excludeValue(init, stack, state);
+    return;
+  }
+  if (node.kind === SyntaxKind.CallExpression) {
+    for (const arg of node.arguments ?? []) excludeValue(arg, stack, state);
+    return;
+  }
+  if (node.kind === SyntaxKind.ConditionalExpression) {
+    excludeValue(node.whenTrue, stack, state);
+    excludeValue(node.whenFalse, stack, state);
+    return;
+  }
+  // A comparison or a negation yields a boolean, so the strings its operands lead to are not the value.
+  if (node.kind === SyntaxKind.BinaryExpression && !STRING_OPERATORS.has(node.operatorToken?.kind)) return;
+  if (node.kind === SyntaxKind.PrefixUnaryExpression) return;
   node.forEachChild((child) => excludeValue(child, stack, state));
 }
 
@@ -639,7 +654,7 @@ function emitJsx(node, chunks, state) {
     node.kind === SyntaxKind.JsxFragment ||
     node.kind === SyntaxKind.JsxSelfClosingElement
   ) {
-    if (!absorbed(node)) {
+    if (!state.flowed.has(node)) {
       const text = normalize(flowText(node, state));
       if (hasWord(text)) chunks.push(text);
     }
@@ -685,7 +700,7 @@ function emitProse(node, chunks, state) {
 /** Reader-visible chunks of one source file, in source order. `fileName` selects the script kind. */
 export function extractReaderChunks(source, fileName = 'probe.tsx') {
   const tree = parseSource(source, fileName);
-  const state = { counted: new Set(), excluded: new Set() };
+  const state = { counted: new Set(), excluded: new Set(), flowed: new Set() };
   excludeNonReader(tree, state);
   const chunks = [];
   emitJsx(tree, chunks, state);
