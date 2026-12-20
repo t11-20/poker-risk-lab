@@ -24,6 +24,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { GlossaryMeaning } from '@/components/GlossaryMeaning.tsx';
 import { topicLabel } from '@/lib/learn-curriculum.ts';
 
 export interface RelatedTerm {
@@ -98,7 +99,9 @@ export function GlossaryTerm(props: GlossaryTermProps): ReactElement {
             <span className="prl-label prl-term__eyebrow">Definition</span>
             <strong className="prl-term__name">{entry.term}</strong>
           </span>
-          <span className="prl-term__definition">{entry.definition}</span>
+          <span className="prl-term__definition">
+            <GlossaryMeaning entry={entry} />
+          </span>
           {entry.formula === undefined ? null : (
             <FormulaExpression as="span" className="prl-term__formula" expression={entry.formula} />
           )}

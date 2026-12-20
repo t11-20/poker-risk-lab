@@ -734,7 +734,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         unit: 'percent',
         tolerance: 5,
         explanation:
-          'The model puts twice the win rate times the bankroll over the squared standard deviation into a negative exponential, so the whole answer turns on how the edge compares with the square of the swings. Before reading the result, guess whether a bankroll of that size sounds safe to you, then see what the model says. The gap between the two is the lesson. Remember that every assumption behind the formula - fixed edge, normal results, no stake changes, no tilt - pushes the real risk higher than the figure shown.',
+          'The model puts twice the win rate times the bankroll over the squared standard deviation into a negative exponential, so the whole answer turns on how the edge compares with the square of the swings. Before reading the result, guess whether a bankroll of that size sounds safe to you, then see what the model says. The gap between the two is the lesson. Fat tails and tilt make the real risk higher than the figure, while moving down in stakes and playing a finite stretch make it lower.',
       },
       {
         kind: 'numeric',

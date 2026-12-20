@@ -26,6 +26,22 @@ function needleFor(term: string): string {
   return withoutArticle.trim().toLowerCase();
 }
 
+/**
+ * A gloss the lessons write out. The headword alone never matches "EV" or "stack-to-pot ratio",
+ * so the button never appears. A possessive, or an ordinary word such as "chips", is left alone.
+ */
+function glossNeedle(term: string): string | null {
+  const match = term.match(/\(([^)]+)\)/);
+  const raw = match?.[1]?.trim();
+  if (raw === undefined || raw === '') return null;
+  const gloss = raw.toLowerCase();
+  if (gloss.endsWith("'s")) return null;
+  if (gloss.includes(' ') || gloss.includes('-')) return gloss;
+  const letters = raw.replace(/[^A-Za-z]/g, '');
+  if (letters !== '' && letters === letters.toUpperCase() && gloss.length <= 5) return gloss;
+  return null;
+}
+
 function isWordCharacter(character: string | undefined): boolean {
   if (character === undefined) return false;
   return /[a-z0-9]/i.test(character);
@@ -35,8 +51,12 @@ function isWordCharacter(character: string | undefined): boolean {
 export function buildTermMatchers(entries: readonly GlossaryEntry[]): readonly TermMatcher[] {
   const matchers: TermMatcher[] = [];
   for (const entry of entries) {
-    const needle = needleFor(entry.term);
-    if (needle !== '') matchers.push({ entryId: entry.id, needle });
+    const seen = new Set<string>();
+    for (const needle of [needleFor(entry.term), glossNeedle(entry.term) ?? '']) {
+      if (needle === '' || seen.has(needle)) continue;
+      seen.add(needle);
+      matchers.push({ entryId: entry.id, needle });
+    }
   }
   return matchers.sort((a, b) => b.needle.length - a.needle.length);
 }

@@ -290,8 +290,17 @@ describe('the hook and the panel', () => {
 
   it('no longer calls whichever table the reader has "the one you already have" (REGRESSION)', () => {
     assert.doesNotMatch(panel, /opens your practice table: the one you already have/u);
-    const told = [...panel.matchAll(/'Each table keeps its own units/gu)].length;
-    assert.equal(told, 2, 'the idle sentence on /play and on a Legends page both say so');
+    // The close-table caveat belongs on the warning, which is the moment it applies.
+    assert.doesNotMatch(panel, /Each table keeps its own units/u);
+    assert.match(
+      panel,
+      /Press “Deal me in” to sit at your bot table\. No sign-up needed\. A new table starts with 1,000 units\./u,
+    );
+    assert.match(
+      panel,
+      /Press “Deal me in” to play this style\. No sign-up needed\. A new match starts with 1,000 units\./u,
+    );
+    assert.match(panel, /Units do not carry over between tables\./u);
   });
 });
 

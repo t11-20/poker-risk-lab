@@ -1884,8 +1884,8 @@ const gatherLiveTable = (page, baseUrl) =>
 const gatherRefusedDecision = (page, baseUrl) =>
   driveLiveHand(page, baseUrl, { fresh: true, decide: foldTwiceInOneTask });
 
-const PREPARING = /^Preparing: reading your session/u;
-const LIVE_STATUS = /^Live\. Everything on this screen is the server/u;
+const PREPARING = /^Setting up your table/u;
+const LIVE_STATUS = /^Live\. Connected to the table/u;
 
 const LIVE_TABLE_CHECKS = [
   {

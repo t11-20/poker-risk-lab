@@ -47,7 +47,9 @@ export const TOPIC_LABELS: Readonly<Record<Topic, string>> = {
 export interface GlossaryEntry {
   readonly id: ContentId;
   readonly term: string;
-  /** One or two sentences. Plain language first, jargon second. */
+  /** The 5 to 12 word meaning a reader sees first. */
+  readonly short: string;
+  /** Up to three short sentences. Plain language first. */
   readonly definition: string;
   /** Where the term is formally defined, if it has a formula. */
   readonly formula?: string;
@@ -146,6 +148,11 @@ export interface Lesson {
   readonly summary: string;
   readonly topic: Topic;
   readonly difficulty: Difficulty;
+  /**
+   * Position in the curriculum, starting at 1. File order is not this number: the lessons live in
+   * two files, and a sort by file name teaches pot odds before the rule it was written to follow.
+   */
+  readonly readingOrder: number;
   /** Rough reading time in minutes, for the learner's planning. */
   readonly estimatedMinutes: number;
   /** Lessons that should be read first. */

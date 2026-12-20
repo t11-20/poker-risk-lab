@@ -56,7 +56,7 @@ const HALF_WIDTH_AFTER = /^ points? either side/u;
 /** A half-width read as a width: "a 1.00-point interval" or "1.10 points wide" is a band of 2.00 or 2.20. */
 const WIDTH_AFTER = /^(?:-point interval| points? wide)/u;
 const OTHER_BEFORE = /(?:[+−-]|\bby |\bturns on |\bno change, )$/u;
-const OTHER_AFTER = /^ points? (?:short|under|over|above|below|surplus|deficit)\b/u;
+const OTHER_AFTER = /^ points? (?:short|more|under|over|above|below|surplus|deficit)\b/u;
 
 /**
  * Every half-width in `text`, whatever its phrasing. Each "N point(s)" figure must read as a half-width
@@ -93,8 +93,8 @@ describe('the hand review prints each interval at one precision', () => {
     const html = postHand(demoHandComparison());
     const figures = textOf(html, 'prl-metric__interval');
     const notes = textOf(html, 'prl-uncertainty__interval')
-      .filter((sentence) => /^\d+% confidence interval/u.test(sentence))
-      .map((sentence) => sentence.replace(/^\d+% confidence interval: (.*)\.$/u, '$1'));
+      .filter((sentence) => /^Margin of error: ±/u.test(sentence))
+      .map((sentence) => sentence.replace(/^Margin of error: (.*) \(\d+% confidence\)\.$/u, '$1'));
     assert.ok(figures.length > 0, 'no equity figure carried an interval');
     assert.deepEqual(figures, notes);
   });
@@ -108,11 +108,11 @@ describe('the hand review prints each interval at one precision', () => {
     const printed = [
       ...textOf(html, 'prl-metric__interval'),
       ...textOf(html, 'prl-uncertainty__interval').filter((sentence) =>
-        /^\d+% confidence interval/u.test(sentence),
+        /^Margin of error: ±/u.test(sentence),
       ),
     ];
     assert.ok(printed.length > 0, 'nothing printed an interval');
-    for (const text of printed) assert.match(text, /± 0\.87 points\.?$/u);
+    for (const text of printed) assert.match(text, /± 0\.87 points(?: \(95% confidence\)\.)?$/u);
   });
 });
 
@@ -127,7 +127,7 @@ describe('the replay prints its equity interval as the Coach under it does', () 
     const coach = [
       ...textOf(html.slice(coachAt), 'prl-metric__interval'),
       ...textOf(html.slice(coachAt), 'prl-uncertainty__interval').map((sentence) =>
-        sentence.replace(/^\d+% confidence interval: (.*)\.$/u, '$1'),
+        sentence.replace(/^Margin of error: (.*) \(\d+% confidence\)\.$/u, '$1'),
       ),
     ];
     assert.ok(tile.length > 0, 'the replay tile printed no interval');

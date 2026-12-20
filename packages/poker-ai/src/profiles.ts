@@ -5,14 +5,27 @@
  * statistics were used. The two profiles attributed to players who have died get the same treatment.
  */
 
+import { learnerLanguageViolations } from '@prl/contracts';
 import {
+  ATTRIBUTION_DISCLAIMER,
   assertNoImpersonation,
+  COURSE_PROFILE_DISCLAIMER,
   type NamingMode,
   type ProfileDisclosure,
   type ProfileNaming,
   profileDisclosure,
+  UNIVERSAL_DISCLAIMER,
 } from './labelling.ts';
-import { baselineTraits, makeTraits, type TraitKey, type Traits, traitDistance } from './traits.ts';
+import {
+  baselineTraits,
+  makeTraits,
+  TRAIT_DESCRIPTIONS,
+  TRAIT_KEYS,
+  TRAIT_LABELS,
+  type TraitKey,
+  type Traits,
+  traitDistance,
+} from './traits.ts';
 
 export class ProfileError extends Error {
   override readonly name = 'ProfileError';
@@ -268,7 +281,7 @@ const PROFILE_LIST: readonly StrategyProfile[] = [
     styleNotes: [
       'Plays a wide range and re-raises frequently.',
       'Keeps betting on the turn and river after taking the lead on the flop.',
-      'Uses large sizes when it wants you to make a decision for real money.',
+      'Uses large bets to force a hard decision.',
     ],
     counterStrategy: [
       'Widen your continuing range. Folding to a wide aggressor is how you lose slowly.',
@@ -692,6 +705,51 @@ function assertStyleNotesMatchTraits(profile: StrategyProfile): void {
 }
 
 /**
+ * The card, the trait captions and the difficulty descriptions are what a learner reads. They use
+ * the same phrase list as the lessons, so one surface cannot say what another refuses.
+ */
+function refuseLearnerLanguage(where: string, text: string): void {
+  const violations = learnerLanguageViolations(text);
+  if (violations.length === 0) return;
+  const why = violations.map((violation) => violation.why).join(', ');
+  throw new ProfileError(`${where}: ${why} — ${JSON.stringify(text.slice(0, 160))}`);
+}
+
+/** Every string `profileCard` can put in front of a learner for this profile. */
+export function profileReaderTexts(profile: StrategyProfile): readonly string[] {
+  const texts = [
+    profile.naming.archetypeName,
+    profile.naming.archetypeTagline,
+    profile.modelBasis,
+    ...profile.learnFrom,
+    ...profile.styleNotes,
+    ...profile.counterStrategy,
+  ];
+  if (profile.naming.attributedName !== undefined) texts.push(profile.naming.attributedName);
+  return texts;
+}
+
+/**
+ * Trait captions, difficulty descriptions and the disclaimers render on the same screens as the
+ * profile. They are not fields of `StrategyProfile`, and they are scanned with it.
+ */
+export function sharedProfileReaderTexts(): readonly string[] {
+  const texts: string[] = [];
+  for (const key of TRAIT_KEYS) texts.push(TRAIT_LABELS[key], TRAIT_DESCRIPTIONS[key]);
+  for (const id of DIFFICULTIES) {
+    texts.push(DIFFICULTY_SETTINGS[id].label, DIFFICULTY_SETTINGS[id].description);
+  }
+  texts.push(UNIVERSAL_DISCLAIMER, ATTRIBUTION_DISCLAIMER, COURSE_PROFILE_DISCLAIMER);
+  return texts;
+}
+
+function assertSharedProfileCopy(): void {
+  const texts = sharedProfileReaderTexts();
+  if (texts.length === 0) throw new ProfileError('shared profile copy is empty');
+  for (const text of texts) refuseLearnerLanguage('shared profile copy', text);
+}
+
+/**
  * Validates the profile set at module load. Exported so a test can run the real guard on a broken
  * profile. Not re-exported from `index.ts`.
  */
@@ -725,11 +783,18 @@ export function validateProfiles(profiles: readonly StrategyProfile[]): readonly
     }
 
     assertStyleNotesMatchTraits(profile);
+    const readerTexts = profileReaderTexts(profile);
+    if (readerTexts.length === 0) {
+      throw new ProfileError(`profile "${profile.naming.id}" has no reader-facing text`);
+    }
+    for (const text of readerTexts) refuseLearnerLanguage(`profile "${profile.naming.id}"`, text);
   }
   return profiles;
 }
 
 export const PROFILES: readonly StrategyProfile[] = validateProfiles(PROFILE_LIST);
+
+assertSharedProfileCopy();
 
 export function profileById(id: string): StrategyProfile | null {
   return PROFILES.find((profile) => profile.naming.id === id) ?? null;

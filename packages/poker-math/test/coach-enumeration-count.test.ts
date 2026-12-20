@@ -34,10 +34,7 @@ test('a complete river counts the opponent hands it played out, not boards', () 
   });
   assert.equal(report.equity.method, 'exact-enumeration');
   assert.equal(report.equity.trials, 12);
-  assert.equal(
-    report.uncertainty.summary,
-    'Computed exactly over every hand the opponent range allows (12 showdowns). There is no sampling error.',
-  );
+  assert.equal(report.uncertainty.summary, 'An exact count over the opponent range: 12 showdowns.');
 });
 
 test('a turn counts each opponent hand against each river card', () => {
@@ -51,7 +48,7 @@ test('a turn counts each opponent hand against each river card', () => {
   assert.equal(report.equity.trials, 44);
   assert.equal(
     report.uncertainty.summary,
-    'Computed exactly over every hand the opponent range allows and every board still to come (44 showdowns). There is no sampling error.',
+    'An exact count over the opponent range and every board to come: 44 showdowns.',
   );
 });
 
@@ -69,8 +66,5 @@ test('several opponents count each combination of their hands', () => {
     ],
   });
   assert.equal(report.equity.trials, 1);
-  assert.match(
-    report.uncertainty.summary,
-    /^Computed exactly over every combination of hands the opponent ranges allow \(1 showdown\)\./,
-  );
+  assert.match(report.uncertainty.summary, /^An exact count over the opponent ranges: 1 showdown\.$/);
 });

@@ -127,7 +127,13 @@ describe('generated prose calls the reader "you", never "hero"', () => {
           heroCards: [...situation.heroCards],
           board: [...situation.board],
           street: scenario.street,
-          opponents: [{ label, range: situation.opponentRange }],
+          opponents: [
+            {
+              label,
+              range: situation.opponentRange,
+              ...(scenario.opponentRange.kind === 'exact' ? {} : { rangeName: label }),
+            },
+          ],
           contestablePot: deriveContestablePot(spot),
           bigBlind: scenario.bigBlind,
           samples: SCENARIO_ANALYSIS_SAMPLES,
@@ -275,8 +281,8 @@ describe('generated prose calls the reader "you", never "hero"', () => {
         namingMode: 'attributed',
       }),
     );
-    // 165 strings when this was written.
-    sweep.assertClean(140);
+    // 135 strings since a card counts as an out only where it raises equity (165 before).
+    sweep.assertClean(120);
   });
 
   it('the calculator’s field errors, which the Lab prints under the field', () => {

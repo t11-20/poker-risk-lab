@@ -35,10 +35,8 @@ const CASES = [
     title: 'This browser has no record yet',
     links: ['href="/play"', 'href={LEARN_PATH}'],
     sentences: [
-      'A record belongs to one learner, and this browser has not started one — so there is nothing to show ' +
-        'you here, and an empty page would look like a record of having done nothing, which is a different ' +
-        'claim. Opening a table starts a guest session straight away, with no email and no password, and ' +
-        'everything you do from then on is counted here.',
+      'Open a table to start a guest session, with no email or password. Everything you do after that ' +
+        'is counted here.',
     ],
   },
   {

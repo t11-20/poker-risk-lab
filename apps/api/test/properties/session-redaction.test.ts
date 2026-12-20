@@ -527,6 +527,7 @@ function coachTaskShape(names: readonly string[]): Shape {
               // A shared name carries its 1-based seat, as the seat plates show it.
               label: matching(new RegExp(`^(?:${names.map(escapeName).join('|')})(?: \\(seat [1-6]\\))?$`)),
               percent: oneOf(40),
+              rangeName: oneOf('the strongest 40%'),
             },
           }),
         },

@@ -52,6 +52,7 @@ import {
 import { decidedView } from '../lib/scenario-view.ts';
 import { verdictRuleSentence } from '../lib/verdict-rule.ts';
 import { FoldEquityControl } from './FoldEquityControl.tsx';
+import { GlossaryMeaning } from './GlossaryMeaning.tsx';
 
 export interface ScenarioStageProps {
   readonly scenario: Scenario;
@@ -166,8 +167,8 @@ function unpricedChip(judgement: Consistency): string {
 
 function unpricedNote(judgement: Consistency): string {
   return judgement.setAside
-    ? 'The assumptions above set that action aside, so the verdict leaves it out. That is not a judgement on your decision — there is nothing here to compare it with.'
-    : 'The analysis covers particular sizes rather than every one, and yours is not among them. That is not a judgement on your decision — there is nothing here to compare it with.';
+    ? 'The assumptions above set that action aside, so there is nothing to compare it with. This is not a judgement on your decision.'
+    : 'The analysis has no figure for your size, so there is nothing to compare it with. This is not a judgement on your decision.';
 }
 
 /** The rule in words with this action's numbers, so the figures do not read as contradictions. */
@@ -216,7 +217,7 @@ export function Verdict({
               : 'Nothing was recorded, because this browser has no guest session to keep it on.'
             : server.state === 'pending'
               ? 'Checking your action. The figures below are the same rule, worked out in your browser.'
-              : 'Your decision could not be sent, so this verdict was worked out in your browser by the same rule, and nothing was recorded.'}
+              : 'Your decision could not be sent, so nothing was recorded. Your browser worked out this verdict by the same rule.'}
         </span>
       </div>
 
@@ -266,7 +267,7 @@ function GlossaryRow({ entry }: { readonly entry: GlossaryEntry }): ReactElement
     <div className="prl-stage__glossary-row">
       <dt>{entry.term}</dt>
       <dd>
-        {entry.definition}
+        <GlossaryMeaning entry={entry} />
         {entry.formula === undefined ? null : (
           <span className="prl-mono prl-stage__glossary-formula">{entry.formula}</span>
         )}
@@ -371,14 +372,10 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
       {/* 1. The assumptions. Before the decision, unconditionally, never collapsed. */}
       <Panel title="What this analysis assumes" eyebrow="Read first" index={1} tone="inset" headingLevel={2}>
         <div className="prl-stage__assumptions">
-          <p className="prl-prose">
-            Every number in this scenario depends on the statements below, so they come before the decision: a
-            figure whose assumptions you have not read is one you cannot disagree with.
-          </p>
           <AssumptionList
             items={scenario.assumptions}
             headingLevel={3}
-            intro="Change any of these and the figures in the analysis below change with it."
+            intro="Every number below rests on these. Change one and the numbers change."
           />
         </div>
       </Panel>
@@ -394,8 +391,7 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
             title={`The table, ${scenario.street}`}
           />
           <p className="prl-note">
-            This table is read-only and the cards are fixed: a scenario is a stated situation, not a dealt
-            hand, so there is no deck behind it and nothing to prove about one.
+            These cards are set for the example. No hand is dealt, so there is no deck to check.
           </p>
         </Panel>
 
@@ -404,10 +400,9 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
           {committed === null ? (
             <>
               <p className="prl-prose">
-                {scenario.question} Choose before you read the analysis: nothing is scored, and deciding first
-                is what lets the analysis tell you something about your own reasoning. Once this browser has a
-                guest session, a scenario you decide is marked as attempted on your record; there is no mark,
-                total or streak.
+                {scenario.question} Choose first, then read the analysis. Nothing is scored, and there is no
+                total or streak. Once you decide, and if this browser has a guest session, your record lists
+                this scenario as attempted.
               </p>
               <ActionBar
                 legalActions={legalActions}
@@ -476,10 +471,9 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
               {server.state === 'live' && server.recorded ? (
                 <>
                   {' '}
-                  There is no score. This scenario is now on your record as one you have attempted, along with
-                  the action you chose and — only where the analysis actually supports a single action —
-                  whether yours was one of them. Where it supports several, which is common, nothing is
-                  recorded about which you picked, because there would be nothing true to record.
+                  There is no score. Your record lists this scenario as attempted, with the action you chose.
+                  Where the analysis supports one action, it also keeps whether yours matched. Where it
+                  supports several, which is common, it records neither a match nor a miss.
                 </>
               ) : null}
             </Callout>

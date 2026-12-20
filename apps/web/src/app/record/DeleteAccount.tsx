@@ -232,9 +232,7 @@ export function AccountDeletion({ deletable, index }: AccountDeletionProps): Rea
                   onChange={(event) => setTyped(event.target.value)}
                 />
                 <p className="prl-field__hint" id={hintId}>
-                  {'Typing the words is the second of the two deliberate steps this needs. Capital letters ' +
-                    'and stray spaces are fine. The button below stays switched off until the field reads ' +
-                    `“${ACCOUNT_DELETE_CONFIRMATION}”.`}
+                  {`Capitals and extra spaces are fine. The button unlocks when the field reads “${ACCOUNT_DELETE_CONFIRMATION}”.`}
                 </p>
               </div>
 

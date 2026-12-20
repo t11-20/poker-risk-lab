@@ -40,7 +40,13 @@ function reportForScenario(scenario: Scenario): CoachReport {
     heroCards: [...situation.heroCards],
     board: [...situation.board],
     street: scenario.street,
-    opponents: [{ label: opponentLabelFor(scenario), range: situation.opponentRange }],
+    opponents: [
+      {
+        label: opponentLabelFor(scenario),
+        range: situation.opponentRange,
+        ...(scenario.opponentRange.kind === 'exact' ? {} : { rangeName: scenario.opponentRange.label }),
+      },
+    ],
     pot: situation.pot,
     // The described-spot derivation, as `routes/content.ts` uses, because a scenario has no full
     // per-seat record of the street.

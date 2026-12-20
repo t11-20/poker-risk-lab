@@ -19,6 +19,7 @@ const { GlossaryTerm } = await importWithClientHooks<{
 const entry: GlossaryEntry = {
   id: 'pot-odds',
   term: 'Pot odds',
+  short: 'the price of a call compared here',
   definition: 'The price of a call.',
   aliases: [],
   topics: [],
@@ -36,6 +37,10 @@ function openPanel(): string {
 
 it('renders the open popover formula as phrasing content, one line span per written line', () => {
   const html = openPanel();
+  assert.match(
+    html,
+    /<span class="prl-term__definition"><strong>the price of a call compared here<\/strong> The price of a call\.<\/span>/u,
+  );
   assert.doesNotMatch(html, /<(?:pre|div)\b/u);
   const wrapper = '<span class="prl-formula__expression prl-term__formula">';
   const start = html.indexOf(wrapper);
@@ -49,6 +54,15 @@ it('renders the open popover formula as phrasing content, one line span per writ
     '<span class="prl-formula__line"><code>price = call / (pot + call)\n</code></span>' +
       '<span class="prl-formula__line"><code>break-even equity = price</code></span>',
   );
+});
+
+it('falls back to the definition when an older payload omits the short meaning', () => {
+  const legacy = { ...entry, short: undefined } as unknown as GlossaryEntry;
+  const hooks = new ClientHooks();
+  hooks.render(() => hooks.slot(() => ({ value: true })));
+  const html = hooks.render(() => markup(createElement(GlossaryTerm, { entry: legacy })));
+  assert.match(html, /<span class="prl-term__definition">The price of a call\.<\/span>/u);
+  assert.equal(html.split('The price of a call.').length - 1, 1);
 });
 
 it('leaves the popover formula the lesson formula’s size and leading', () => {

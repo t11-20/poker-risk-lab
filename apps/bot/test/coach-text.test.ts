@@ -37,7 +37,8 @@ import {
 /** The words `CoachPanel.tsx` rule 3 bans, as whole words, in any case. */
 const BANNED = /\b(?:correct|optimal|best play|GTO)\b/i;
 
-const RANGE_ASSUMPTION = /^(.+) holds (any of \d+ combinations from ".*", each equally likely\.)$/;
+/** The engine's line for a range, which names every seat that holds it. */
+const RANGE_LINE = /^(.+?) (?:holds|each hold) one of \d+ two-card combinations\b/u;
 
 /** Every Coach reading and every message of a few real hands, with the real Coach. */
 function playWithCoach(): { readings: CoachReading[]; texts: string[]; whys: string[]; tables: string[] } {
@@ -133,6 +134,21 @@ describe('the Coach in chat', () => {
     assert.doesNotMatch(coachLine({ kind: 'report', at: 'x', report }), /side pot/);
   });
 
+  test('separate pots get no single share; one pot, or a report without the field, keeps it', () => {
+    const report = reports.find((entry) => entry.toCall > 0 && entry.potOdds.splitAcrossPots !== true);
+    assert.ok(report, 'a single-pot report with a price');
+    const share = `${probabilityText(report.potOdds.breakEvenEquity)} needed to call`;
+    assert.ok(coachLine({ kind: 'report', at: 'x', report }).includes(share));
+    const split: CoachReading = {
+      kind: 'report',
+      at: 'x',
+      report: { ...report, potOdds: { ...report.potOdds, splitAcrossPots: true } },
+    };
+    const line = coachLine(split);
+    assert.ok(!line.includes(share), line);
+    assert.match(line, /separate pots by an all-in for less, so no single share prices it/u);
+  });
+
   test('a probability outside 0..1 is refused, not printed', () => {
     assert.equal(probabilityText(1.6), '(not a probability)');
     assert.equal(probabilityText(Number.NaN), '(not a probability)');
@@ -175,7 +191,7 @@ describe('the Coach in chat', () => {
     assert.match(spread, /^One reading: Raise to 20–35 units \(/m);
     assert.match(
       spread,
-      /^Of the raise sizes the Coach priced from 20 to 35 units, raising to 28 has the highest expected value, and each of the others is within one big blind of it\.$/m,
+      /^Raising to 28 is worth the most of the sizes from 20 to 35 units, and each other size is within one big blind of it\.$/m,
     );
     const single = suggesting({ action: 'bet', sizeRange: { min: 40, max: 40 } });
     assert.match(single, /^One reading: Bet to 40 units \(/m);
@@ -238,48 +254,50 @@ describe('the Coach in chat', () => {
       assert.doesNotMatch(why, /\bchips?\b/i, why);
       assert.doesNotMatch(why, /Scenario Lab/, why);
     }
-    assert.ok(whys.some((why) => why.includes('Units already in the pot are spent either way.')));
+    assert.ok(whys.some((why) => why.includes('units already in the pot are gone either way.')));
     assert.ok(whys.some((why) => why.includes('/learn has a lesson on fold equity')));
     assert.ok(lessonsInReadingOrder().some((lesson) => lesson.id === 'fold-equity'));
   });
 
-  test('no assumption is dropped: each appears, or its range is in the one line every opponent shares', () => {
+  test('no assumption is dropped, and every opponent is named on a range line', () => {
+    let multiway = 0;
+    let verbatim = 0;
     for (const reading of readings) {
       if (reading.kind !== 'report') continue;
       const why = coachWhy(reading);
-      const ranges = reading.report.assumptions.flatMap((line) => RANGE_ASSUMPTION.exec(line)?.[2] ?? []);
-      for (const assumption of reading.report.assumptions) {
-        const range = RANGE_ASSUMPTION.exec(assumption);
-        if (range === null) {
-          // Cards and two shared sentences are reworded further on, never in the opening words.
-          const opening = assumption.split(' ').slice(0, 3).join(' ');
-          assert.ok(why.includes(`- ${opening}`), opening);
-          continue;
-        }
-        assert.ok(why.includes(range[1] ?? '?'), `${range[1]} is named`);
-        assert.ok(why.includes(`holds ${range[2]}`), `${range[2]} is stated`);
+      // Counted against the engine's own list, so a line the Why? drops or merges is one short.
+      const printed = why.split('\nAssumptions:\n')[1]?.split('\n\n')[0]?.split('\n');
+      assert.equal(printed?.length, reading.report.assumptions.length, 'one line per engine assumption');
+      // A line with no card or Lab pointer to rewrite must reach the reader exactly as the engine wrote it.
+      for (const line of reading.report.assumptions) {
+        if (/(?<![A-Za-z])[2-9TJQKA][shdc]|Scenario Lab/u.test(line)) continue;
+        assert.ok(why.includes(`- ${line}`), line);
+        verbatim += 1;
       }
-      const collapsed = ranges.length > 1 && ranges.every((range) => range === ranges[0]);
-      const folded = collapsed ? ranges.length - 1 : 0;
-      assert.equal(coachAssumptions(reading.report).length, reading.report.assumptions.length - folded);
+      const lines = coachAssumptions(reading.report);
+      for (const line of lines) assert.ok(why.includes(`- ${line}`), line);
+      const named = lines.flatMap((line) => RANGE_LINE.exec(line)?.[1] ?? []).join(', ');
+      const opponents = reading.report.equity.perPlayer.slice(1);
+      if (opponents.length > 1) multiway += 1;
+      for (const opponent of opponents) {
+        assert.ok(named.toLowerCase().includes(opponent.label.toLowerCase()), `${opponent.label} is named`);
+      }
     }
+    assert.ok(multiway > 0, 'a multiway report');
+    assert.ok(verbatim >= 20, `${verbatim} engine lines compared word for word`);
   });
 
   test('opponents with different ranges keep a line each', () => {
-    const report = reports.find(
-      (entry) => entry.assumptions.filter((line) => RANGE_ASSUMPTION.test(line)).length >= 2,
-    );
-    assert.ok(report, 'a multiway report');
-    let first = true;
-    const assumptions = report.assumptions.map((line) => {
-      if (!RANGE_ASSUMPTION.test(line) || !first) return line;
-      first = false;
-      return line.replace(/any of \d+ combinations/, 'any of 7 combinations');
-    });
+    const report = readings.flatMap((reading) => (reading.kind === 'report' ? [reading.report] : []))[0];
+    assert.ok(report, 'a report');
+    const assumptions = [
+      ...report.assumptions.filter((line) => !RANGE_LINE.test(line)),
+      'Ana holds one of 7 two-card combinations, each equally likely: AA, KK.',
+      'Bo holds one of 9 two-card combinations, each equally likely: QQ, JJ.',
+    ];
     const lines = coachAssumptions({ ...report, assumptions });
-    const ranges = report.assumptions.filter((line) => RANGE_ASSUMPTION.test(line)).length;
-    assert.equal(lines.filter((line) => / holds any of /.test(line)).length, ranges);
-    assert.ok(!lines.some((line) => line.startsWith('Each opponent')));
+    assert.equal(lines.filter((line) => RANGE_LINE.test(line)).length, 2);
+    assert.equal(lines.length, assumptions.length);
   });
 });
 
@@ -315,8 +333,11 @@ describe('the longest Why?', () => {
     const why = coachWhy({ kind: 'report', at: 'x', report: coachReportFor(view, coachNamer(table, view)) });
     assert.equal(splitForChat(why).length, 1, `${why.length} characters`);
     assert.ok(why.length <= 4_096);
-    assert.equal(why.match(/combinations from/g)?.length, 1, 'the shared range is printed once');
-    assert.match(why, /^- Each opponent \(.*CO Patient Technician 2.*\) holds any of \d+ combinations/m);
+    assert.equal(why.match(/ two-card combinations/g)?.length, 1, 'the shared range is printed once');
+    assert.match(
+      why,
+      /^- .*CO Patient Technician 2.* each hold one of \d+ two-card combinations from the strongest 40%/m,
+    );
   });
 });
 

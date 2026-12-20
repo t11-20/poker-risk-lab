@@ -40,8 +40,19 @@ export function coachInputForSpot(spot: Spot): CoachInput {
   const heroCards = [...spot.hero.cards];
   const board = [...spot.board];
   const dead = [...heroCards, ...board];
+  // A built-in's label describes its range, so it names the range too, as the Lab's own report does.
   const opponents = spot.opponents.flatMap((opponent) =>
-    opponent.hand.kind === 'none' ? [] : [{ label: opponent.label, range: expandHand(opponent.hand, dead) }],
+    opponent.hand.kind === 'none'
+      ? []
+      : [
+          {
+            label: opponent.label,
+            range: expandHand(opponent.hand, dead),
+            ...(opponent.hand.kind !== 'cards' && opponent.label !== opponent.name
+              ? { rangeName: opponent.label }
+              : {}),
+          },
+        ],
   );
   const opponentStacks = spot.opponents.map((opponent) => ({
     behind: opponent.stack - opponent.bet,

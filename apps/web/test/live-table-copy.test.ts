@@ -88,7 +88,7 @@ describe('the sentences say true things in the reader’s words', () => {
     const hint = /className="prl-field__hint" id=\{hintId\}>([\s\S]*?)<\/p>/u.exec(source)?.[1];
     assert.ok(hint !== undefined, 'the invite field’s hint was not found in LiveTable.tsx');
     const words = hint.replace(/\s+/gu, ' ').trim();
-    assert.match(words, /keep the hyphens, because they are part of the code\.$/u);
+    assert.match(words, /Keep the hyphens, because they are part of the code\.$/u);
     assert.doesNotMatch(words, /and are not$/u);
   });
 

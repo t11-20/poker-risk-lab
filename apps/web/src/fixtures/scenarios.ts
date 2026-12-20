@@ -30,8 +30,7 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
     title: 'Priced in with a flush draw',
     topic: 'pot-odds-and-ev',
     difficulty: 'core',
-    question:
-      'You hold the nut flush draw and the pot is laying you 3 to 1. What equity does that price demand, and do you have it?',
+    question: 'You hold a flush draw, and the pot offers 3 to 1. How often must you win, and do you?',
     smallBlind: 10,
     bigBlind: 20,
     buttonSeat: 1,
@@ -56,20 +55,20 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
       '1': 65,
     },
     street: 'flop',
-    facingAction: 'Ledger bets 65 into a pot of 130.',
+    facingAction: 'This is the flop, the first three shared cards. Ledger bets 65 into a pot of 130.',
     toCall: 65,
     opponentRange: {
       kind: 'exact',
       cards: 'As Kd',
     },
     assumptions: [
-      'Ledger holds exactly the ace of spades and the king of diamonds. The hand is set up this way so the equity below is an exact enumeration rather than an estimate — a real opponent has a range, and the last scenario in this list works one.',
-      'Both remaining cards are dealt with no further betting. That is what makes a single break-even number meaningful; in a real hand Ledger bets again on the turn and you rarely see the river for free.',
-      'Nobody is all in, so no side pots and no dead money.',
-      'Every bet and raise below assumes that hand calls it, whatever the size. That is an input, not a measurement of anybody, and the fold and call rows do not depend on it at all.',
+      'Ledger holds exactly the ace of spades and the king of diamonds. Knowing the hand makes the figure below exact, not an estimate. At the table an opponent has a range; the last scenario here works one.',
+      'Both cards still to come are dealt with no more betting. That makes one break-even number meaningful. At the table Ledger bets the turn, and the river is rarely free.',
+      'Nobody is all in, so there is one simple pot.',
+      'Every bet and raise below assumes that hand calls it, at any size. That is an input, not a measurement. The fold and call rows do not depend on it.',
     ],
     reasoning:
-      'The price is the first thing to fix, because it does not depend on your cards at all. Calling 65 into a pot of 195 means risking 65 to win 260, so the call breaks even at 65 / 260 — a quarter of the time. That is the number the pot is quoting you, and it is the same number whether you hold the nut flush draw or nothing.\n\nOnly then is it worth counting outs. Nine hearts are still out there and every one of them wins the hand on its own, which is why the breakdown below reports them all as clean. Three non-heart sixes make a straight as well, and they are not outs by the usual definition — which is part of why the enumerated equity comes out a little above four times the out count.\n\nThe count is still not the whole hand. The two of hearts gives you the flush and pairs the board at the same time, so an ace after it fills Ledger up; the same is true of the king of hearts. Those runouts are inside the enumeration and outside the outs count, and that gap is exactly what a bare out count hides.',
+      'Fix the price first; it does not depend on your cards. Calling 65 into a pot of 195 risks 65 to win 195: 3 to 1. So the call breaks even at 65 / 260, a quarter of the pot after it.\n\nOnly then count outs, the cards still to come that win the hand. Nine hearts are left, and each one wins on its own. So the breakdown below lists them all as clean.\n\nA six and a seven together also make a straight, but neither is an out on its own. That is part of why your exact share of the pot comes out a little above four times the out count.\n\nThe count is still not the whole hand. The two of hearts makes your flush but pairs the board, so an ace after it gives Ledger a full house. An ace after the king of hearts does the same.\n\nThose turn and river cards are inside the exact figure and outside the out count. That gap is what a bare out count hides.',
     expectedInsight: [
       {
         kind: 'breakEvenEquityBetween',
@@ -85,10 +84,10 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
       },
     ],
     commonMistakes: [
-      'Counting nine outs and stopping. Nine cards make the flush; one of them can still lose, and the split is the difference between an estimate and an argument.',
-      'Multiplying nine outs by four and calling that the answer. The rule of 2 and 4 assumes both cards arrive for free, which is exactly what a turn bet takes away.',
-      'Reading "3 to 1" as "win one in three". The ratio counts the chips, not the outcomes: 3 to 1 needs a quarter, not a third.',
-      'Deciding the call is right because the draw is to the nut flush. The nut flush changes what happens when you hit; it does not change the price.',
+      'You count nine outs and stop. Nine cards make the flush, and some of them can still lose.',
+      'You multiply nine outs by four and call that the answer. The rule of 2 and 4 assumes both cards come free, and a turn bet takes that away.',
+      'You read "3 to 1" as "win one in three". The ratio counts chips, not outcomes: 3 to 1 needs a quarter, not a third.',
+      'You call because the draw feels strong. A strong draw changes what happens when you hit, not the price.',
     ],
     glossaryTerms: ['pot-odds', 'outs', 'equity', 'break-even-equity'],
   },
@@ -98,7 +97,7 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
     topic: 'pot-odds-and-ev',
     difficulty: 'intro',
     question:
-      'One card to come, four outs, and the same 3-to-1 price as a flush draw would get. Does the price change with the draw?',
+      'One card to come, four outs, and the same 3-to-1 price a flush draw got. Does the draw change the price?',
     smallBlind: 10,
     bigBlind: 20,
     buttonSeat: 0,
@@ -123,20 +122,20 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
       '1': 100,
     },
     street: 'turn',
-    facingAction: 'Quartile bets 100 into a pot of 200 on the turn.',
+    facingAction: 'This is the turn, the fourth shared card. Quartile bets 100 into a pot of 200.',
     toCall: 100,
     opponentRange: {
       kind: 'exact',
       cards: 'Ac Jd',
     },
     assumptions: [
-      'Quartile holds exactly the ace of clubs and the jack of diamonds — top pair, top kicker.',
-      'One card is still to come and there is no further betting after it, so the river is the whole of the remaining hand.',
-      'A nine is worth the pot to you. It is not worth extra: this scenario gives you nothing for implied odds, because Quartile is a nit and a nit does not pay off the obvious straight.',
-      'Every bet and raise below assumes that hand calls it, whatever the size. That is an input, not a measurement of anybody, and the fold and call rows do not depend on it at all.',
+      'Quartile holds exactly the ace of clubs and the jack of diamonds: top pair, top kicker.',
+      'One card is still to come, with no betting after it. The river is the rest of the hand.',
+      'A nine wins you the pot, and nothing extra. Quartile is a nit, a very cautious player, and will not pay off an obvious straight. So you get nothing for implied odds, the chips you might win later.',
+      'Every bet and raise below assumes that hand calls it, at any size. That is an input, not a measurement. The fold and call rows do not depend on it.',
     ],
     reasoning:
-      'The price here is identical to the previous scenario — 100 into 200 is 3 to 1, break-even at a quarter — and that is the whole point of putting them next to each other. What changed is the hand, not the price.\n\nFour nines make your straight and nothing else in the deck helps, so with one card to come you get there 4 times in 44. That is a shade over nine per cent against a demand of twenty-five. The gap is not close and no read on Quartile closes it.\n\nThe useful habit is the order of operations. Price first, because it is arithmetic on numbers already visible. Outs second. If the outs cannot reach the price, nothing else in the hand needs thinking about.',
+      'The price matches the last scenario: calling 100 to win 300 is 3 to 1, which breaks even at a quarter. The hand changed, not the price.\n\nThis is a gutshot, a straight draw missing one middle rank. Four nines make your straight, and nothing else helps. With one card to come, you get there 4 times in 44.\n\nThat is a shade over nine per cent, against a demand of twenty-five. The gap is wide, and no read on Quartile closes it.\n\nKeep the order. Price first, because it is arithmetic on numbers you can see. Outs second; if they cannot reach the price, nothing else needs thinking about.',
     expectedInsight: [
       {
         kind: 'breakEvenEquityBetween',
@@ -152,9 +151,9 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
       },
     ],
     commonMistakes: [
-      'Calling because the draw is "only 100 into a big pot". The pot being big is why the bet is big; the ratio is what matters and the ratio has not moved.',
-      'Applying the rule of 4 on the turn. There is one card to come, so the multiplier is 2 — the rule of 4 would double your equity and turn a fold into a call.',
-      'Adding implied odds that the opponent will not pay. Implied odds are chips you expect to win LATER, and they have to come from a specific opponent making a specific mistake.',
+      'You call because it is "only 100 into a big pot". The pot is big, so the bet is big. The ratio is what matters, and it has not moved.',
+      'You use the rule of 4 on the turn. One card is left, so the multiplier is 2. The rule of 4 would double your estimate to 16%, still short of the price here.',
+      'You add implied odds the opponent will not pay. Those are chips you expect to win LATER, from a specific opponent making a specific mistake.',
     ],
     glossaryTerms: ['pot-odds', 'outs', 'implied-odds', 'rule-of-2-and-4'],
   },
@@ -164,7 +163,7 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
     topic: 'probability-and-equity',
     difficulty: 'intro',
     question:
-      'A small pair flops a set about one time in eight. You are being asked for 80 to see it. What has to be true for that to be worth doing?',
+      'A small pair flops a set, three of a kind with your pair, about one time in eight. The call costs 80. When is that worth it?',
     smallBlind: 10,
     bigBlind: 20,
     buttonSeat: 0,
@@ -198,7 +197,7 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
     },
     street: 'preflop',
     facingAction:
-      'Ledger raises to 90 on the button. You are next to act in the small blind with fives, and Quartile is in the big blind behind you.',
+      'This is before the flop. Ledger raises to 90 on the button. You are next, in the small blind with fives, and Quartile is in the big blind behind you.',
     toCall: 80,
     opponentRange: {
       kind: 'notation',
@@ -207,13 +206,13 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
     },
     assumedFoldEquity: 0.3,
     assumptions: [
-      'Ledger opens the stated range and nothing else. Tighten or widen it and every figure below moves.',
-      'Quartile behind you is treated as folding. A third player who calls changes the price you are getting and the value of hitting.',
-      'The equity figure is your share if the hand simply ran out from here with no more betting. It is NOT the value of set-mining, which depends on chips you win after you hit.',
-      'Every bet and raise below is priced against an assumed 30% chance that the remaining opponents fold to it. That figure is an input chosen from the stated opponent profile, not a measurement of anybody: move it and the aggressive rows move with it, while the fold and call rows do not move at all.',
+      'Ledger opens the stated range, the hands listed, and nothing else. Tighten or widen it and every figure below moves.',
+      'Quartile, behind you, is treated as folding. A third player who calls would change your price and the value of hitting.',
+      'The equity figure is your share if the hand ran out with no more betting. It is NOT the value of set-mining, calling to hit a set. That value depends on chips you win after you hit.',
+      'Every bet and raise below is priced at an assumed 30% chance that the remaining opponents fold to it. That figure is an input chosen from the opponent profiles, not a measurement. Move it and the bet and raise rows move; the fold and call rows do not.',
     ],
     reasoning:
-      'Raw equity is the wrong tool for this decision, and seeing why is the lesson. A pair of fives against a strong range has real equity — the number below is not small — but almost all of it is "I stay ahead of two overcards that miss", and you will not get to realise that: you are calling out of position and you will fold the flop most of the time.\n\nThe honest question is whether the times you flop a set pay for all the times you do not. You flop a set roughly 11.8% of the time, so about one call in eight. The 80 you put in buys a lottery ticket, and the ticket has to pay about eight times its price plus something for the hands where you flop a set and still lose.\n\nThat is what makes this a stack-depth question rather than a pot-odds question. With about 1,000 behind and an 80 call the implied price is plausible. At 300 behind it is not, and the same cards become a fold with nothing about the cards having changed.',
+      'Raw equity, your share of the pot if nobody bets again, is the wrong tool here. Seeing why is the lesson. Fives against a strong range have real equity, and the figure below is not small.\n\nBut most of it is "I stay ahead of two overcards that miss", and you will not collect it. You act first after the flop, and you will fold most flops.\n\nThe real question is whether the times you flop a set pay for all the times you do not. You flop one roughly 11.8% of the time, about one call in eight.\n\nSo your 80 buys a long shot. It has to pay about eight times its price, plus something for the sets that still lose.\n\nThat makes this a question of stack depth, not pot odds. With about 1,000 behind and an 80 call, the price can work. At 300 behind it cannot, and the same cards become a fold.',
     expectedInsight: [
       {
         kind: 'breakEvenEquityBetween',
@@ -222,9 +221,9 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
       },
     ],
     commonMistakes: [
-      'Reading the raw equity figure as the reason to call. Most of that equity is unrealisable from out of position with a hand that folds to the first bet.',
-      'Set-mining with a short stack. The maths needs a stack deep enough to win eight times the call when you hit; the shorter the stack, the worse the ticket.',
-      'Forgetting that flopping a set is not the same as winning. Sets lose to flushes, straights and better sets often enough to matter to the price.',
+      'You read the raw equity figure as a reason to call. You act first and fold to the first bet, so most of that equity is never collected.',
+      'You set-mine with a short stack. You need a stack deep enough to win eight times the call when you hit. The shorter the stack, the worse the deal.',
+      'You forget that flopping a set is not winning. Sets lose to flushes, straights and bigger sets often enough to matter to the price.',
     ],
     glossaryTerms: ['implied-odds', 'equity', 'range', 'effective-stack'],
   },
@@ -234,7 +233,7 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
     topic: 'bet-sizing-and-spr',
     difficulty: 'core',
     question:
-      'The stack-to-pot ratio is under 2 and you hold an overpair. What does that ratio decide for you before you have thought about the opponent at all?',
+      'The stack-to-pot ratio is under 2, and you hold an overpair. What does that decide before you think about the opponent?',
     smallBlind: 10,
     bigBlind: 20,
     buttonSeat: 1,
@@ -257,7 +256,8 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
     potBeforeStreet: 280,
     committedThisStreet: {},
     street: 'flop',
-    facingAction: 'Maniac checks. The pot is 280 and you both have 520 behind.',
+    facingAction:
+      'This is the flop, the first three shared cards. Maniac checks. The pot is 280 and you both have 520 behind.',
     toCall: 0,
     opponentRange: {
       kind: 'notation',
@@ -266,13 +266,13 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
     },
     assumedFoldEquity: 0.15,
     assumptions: [
-      'Maniac continues with the stated range and folds everything else. A maniac will in practice do things no range describes, which is exactly why the range is written down rather than assumed.',
-      'The stack-to-pot ratio is computed from the smaller of the two stacks, which is what "effective" means.',
-      'There is nothing to call, so no pot-odds figure applies to you yet. The break-even number below is what a pot-sized bet would demand of a caller.',
-      'Every bet and raise below is priced against an assumed 15% chance that the remaining opponents fold to it. That figure is an input chosen from the stated opponent profile, not a measurement of anybody: move it and the aggressive rows move with it, while the fold and call rows do not move at all.',
+      'Maniac continues with the stated range, the hands listed, and folds everything else. In practice a maniac does things no range describes. That is why the range is written down.',
+      'The stack-to-pot ratio uses the smaller of the two stacks, which is what "effective" means.',
+      'Nothing is owed, so the share a call needs reads zero. A pot-sized bet would ask a caller for a third of the pot.',
+      'Every bet and raise below is priced at an assumed 15% chance that the remaining opponents fold to it. That figure is an input chosen from the opponent profile, not a measurement. Move it and the bet and raise rows move; the fold and call rows do not.',
     ],
     reasoning:
-      'With 520 behind and 280 in the middle the stack-to-pot ratio is 1.9. That single number decides the shape of the hand before the cards get a say: one bet and one raise puts the stacks in, so there is no such thing as a small mistake left in this pot.\n\nAn overpair at this depth is a hand that wants the stacks in. Not because it is unbeatable — the board has a jack on it and the range below contains sets — but because at SPR under 2 there is no line that gets to the river cheaply. Checking does not save chips, it just moves the same all-in decision to a street where you know less.\n\nThe general rule worth taking away is that SPR is a property of the pot, not of your hand, and it is fixed before the flop by how much went in preflop. If you want a low-SPR hand, you build it preflop.',
+      'With 520 behind and 280 in the middle, the stack-to-pot ratio (SPR), the effective stack divided by the pot, is 1.9. It decides the shape of the hand before the cards do.\n\nOne bet and one raise put all the chips in. So no small mistake is left in this pot.\n\nAn overpair, a pair above every board card, wants the chips in at this depth. That is not because it cannot lose: the board has a jack, and the range holds sets.\n\nIt is because at SPR under 2, no way of playing the hand reaches the river cheaply. Checking does not save chips. It moves the same all-in decision to a street where you know less.\n\nThe rule to keep: SPR belongs to the pot, not your hand. It is fixed before the flop by how much went in. If you want a low-SPR hand, build it before the flop.',
     expectedInsight: [
       {
         kind: 'sprBetween',
@@ -281,9 +281,9 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
       },
     ],
     commonMistakes: [
-      'Treating an overpair as a hand that needs protecting with a small bet. At SPR under 2 a small bet does not protect anything; it just prices in the draws it was meant to fold out.',
-      'Computing SPR from your own stack rather than the effective one. The number you can actually lose is the smaller stack.',
-      'Deciding SPR on the flop. It was decided preflop, by the size of the raise and the number of callers.',
+      'You protect an overpair with a small bet. At SPR under 2 a small bet protects nothing. It just gives the draws a price to call.',
+      'You work out SPR from your own stack, not the effective one. The most you can lose is the smaller stack.',
+      'You think SPR is decided on the flop. It was decided before the flop, by the raise size and the number of callers.',
     ],
     glossaryTerms: ['spr', 'effective-stack', 'board-texture', 'value-bet'],
   },
@@ -293,7 +293,7 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
     topic: 'ranges',
     difficulty: 'advanced',
     question:
-      'The river is a blank, you hold second pair, and the bet is bigger than the pot. How often does that bet have to be a bluff before calling is worth it?',
+      'The river changed nothing, you hold second pair, and the bet is bigger than the pot. How often must it be a bluff?',
     smallBlind: 10,
     bigBlind: 20,
     buttonSeat: 0,
@@ -318,7 +318,7 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
       '1': 540,
     },
     street: 'river',
-    facingAction: 'Ledger overbets 540 into 360 on a river that changed nothing.',
+    facingAction: 'This is the river, the last card, and it changed nothing. Ledger overbets 540 into 360.',
     toCall: 540,
     opponentRange: {
       kind: 'notation',
@@ -326,13 +326,13 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
       label: 'the value hands and missed draws that get here betting',
     },
     assumptions: [
-      'Ledger arrives at the river with the stated range and bets all of it. That is the strong assumption in this spot and it is doing most of the work: shift the proportion of missed draws in it and the answer flips.',
-      'There are no cards to come, so there is no draw and no equity to improve. Your hand either beats what they hold or it does not.',
-      'The overbet is 1.5 times the pot, which is a deliberately awkward price — it is the size that makes the count below matter.',
-      'Every bet and raise below assumes the weakest hands in that range fold to it and the rest call. That is an input, not a measurement of anybody, and the fold and call rows do not depend on it at all.',
+      'Ledger reaches the river with the stated range, the hands listed, and bets all of it. This assumption does most of the work. Shift the share of missed draws in it and the answer flips.',
+      'No cards are left to come, so there is no draw to improve. Your hand either beats theirs or it does not.',
+      'The bet is 1.5 times the pot, an overbet, which is a deliberately awkward price. It is the size that makes the count below matter.',
+      'Every bet and raise below assumes the weakest hands in that range fold to it, and the rest call. That is an input, not a measurement. The fold and call rows do not depend on it.',
     ],
     reasoning:
-      'On the river the arithmetic gets simpler and the reading gets harder. Calling 540 into a pot that already holds 900 risks 540 to win 1,440, so the call breaks even at 540 / 1,440 — three times in eight, a shade under 38%. There is no draw, no implied odds and nothing to come; the only question is how much of that range you beat.\n\nA pair of nines is under the jack on the board, so it beats the missed draws and the smaller pairs and loses to every jack, to trip sixes and to the one straight. The count is mechanical once the range is written down: add up the combinations you beat, divide by the total, and compare with the break-even figure. That is exactly what the equity number below is, which is why the method reads exact enumeration rather than sampling — on a complete board there is nothing left to sample.\n\nWhat makes this advanced is not the maths. It is that the answer is a property of the range you assigned, and you assigned it. Read the two numbers together: you beat about a quarter of the range and the price is asking for three eighths, so this is a fold by a clear thirteen points. Closing that gap would take a materially looser bettor — several more combinations of missed draw in the range, not one. Writing the assumption down is what lets you argue with it.',
+      'On the river the arithmetic gets simpler and the reading gets harder. Calling 540 into a pot that holds 900 risks 540 to win 900. So the call breaks even at 540 / 1,440, the pot after it: three times in eight, a shade under 38%.\n\nThere is no draw and no card to come. The one question is how much of that range you beat.\n\nYour nines are below the jack on the board. They beat the missed draws and the smaller pairs. They lose to every jack, to the other three sets and to the one straight.\n\nOnce the range is written down, the count is mechanical. Add up the two-card combinations you beat, divide by the total, and compare with break-even. On a complete board, the equity figure below is exactly that count.\n\nWhat makes this advanced is not the maths. The answer depends on the range you assigned, and you assigned it.\n\nRead the two numbers together. You beat about a quarter of the range, and the price asks for three eighths. So this is a fold, by a clear thirteen points.\n\nClosing that gap would take a much looser bettor: several more missed draws in the range, not one.',
     expectedInsight: [
       {
         kind: 'breakEvenEquityBetween',
@@ -341,10 +341,10 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
       },
     ],
     commonMistakes: [
-      'Calling because "he could be bluffing". Could is not a frequency, and the price is asking for a frequency.',
-      'Counting hands instead of combinations. There are six ways to hold a pair and four ways to hold a specific suited hand; treating them as equal weights the range wrong.',
-      'Forgetting that the board and your own cards block part of the range. The jack of spades on the board removes the ace-jack of spades from it, and your two nines remove two of the ten-nine combinations.',
-      'Reading an overbet as a bigger bluff. A bet larger than the pot demands MORE from your hand, not less: the price moved against you at the same time as the story got louder.',
+      'You call because "they could be bluffing". Could is not a frequency, and the price asks for a frequency.',
+      'You count hands instead of combinations. A pair can be held six ways, a specific suited hand four. Counting them as equal weights the range wrong.',
+      'You forget that the board and your cards block part of the range. The jack of spades on the board removes ace-jack of spades. Your two nines remove two ten-nine combinations.',
+      'You read an overbet as a bigger bluff. A bet bigger than the pot asks MORE of your hand: the price got worse as the story got louder.',
     ],
     glossaryTerms: ['range', 'combos', 'blocker', 'break-even-equity'],
   },
@@ -354,7 +354,7 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
     topic: 'fold-equity-and-bluffing',
     difficulty: 'advanced',
     question:
-      'An open and a call in front of you. How much of a squeeze is paid for by the folds, and how much by the hand?',
+      'An open and a call come before you. If you squeeze, how much is paid for by folds, and how much by your hand?',
     smallBlind: 10,
     bigBlind: 20,
     buttonSeat: 2,
@@ -396,7 +396,7 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
     },
     street: 'preflop',
     facingAction:
-      'Ledger opens to 60, Station calls on the button and Quartile folds the small blind. You are in the big blind with the ace of spades and the five of spades.',
+      'Before the flop, Ledger opens to 60, Station calls on the button and Quartile folds the small blind. You are in the big blind with the ace and five of spades.',
     toCall: 40,
     opponentRange: {
       kind: 'topPercent',
@@ -405,13 +405,12 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
     },
     assumedFoldEquity: 0.4,
     assumptions: [
-      'Both opponents are modelled with the same top-22% range. They are not the same player and would not have the same range in practice; one range for both is a simplification, and it is the one most likely to be wrong here.',
-      'The fold equity used in the raise candidates is an ASSUMPTION, not a measurement. Nothing in this app can know how often a particular opponent folds.',
-      'The equity figure is a three-way pot. Three-way equity is not two-way equity: the same hand is worth less when there are two hands to beat instead of one.',
-      'Every bet and raise below is priced against an assumed 40% chance that the remaining opponents fold to it. That figure is an input chosen from the stated opponent profile, not a measurement of anybody: move it and the aggressive rows move with it, while the fold and call rows do not move at all.',
+      'Both opponents get the same range: the top 22% of hands. They are different players and would not share a range in practice. That simplification is the one most likely to be wrong here.',
+      'The equity figure below is against one caller with that range. Against both callers your share is lower, with two hands to beat.',
+      'Every bet and raise below is priced at an assumed 40% chance that the remaining opponents fold to it. That figure is an ASSUMPTION chosen from the opponent profiles: nothing here can measure how often a given opponent folds. Move it and the bet and raise rows move; the fold and call rows do not.',
     ],
     reasoning:
-      'A squeeze earns its money in two separate ways and it is worth keeping them apart. The first is the pot on the table right now — 150, with 40 more owed by you — which you collect whenever both opponents fold. The second is the equity your hand has when somebody does not fold. The first is fold equity and it is an assumption; the second is a computed number and it is below.\n\nThe suited ace is chosen deliberately. Its raw three-way equity is unremarkable, but it holds the ace of the suit, so when it does continue it is rarely dominated in the way a suited king would be, and it makes the nut flush rather than the second-nut one. That is a property that only pays off in the hands that go on, which is the half of the argument fold equity does not cover.\n\nSo read the two candidate rows below as two different bets. The raise row assumes a fold frequency; the call row does not. If you disagree with the assumed frequency — and you should have an opinion — the raise row moves and the call row stays where it is.',
+      "A squeeze, a re-raise after a raise and a call, makes money in two separate ways. Keep them apart.\n\nThe first is the pot already there: 150, with 40 more owed by you. You win it whenever both opponents fold. That part is fold equity, and it is an assumption.\n\nThe second is your hand's share of the pot when somebody does not fold. That part is computed, and it is below.\n\nThe suited ace is chosen on purpose. It holds the ace of its suit, though its equity is unremarkable.\n\nWhen it is called and makes a flush, that flush is the best one, not the second best. That pays off in the hands that go on: the half of the argument fold equity does not cover.\n\nSo read the raise and call rows below as two different bets. The raise row assumes a fold rate; the call row does not. If you disagree with the rate, and you should have a view, the raise row moves and the call row stays.",
     expectedInsight: [
       {
         kind: 'breakEvenEquityBetween',
@@ -420,9 +419,9 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
       },
     ],
     commonMistakes: [
-      'Squeezing because the hand is "good enough to play". A squeeze is a bet on folds; the hand is what happens when the bet loses.',
-      'Assuming a fold frequency and then forgetting it was assumed. Every raise EV in this app names the frequency it used for exactly this reason.',
-      'Using two-way equity in a three-way pot. Against two ranges the same hand needs a different number to be worth the same call.',
+      'You squeeze because the hand is "good enough to play". A squeeze is a bet on folds. The hand is what happens when that bet loses.',
+      'You assume a fold rate and then forget it was assumed. Every raise figure here names the rate it used, for exactly this reason.',
+      'You use two-way equity in a three-way pot. Against two ranges, the same hand needs a different number to be worth the same call.',
     ],
     glossaryTerms: ['fold-equity', 'three-bet', 'range', 'expected-value'],
   },
@@ -441,6 +440,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     potTotal: 195,
     toCall: 65,
     outs: {
+      standing: 'behind',
       clean: 9,
       dirty: 0,
       total: 9,
@@ -480,6 +480,8 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       breakEvenEquity: 0.25,
       oddsRatio: 3,
       equitySurplus: 0.13434343434343432,
+      summary:
+        'Calling costs 65 to win the 195 in the pot. You break even with an average share of 25.0% of the pot after your call. Yours is 38.4%, 13.4 points more.',
       explanation:
         'You risk 65 to win the 195 already in the middle, a price of 3 to 1. Calling breaks even at 65 / (195 + 65) = 25.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 195 is what is in the middle before your own 65 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 38.4% equity, a 13.4 point surplus.',
     },
@@ -574,12 +576,11 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         max: 65,
       },
       confidence: 'moderate',
-      reason:
-        'Call has the highest expected value against the stated range, by 15.0 units over raising to 130.',
+      reason: 'Calling is ahead by 15.0 units over raising to 130.',
       whatWouldChangeIt: [
         'A wider opponent range would raise your equity and can flip a fold into a call.',
         'A narrower, stronger range does the opposite.',
-        'The gap to raising to 130 is only 15.0 units, well under a big blind — this is close to indifferent.',
+        'The gap to raising to 130 is only 15.0 units, under a big blind — this is close to indifferent.',
       ],
     },
     stackContext: {
@@ -590,30 +591,27 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         'Chips already bet this street are still in play: the deepest opponent has 870 behind and 65 more than you in front of them, so 935 can still come against you. Yours is the shorter stack: you have 935 and the deepest opponent has 935, so at most 935 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 935 / 195 = 4.79. There are 4.79 pots behind, which is the "medium" band. A bet and a raise, or two streets of betting, gets the stacks in. There is room for about one more decision after this one and not much more. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
     },
     assumptions: [
-      'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',
+      'Your share assumes no more betting from here to the showdown.',
       'You hold exactly 9h8h.',
       'The opponent holds exactly AsKd.',
-      'Computed by enumerating every showdown the ranges allow — there is no sampling error.',
-      'Bet and raise figures assume the whole stated range calls every size here, so none of them rests on a fold. That is an assumption, not something measured.',
-      'The ½-pot raise to 195 risks 195 to win 195. It is already break-even or better purely on the equity you have when called — it does not need to win uncontested at all.',
-      'Expected values are measured against folding, which is treated as zero. Chips already in the pot are spent either way.',
+      'Bet and raise figures assume the whole range calls every size here, so none of them rests on a fold. That is a guess, not a measurement.',
+      'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
     ],
     uncertainty: {
       method: 'exact-enumeration',
-      summary:
-        'Computed exactly over every hand the opponent range allows and every board still to come (990 showdowns). There is no sampling error.',
+      summary: 'An exact count over the opponent range and every board to come: 990 showdowns.',
       confidenceInterval: null,
       limitations: [
-        'This is raw equity: the hand is treated as running to the river with no further betting. Real hands have more streets and more decisions.',
-        'Every hand in the opponent range is weighted equally. Real opponents do not play every hand in a range the same way.',
-        'The clean/dirty split for outs uses documented equity thresholds. They are a modelling choice, not a law of the game.',
-        'No implied odds, reverse implied odds or future-street play are modelled.',
+        'Betting on later rounds, and what you could win or lose there.',
+        'Any hand other than the one the opponent is assumed to hold.',
+        'Other cut-offs for clean and dirty, which the Coach chose.',
       ],
     },
     teachingNotes: [
       'The pot is laying you 3.0 to 1, so you need 25.0% to break even on a call. That number depends only on the price — not on your cards.',
       'The rule of 2 and 4 gives 36% on your 9 cards of clean outs, understating the exact chance of hitting one of them by 0.4 points. Your equity here is 38.4%, which is a different question again: hitting is not the same as winning.',
       'A profitable call can still lose more often than it wins: you are under 50% here and the price is lower than that. Losing this hand would not make the call wrong.',
+      'The ½-pot raise to 195 risks 195 to win 195. It is already break-even or better purely on the equity you have when called — it does not need to win uncontested at all.',
     ],
   },
   'turn-gutshot-price': {
@@ -621,6 +619,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     potTotal: 300,
     toCall: 100,
     outs: {
+      standing: 'behind',
       clean: 4,
       dirty: 0,
       total: 4,
@@ -660,6 +659,8 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       breakEvenEquity: 0.25,
       oddsRatio: 3,
       equitySurplus: -0.1590909090909091,
+      summary:
+        'Calling costs 100 to win the 300 in the pot. You break even with an average share of 25.0% of the pot after your call. Yours is 9.1%, 15.9 points short.',
       explanation:
         'You risk 100 to win the 300 already in the middle, a price of 3 to 1. Calling breaks even at 100 / (300 + 100) = 25.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 300 is what is in the middle before your own 100 goes in — counting the call inside the pot understates the equity a call needs. You do not clear that: 9.1% equity is 15.9 points short of it.',
     },
@@ -750,7 +751,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     suggestion: {
       action: 'fold',
       confidence: 'reasonable',
-      reason: 'Fold has the highest expected value against the stated range, by 63.6 units over calling.',
+      reason: 'Folding is ahead by 63.6 units over calling.',
       whatWouldChangeIt: [
         'A wider opponent range would raise your equity and can flip a fold into a call.',
         'A narrower, stronger range does the opposite.',
@@ -764,30 +765,27 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         'Chips already bet this street are still in play: the deepest opponent has 700 behind and 100 more than you in front of them, so 800 can still come against you. Yours is the shorter stack: you have 800 and the deepest opponent has 800, so at most 800 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 800 / 300 = 2.67. There are 2.67 pots behind, which is the "low" band. One or two called bets put the stacks in when each bet is pot-sized or an all-in for less. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
     },
     assumptions: [
-      'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',
+      'Your share assumes no more betting from here to the showdown.',
       'You hold exactly 8h7h.',
       'The opponent holds exactly AcJd.',
-      'Computed by enumerating every showdown the ranges allow — there is no sampling error.',
-      'Bet and raise figures assume the whole stated range calls every size here, so none of them rests on a fold. That is an assumption, not something measured.',
-      'The ½-pot raise to 300 risks 300 to win 300. To break even it would need to win uncontested 43% of the time, counting the 9.1% equity you have when called. With no equity when called it would need 300 / (300 + 300) = 50%.',
-      'Expected values are measured against folding, which is treated as zero. Chips already in the pot are spent either way.',
+      'Bet and raise figures assume the whole range calls every size here, so none of them rests on a fold. That is a guess, not a measurement.',
+      'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
     ],
     uncertainty: {
       method: 'exact-enumeration',
-      summary:
-        'Computed exactly over every hand the opponent range allows and every board still to come (44 showdowns). There is no sampling error.',
+      summary: 'An exact count over the opponent range and every board to come: 44 showdowns.',
       confidenceInterval: null,
       limitations: [
-        'This is raw equity: the hand is treated as running to the river with no further betting. Real hands have more streets and more decisions.',
-        'Every hand in the opponent range is weighted equally. Real opponents do not play every hand in a range the same way.',
-        'The clean/dirty split for outs uses documented equity thresholds. They are a modelling choice, not a law of the game.',
-        'No implied odds, reverse implied odds or future-street play are modelled.',
+        'Betting on later rounds, and what you could win or lose there.',
+        'Any hand other than the one the opponent is assumed to hold.',
+        'Other cut-offs for clean and dirty, which the Coach chose.',
       ],
     },
     teachingNotes: [
       'The pot is laying you 3.0 to 1, so you need 25.0% to break even on a call. That number depends only on the price — not on your cards.',
       'The rule of 2 and 4 gives 8% on your 4 cards of clean outs, understating the exact chance of hitting one of them by 1.1 points. Your equity here is 9.1%, which is a different question again: hitting is not the same as winning.',
       'At an SPR of 2.7 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
+      'The ½-pot raise to 300 risks 300 to win 300. To break even it would need to win uncontested 43% of the time, counting the 9.1% equity you have when called. With no equity when called it would need 300 / (300 + 300) = 50%.',
     ],
   },
   'preflop-set-mining-odds': {
@@ -822,6 +820,8 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       breakEvenEquity: 0.4,
       oddsRatio: 1.5,
       equitySurplus: -0.014912499999999995,
+      summary:
+        'Calling costs 80 to win the 120 in the pot. You break even with an average share of 40.0% of the pot after your call. Yours is 38.5%, 1.5 points short.',
       explanation:
         'You risk 80 to win the 120 already in the middle, a price of 1.50 to 1. Calling breaks even at 80 / (120 + 80) = 40.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 120 is what is in the middle before your own 80 goes in — counting the call inside the pot understates the equity a call needs. You do not clear that: 38.5% equity is 1.5 points short of it.',
     },
@@ -897,12 +897,12 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       action: 'fold',
       confidence: 'low',
       reason:
-        'Fold comes out ahead of calling by only 3.0 units, under a quarter of a big blind — treat this as close to indifferent rather than as a recommendation. Raising to 170 shows a higher figure only because it assumes they fold 30% of the time, which nothing here measures. It beats folding only if they fold more than 15.1% of the time.',
+        'Folding is ahead of calling by only 3.0 units, under a quarter of a big blind. Treat this as a near tie. Raising to 170 looks better only because it assumes they fold 30% of the time, which is a guess. It beats folding only if they fold more than 15.1% of the time.',
       whatWouldChangeIt: [
         'A wider opponent range would raise your equity and can flip a fold into a call.',
         'A narrower, stronger range does the opposite.',
         'The equity figure is sampled, ±0.48 points at 95% confidence. A close decision could sit either side of that.',
-        'The gap to calling is only 3.0 units, well under a big blind — this is close to indifferent.',
+        'The gap to calling is only 3.0 units, under a big blind — this is close to indifferent.',
       ],
     },
     stackContext: {
@@ -913,33 +913,27 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         'Chips already bet this street are still in play: the deepest opponent has 910 behind and 80 more than you in front of them, so 990 can still come against you. Yours is the shorter stack: you have 990 and the deepest opponent has 990, so at most 990 can change hands. You can neither win nor lose more than you brought to the hand. With 2 opponents each one has its own effective stack, the smaller of yours and theirs. 990 is the largest of them, so it is the most that can move against any single player and not the most you can lose across all of them. SPR = effective stack / pot = 990 / 120 = 8.25. There are 8.25 pots behind, which is the "high" band. Several streets of betting fit before the stacks are in, so this decision mostly sets up the next one rather than settling the hand. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
     },
     assumptions: [
-      'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',
+      'Your share assumes no more betting from here to the showdown.',
       'You hold exactly 5c5d.',
-      'A tight opening range holds any of 70 combinations from "TT+, AJs+, KQs, AQo+", each equally likely.',
-      'Every hand in a range is weighted equally. Real opponents do not play every hand in a range the same way, so treat this as the range assumption, not a prediction.',
-      'Estimated by sampling 40,000 random run-outs, not by exhaustive enumeration.',
-      'No community cards are known yet, so five more cards are still to come.',
-      'Bet and raise figures assume the line wins uncontested 30% of the time. That is an assumption, not something measured: the Scenario Lab lets you change it and watch these figures move.',
-      'The ½-pot raise to 190 risks 180 to win 120. To break even it would need to win uncontested 18% of the time, counting the 38.5% equity you have when called. With no equity when called it would need 180 / (120 + 180) = 60%.',
-      'Expected values are measured against folding, which is treated as zero. Chips already in the pot are spent either way.',
+      'The opponent holds one of 70 two-card combinations from a tight opening range, each equally likely: TT+, AJs+, KQs, AQo+.',
+      'Bet and raise figures assume everyone else folds to them 30% of the time. That is a guess, not a measurement. You can change it in the Scenario Lab.',
+      'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
     ],
     uncertainty: {
       method: 'monte-carlo',
-      summary:
-        'Estimated by sampling 40,000 run-outs. The 95% confidence interval is ±0.48 percentage points.',
+      summary: 'An estimate from 40,000 random deals.',
       confidenceInterval: {
         level: 0.95,
         halfWidthPoints: 0.4757743658795817,
       },
       limitations: [
-        'This is raw equity: the hand is treated as running to the river with no further betting. Real hands have more streets and more decisions.',
-        'Every hand in the opponent range is weighted equally. Real opponents do not play every hand in a range the same way.',
-        'Equity was estimated from 40,000 sampled run-outs, not enumerated exhaustively.',
-        'No implied odds, reverse implied odds or future-street play are modelled.',
+        'Betting on later rounds, and what you could win or lose there.',
+        'How opponents really play: here every hand they could hold counts the same.',
       ],
     },
     teachingNotes: [
       'The pot is laying you 1.5 to 1, so you need 40.0% to break even on a call. That number depends only on the price — not on your cards.',
+      'The ½-pot raise to 190 risks 180 to win 120. To break even it would need to win uncontested 18% of the time, counting the 38.5% equity you have when called. With no equity when called it would need 180 / (120 + 180) = 60%.',
     ],
   },
   'flop-spr-commitment': {
@@ -947,6 +941,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     potTotal: 280,
     toCall: 0,
     outs: {
+      standing: 'ahead',
       clean: 2,
       dirty: 38,
       total: 40,
@@ -992,7 +987,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         'Kc',
       ],
       explanation:
-        'On Jh 7c 4d you hold Qs Qd — a pair of queens, jack kicker — for 65% equity against "JJ, 77, 44, AJ, KJs, QJs, JTs, 98s, 65s, A5s, KQo" (46 combinations still possible). Of the 47 cards that can come next, 2 are clean and 38 are dirty — but none of them is an out and there is no outs count here, deliberately: an out is a card that rescues a hand that is behind, and yours is not behind. Clean means your equity after that card is at least 90%; dirty means above 50% but below 90%, so a card that only splits the pot is not an out. You are already in front before any card arrives — your equity now is above the same threshold a card has to clear to count as an out — so read the counts as cards that keep you ahead rather than as the size of a draw.',
+        'On Jh 7c 4d you hold Qs Qd — a pair of queens, jack kicker — for 65% equity against "JJ, 77, 44, AJ, KJs, QJs, JTs, 98s, 65s, A5s, KQo" (46 combinations still possible). Of the 47 cards that can come next, 2 are clean and 38 are dirty — but none of them is an out and there is no outs count here, deliberately: an out is a card that puts a hand in front, and yours is already ahead. Clean means your equity after that card is at least 90%; dirty means above 50% but below 90%, so a card that only splits the pot is not an out. Your hand beats 37 of the 46 combinations now and loses to 9, so you are already ahead and not drawing: the counts are cards after which you are the favourite, not cards that rescue the hand.',
     },
     equity: {
       heroEquity: 0.6450812472551603,
@@ -1021,6 +1016,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       breakEvenEquity: 0,
       oddsRatio: null,
       equitySurplus: 0.6450812472551603,
+      summary: 'Nothing to call, so checking is free.',
       explanation: 'Nothing to call, so there is no price to beat — checking keeps you in for free.',
     },
     candidates: [
@@ -1108,11 +1104,11 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       },
       confidence: 'reasonable',
       reason:
-        'Bet has the highest expected value against the stated range, by 143.2 units over checking. Betting 520 is more than the pot. It is kept because a pot-sized bet would leave under a third of the pot behind, but its figure assumes the whole range calls any size, and a real opponent folds more of the hands you beat as the size grows.',
+        'Betting is ahead by 143.2 units over checking. Betting 520 is more than the pot. It is kept because a pot-sized bet would leave under a third of the pot behind. Its figure assumes the same hands call at any size, but real opponents fold more of the hands you beat as the size grows.',
       whatWouldChangeIt: [
         'This assumes the line wins uncontested 15% of the time. Here a fold is worth less to you than a call, so an opponent who folds more often makes it worse.',
         'Being raised is not modelled here, so treat the figure as optimistic.',
-        '38 of the 40 cards that keep you in front leave a way to lose or split — they are not outs, because you are not drawing, but they are the cards a river can still take the pot back with.',
+        '38 of the 40 cards that make you the favourite leave a way to lose or split — they are not outs, because you are not drawing, but they are the cards a river can still take the pot back with.',
       ],
     },
     stackContext: {
@@ -1123,31 +1119,28 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         'Yours is the shorter stack: you have 520 and the deepest opponent has 520, so at most 520 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 520 / 280 = 1.86. There are 1.86 pots behind, which is the "low" band. One or two called bets put the stacks in when each bet is pot-sized or an all-in for less. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
     },
     assumptions: [
-      'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',
+      'Your share assumes no more betting from here to the showdown.',
       'You hold exactly QsQd.',
-      'A loose continuing range on this board holds any of 46 combinations from "JJ, 77, 44, AJ, KJs, QJs, JTs, 98s, 65s, A5s, KQo", each equally likely.',
-      'Every hand in a range is weighted equally. Real opponents do not play every hand in a range the same way, so treat this as the range assumption, not a prediction.',
-      'Computed by enumerating every showdown the ranges allow — there is no sampling error.',
-      'Bet and raise figures assume the line wins uncontested 15% of the time. That is an assumption, not something measured: the Scenario Lab lets you change it and watch these figures move.',
-      'The ½-pot bet of 140 risks 140 to win 280. It is already break-even or better purely on the equity you have when called — it does not need to win uncontested at all.',
-      'Expected values are measured against folding, which is treated as zero. Chips already in the pot are spent either way.',
+      'The opponent holds one of 46 two-card combinations from a loose continuing range on this board, each equally likely: JJ, 77, 44, AJ, KJs, QJs, JTs, 98s, 65s, A5s, KQo.',
+      'Bet and raise figures assume everyone else folds to them 15% of the time. That is a guess, not a measurement. You can change it in the Scenario Lab.',
+      'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
     ],
     uncertainty: {
       method: 'exact-enumeration',
-      summary:
-        'Computed exactly over every hand the opponent range allows and every board still to come (45,540 showdowns). There is no sampling error.',
+      summary: 'An exact count over the opponent range and every board to come: 45,540 showdowns.',
       confidenceInterval: null,
       limitations: [
-        'This is raw equity: the hand is treated as running to the river with no further betting. Real hands have more streets and more decisions.',
-        'Every hand in the opponent range is weighted equally. Real opponents do not play every hand in a range the same way.',
-        'The clean/dirty split uses documented equity thresholds, and here it is not a count of outs at all — you are already in front of the same bar a card would have to clear. The thresholds are a modelling choice, not a law of the game.',
-        'No implied odds, reverse implied odds or future-street play are modelled.',
+        'Betting on later rounds, and what you could win or lose there.',
+        'How opponents really play: here every hand they could hold counts the same.',
+        'Outs, because your hand is already ahead.',
+        'Other cut-offs for clean and dirty, which the Coach chose.',
       ],
     },
     teachingNotes: [
-      'Notice the split: 2 clean and 38 dirty — and notice that neither figure is a number of outs. You are in front already at 64.5%, so no card here rescues anything: these are the cards that keep you in front, and the 38 dirty ones leave the river a way to take it back.',
-      'No rule-of-2-and-4 figure here, deliberately: at 64.5% you are already ahead, so you are not drawing to anything. The shortcut counts the cards that rescue a hand that is behind; applied to a hand that is already winning it counts cards that change nothing and returns a number that is not a probability of anything.',
+      'Notice the split: 2 clean and 38 dirty — and notice that neither figure is a number of outs. Your hand is already ahead on this board, so no card here rescues anything: these are the cards after which you are the favourite, and the 38 dirty ones leave the river a way to take it back.',
+      'No rule-of-2-and-4 figure here, deliberately: your hand is already ahead on this board, so there are no outs to count. The shortcut counts the cards that rescue a hand that is behind; applied to a hand already ahead it returns a number that is not a probability of anything.',
       'At an SPR of 1.9 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
+      'The ½-pot bet of 140 risks 140 to win 280. It is already break-even or better purely on the equity you have when called — it does not need to win uncontested at all.',
     ],
   },
   'river-bluff-catch-range': {
@@ -1182,6 +1175,8 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       breakEvenEquity: 0.375,
       oddsRatio: 1.6666666666666667,
       equitySurplus: -0.13175675675675674,
+      summary:
+        'Calling costs 540 to win the 900 in the pot. You break even with an average share of 37.5% of the pot after your call. Yours is 24.3%, 13.2 points short.',
       explanation:
         'You risk 540 to win the 900 already in the middle, a price of 1.67 to 1. Calling breaks even at 540 / (900 + 540) = 37.5% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 900 is what is in the middle before your own 540 goes in — counting the call inside the pot understates the equity a call needs. You do not clear that: 24.3% equity is 13.2 points short of it.',
     },
@@ -1217,7 +1212,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     suggestion: {
       action: 'fold',
       confidence: 'reasonable',
-      reason: 'Fold has the highest expected value against the stated range, by 189.7 units over calling.',
+      reason: 'Folding is ahead by 189.7 units over calling.',
       whatWouldChangeIt: [
         'A wider opponent range would raise your equity and can flip a fold into a call.',
         'A narrower, stronger range does the opposite.',
@@ -1231,29 +1226,22 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         'Chips already bet this street are still in play: the deepest opponent has 540 behind and 540 more than you in front of them, so 1080 can still come against you. Yours is the shorter stack: you have 900 and the deepest opponent has 1080, so at most 900 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 900 / 900 = 1. There are 1 pots behind, which is the "low" band. One or two called bets put the stacks in when each bet is pot-sized or an all-in for less. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
     },
     assumptions: [
-      'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',
+      'Your share assumes no more betting from here to the showdown.',
       'You hold exactly 9h9c.',
-      'The value hands and missed draws that get here betting holds any of 37 combinations from "JJ, 66, 33, AJs, KJs, QJs, JTs, T9s, 88, 76s, 54s, A5s", each equally likely.',
-      'Every hand in a range is weighted equally. Real opponents do not play every hand in a range the same way, so treat this as the range assumption, not a prediction.',
-      'Computed by enumerating every showdown the ranges allow — there is no sampling error.',
-      'Bet and raise figures assume a call comes from the strongest hands in the stated range as the board stands and that the rest fold, more of them the larger the size. Those are assumptions, not something measured.',
-      'The ½-pot raise to 900 risks 900 to win 900. To break even it would need to win uncontested 50% of the time: with no equity when called, that is 900 / (900 + 900).',
-      'Expected values are measured against folding, which is treated as zero. Chips already in the pot are spent either way.',
+      'The opponent holds one of 37 two-card combinations from the value hands and missed draws that get here betting, each equally likely: JJ, 66, 33, AJs, KJs, QJs, JTs, T9s, 88, 76s, 54s, A5s.',
+      'Bet and raise figures assume only the hands strongest on this board call, and more of them fold to a bigger size. That is a guess, not a measurement.',
+      'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
     ],
     uncertainty: {
       method: 'exact-enumeration',
-      summary:
-        'Computed exactly over every hand the opponent range allows (37 showdowns). There is no sampling error.',
+      summary: 'An exact count over the opponent range: 37 showdowns.',
       confidenceInterval: null,
-      limitations: [
-        'This is raw equity: the hand is treated as running to the river with no further betting. Real hands have more streets and more decisions.',
-        'Every hand in the opponent range is weighted equally. Real opponents do not play every hand in a range the same way.',
-        'No implied odds, reverse implied odds or future-street play are modelled.',
-      ],
+      limitations: ['How opponents really play: here every hand they could hold counts the same.'],
     },
     teachingNotes: [
       'The pot is laying you 1.7 to 1, so you need 37.5% to break even on a call. That number depends only on the price — not on your cards.',
       'At an SPR of 1.0 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
+      'The ½-pot button puts you all in here, a raise to 900, which risks 900 to win 900. To break even it would need to win uncontested 50% of the time: with no equity when called, that is 900 / (900 + 900).',
     ],
   },
   'preflop-squeeze-fold-equity': {
@@ -1288,6 +1276,8 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       breakEvenEquity: 0.21052631578947367,
       oddsRatio: 3.75,
       equitySurplus: 0.2352736842105263,
+      summary:
+        'Calling costs 40 to win the 150 in the pot. You break even with an average share of 21.1% of the pot after your call. Yours is 44.6%, 23.5 points more.',
       explanation:
         'You risk 40 to win the 150 already in the middle, a price of 3.75 to 1. Calling breaks even at 40 / (150 + 40) = 21.1% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 150 is what is in the middle before your own 40 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 44.6% equity, a 23.5 point surplus.',
     },
@@ -1377,12 +1367,12 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       },
       confidence: 'low',
       reason:
-        'Call comes out ahead of raising to 100 (counted as always called) by only 4.3 units, under a quarter of a big blind — treat this as close to indifferent rather than as a recommendation. Raising to 100 shows a higher figure only because it assumes they fold 40% of the time, which nothing here measures. It beats calling only if they fold more than 4% of the time.',
+        'Calling is ahead of raising to 100 (if always called) by only 4.3 units, under a quarter of a big blind. Treat this as a near tie. Raising to 100 looks better only because it assumes they fold 40% of the time, which is a guess. It beats calling only if they fold more than 4% of the time.',
       whatWouldChangeIt: [
         'A wider opponent range would raise your equity and can flip a fold into a call.',
         'A narrower, stronger range does the opposite.',
         'The equity figure is sampled, ±0.47 points at 95% confidence. A close decision could sit either side of that.',
-        'The gap to raising to 100 (counted as always called) is only 4.3 units, well under a big blind — this is close to indifferent.',
+        'The gap to raising to 100 (if always called) is only 4.3 units, under a big blind — this is close to indifferent.',
       ],
     },
     stackContext: {
@@ -1393,34 +1383,28 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         'Chips already bet this street are still in play: the deepest opponent has 940 behind and 40 more than you in front of them, so 980 can still come against you. Yours is the shorter stack: you have 980 and the deepest opponent has 980, so at most 980 can change hands. You can neither win nor lose more than you brought to the hand. With 2 opponents each one has its own effective stack, the smaller of yours and theirs. 980 is the largest of them, so it is the most that can move against any single player and not the most you can lose across all of them. SPR = effective stack / pot = 980 / 150 = 6.53. There are 6.53 pots behind, which is the "high" band. Several streets of betting fit before the stacks are in, so this decision mostly sets up the next one rather than settling the hand. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
     },
     assumptions: [
-      'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',
+      'Your share assumes no more betting from here to the showdown.',
       'You hold exactly As5s.',
-      'The top 22% of hands holds any of 255 combinations from "AA, KK, QQ, JJ, TT, 99, 88, AKs, AQs, 77, AKo, AJs, ATs, AQo, 66, AJo, KQs, ATo, KJs, A9s, KTs, A8s, KQo, A7s, 55, A9o, KJo, QJs, KTo, K9s, A6s, A5s, QTs, A8o, A4s, A7o, QJo, A3s, JTs, K8s, K7s, K9o, A6o", each equally likely.',
-      'Every hand in a range is weighted equally. Real opponents do not play every hand in a range the same way, so treat this as the range assumption, not a prediction.',
-      'Estimated by sampling 40,000 random run-outs, not by exhaustive enumeration.',
-      'No community cards are known yet, so five more cards are still to come.',
-      'Bet and raise figures assume the line wins uncontested 40% of the time. That is an assumption, not something measured: the Scenario Lab lets you change it and watch these figures move.',
-      'The ½-pot raise to 155 risks 135 to win 150. It is already break-even or better purely on the equity you have when called — it does not need to win uncontested at all.',
-      'Expected values are measured against folding, which is treated as zero. Chips already in the pot are spent either way.',
+      'The opponent holds one of 255 two-card combinations from the top 22% of hands, each equally likely: AA, KK, QQ, JJ, TT, 99, 88, AKs, AQs, 77, AKo, AJs, ATs, AQo, 66, AJo, KQs, ATo, KJs, A9s, KTs, A8s, KQo, A7s, 55, A9o, KJo, QJs, KTo, K9s, A6s, A5s, QTs, A8o, A4s, A7o, QJo, A3s, JTs, K8s, K7s, K9o, A6o.',
+      'Bet and raise figures assume everyone else folds to them 40% of the time. That is a guess, not a measurement. You can change it in the Scenario Lab.',
+      'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
     ],
     uncertainty: {
       method: 'monte-carlo',
-      summary:
-        'Estimated by sampling 40,000 run-outs. The 95% confidence interval is ±0.47 percentage points.',
+      summary: 'An estimate from 40,000 random deals.',
       confidenceInterval: {
         level: 0.95,
         halfWidthPoints: 0.46694767003076876,
       },
       limitations: [
-        'This is raw equity: the hand is treated as running to the river with no further betting. Real hands have more streets and more decisions.',
-        'Every hand in the opponent range is weighted equally. Real opponents do not play every hand in a range the same way.',
-        'Equity was estimated from 40,000 sampled run-outs, not enumerated exhaustively.',
-        'No implied odds, reverse implied odds or future-street play are modelled.',
+        'Betting on later rounds, and what you could win or lose there.',
+        'How opponents really play: here every hand they could hold counts the same.',
       ],
     },
     teachingNotes: [
       'The pot is laying you 3.8 to 1, so you need 21.1% to break even on a call. That number depends only on the price — not on your cards.',
       'A profitable call can still lose more often than it wins: you are under 50% here and the price is lower than that. Losing this hand would not make the call wrong.',
+      'The ½-pot raise to 155 risks 135 to win 150. It is already break-even or better purely on the equity you have when called — it does not need to win uncontested at all.',
     ],
   },
 };
