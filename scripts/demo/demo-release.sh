@@ -7,11 +7,12 @@ set -Eeuo pipefail
 STEP=release
 NEXT='fix the named gate and run demo-release.sh again; nothing was transferred'
 vps_alias=
-remote_spec=
 id=
-inc_q=
 incoming_made=0
 record_path=deploy/staging/release-signatures.json
+# The VPS shell expands this, so both scripts resolve the same home from the VPS's own setting.
+# shellcheck disable=SC2016
+REMOTE_HOME='d=${PRL_DEMO_HOME:-$HOME/prl-demo}; case "$d" in /*) ;; *) exit 1 ;; esac;'
 
 on_err() {
   local code=$?
@@ -20,13 +21,27 @@ on_err() {
   if [ "$code" -eq 0 ]; then
     code=1
   fi
+  # A substitution has its own trap. Leaving it quiet means the parent prints one stop line.
+  if [ "${BASH_SUBSHELL:-0}" -gt 0 ]; then
+    exit "$code"
+  fi
   cleanup_incoming
   printf 'stop: %s failed\n' "$STEP" >&2
   printf 'next: %s\n' "$NEXT" >&2
   exit "$code"
 }
 
+on_signal() {
+  trap - ERR INT TERM HUP
+  set +e
+  cleanup_incoming
+  printf 'stop: %s was interrupted\n' "$STEP" >&2
+  printf 'next: %s\n' "run demo-release.sh again; release ${id:-none} was not installed" >&2
+  exit 130
+}
+
 trap on_err ERR
+trap on_signal INT TERM HUP
 
 stop() {
   printf 'stop: %s\n' "$1" >&2
@@ -35,35 +50,26 @@ stop() {
 }
 
 cleanup_incoming() {
-  if [ "$incoming_made" -eq 1 ] && [ -n "$vps_alias" ] && [ -n "$inc_q" ]; then
-    ssh "$vps_alias" "rm -rf $inc_q" </dev/null || true
+  if [ "$incoming_made" -eq 1 ] && [ -n "$vps_alias" ] && [ -n "$id" ]; then
+    # $id is checked to be one name, so it needs no quoting on the VPS.
+    ssh "$vps_alias" "$REMOTE_HOME rm -rf \"\$d/releases/.incoming-$id\"" </dev/null || true
     incoming_made=0
-  fi
-}
-
-incoming_word() {
-  if [ -n "${PRL_DEMO_HOME:-}" ]; then
-    printf '%q' "$PRL_DEMO_HOME/releases/.incoming-$id"
-  else
-    # $HOME stays literal here. The VPS shell is what expands it.
-    printf '$HOME/prl-demo/releases/.incoming-%s' "$id"
   fi
 }
 
 remote_bash() {
   # Quoted heredoc: this Mac must not expand the VPS script.
-  ssh "$vps_alias" bash -s -- "$remote_spec" "$@" <<'EOF'
+  ssh "$vps_alias" bash -s -- "$@" <<'EOF'
 set -Eeuo pipefail
 umask 077
-case "$1" in
-  '$HOME/prl-demo') demo=$HOME/prl-demo ;;
-  /*) demo=$1 ;;
+demo=${PRL_DEMO_HOME:-$HOME/prl-demo}
+case "$demo" in
+  /*) ;;
   *)
-    printf 'remote demo path is not an absolute path\n' >&2
+    printf 'PRL_DEMO_HOME on the VPS is not an absolute path\n' >&2
     exit 1
     ;;
 esac
-shift
 cmd=$1
 shift
 check_forward() {
@@ -90,11 +96,11 @@ check_forward() {
   done
   IFS=$old
   if [ "$bad" -eq 1 ]; then
-    printf 'the registry forward listens beyond 127.0.0.1\n' >&2
+    printf 'the registry forward listens beyond 127.0.0.1; close it and use the ssh -R line from step 3\n' >&2
     exit 1
   fi
   if [ "$found" -eq 0 ]; then
-    printf 'the registry forward is not listening on 127.0.0.1:15001\n' >&2
+    printf 'nothing listens on 127.0.0.1:15001; open the forward with the ssh -R line from step 3\n' >&2
     exit 1
   fi
 }
@@ -111,7 +117,7 @@ case "$cmd" in
     accept_id "$1"
     check_forward
     if [ -e "$demo/releases/$1" ]; then
-      printf 'release directory %s already exists\n' "$1" >&2
+      printf 'release directory %s exists on the VPS; run demo-release.sh again for a new id\n' "$1" >&2
       exit 1
     fi
     rm -rf "$demo/releases/.incoming-$1"
@@ -129,19 +135,22 @@ case "$cmd" in
     arch=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$api" </dev/null) || exit 1
     arch=${arch%$'\r'}
     if [ "$arch" != 'linux/arm64' ]; then
-      printf 'api image is %s, not linux/arm64\n' "$arch" >&2
+      printf 'api image is %s, not the linux/arm64 this VPS runs\n' "$arch" >&2
       exit 1
     fi
     arch=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$web" </dev/null) || exit 1
     arch=${arch%$'\r'}
     if [ "$arch" != 'linux/arm64' ]; then
-      printf 'web image is %s, not linux/arm64\n' "$arch" >&2
+      printf 'web image is %s, not the linux/arm64 this VPS runs\n' "$arch" >&2
       exit 1
     fi
     printf 'PRL_API_IMAGE=%s\nPRL_WEB_IMAGE=%s\n' "$api" "$web" > "$inc/images.env"
-    cp "$inc/scripts/demo/prl-demo.sh" "$demo/prl-demo.sh"
-    chmod 755 "$demo/prl-demo.sh"
+    # A rename, so a prl-demo.sh that is running keeps reading the file it started with.
+    cp "$inc/scripts/demo/prl-demo.sh" "$demo/.prl-demo.sh.new"
+    chmod 755 "$demo/.prl-demo.sh.new"
+    mv "$demo/.prl-demo.sh.new" "$demo/prl-demo.sh"
     mv "$inc" "$demo/releases/$1"
+    # prl-demo.sh links current only when an install has finished.
     if [ -e "$demo/current" ]; then
       printf 'update\n'
     else
@@ -188,14 +197,8 @@ esac
 vps_alias=$1
 
 if [ -n "${PRL_DEMO_HOME:-}" ]; then
-  case "$PRL_DEMO_HOME" in
-    /*) remote_spec=$PRL_DEMO_HOME ;;
-    *)
-      stop 'PRL_DEMO_HOME must be an absolute path' 'unset it or set an absolute directory'
-      ;;
-  esac
-else
-  remote_spec='$HOME/prl-demo'
+  stop 'PRL_DEMO_HOME is set on this Mac, but only the VPS reads it' \
+    'unset it here; set it on the VPS if the demo lives somewhere other than ~/prl-demo'
 fi
 
 root=$(git rev-parse --show-toplevel)
@@ -300,32 +303,26 @@ printf 'release: %s\n' "$id"
 
 STEP=transfer
 NEXT="read the lines above and run demo-release.sh again; release $id was not installed"
-inc_q=$(incoming_word)
 incoming_made=1
 remote_bash prepare "$id"
+into="$REMOTE_HOME cd \"\$d/releases/.incoming-$id\" &&"
 git archive "$sha" \
   docker-compose.staging.yml \
   deploy/staging/nginx.conf \
   apps/api/scripts/migrate.mjs \
   apps/api/src/migration-files.ts \
   db/roles \
-  db/migrations | ssh "$vps_alias" "tar -xf - -C $inc_q"
+  db/migrations | ssh "$vps_alias" "$into tar -xf -"
 tools=$(git rev-parse HEAD)
 git archive "$tools" \
   deploy/demo/demo.yaml \
   scripts/demo/make-demo-nginx.mjs \
   scripts/demo/scram-roles.mjs \
-  scripts/demo/prl-demo.sh | ssh "$vps_alias" "tar -xf - -C $inc_q"
-if [ -n "${PRL_DEMO_HOME:-}" ]; then
-  scp "$record_path" "$vps_alias:$PRL_DEMO_HOME/releases/.incoming-$id/release-signatures.json"
-else
-  scp "$record_path" "$vps_alias:prl-demo/releases/.incoming-$id/release-signatures.json"
-fi
+  scripts/demo/prl-demo.sh | ssh "$vps_alias" "$into tar -xf -"
+ssh "$vps_alias" "$into cat > release-signatures.json" < "$record_path"
 
-set +e
-verb=$(remote_bash finalize "$id" "$api_ref" "$web_ref")
-status=$?
-set -e
+status=0
+verb=$(remote_bash finalize "$id" "$api_ref" "$web_ref") || status=$?
 if [ "$status" -ne 0 ]; then
   cleanup_incoming
   stop 'transfer failed' "$NEXT"

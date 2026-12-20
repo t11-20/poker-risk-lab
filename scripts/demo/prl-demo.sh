@@ -12,12 +12,10 @@ case "${BASH_VERSION:-}" in
     ;;
 esac
 
-# -E makes a failing command inside a function run the trap below. Without it the shell
-# exits and the stop: line is never printed.
+# -E runs the trap below for a failing command inside a function or $(...). Without it the shell
+# exits with no stop: line, and a substitution whose first command fails looks like a success.
 set -Eeuo pipefail
 
-# A failing command inside $(...) must not look like an empty success.
-shopt -s inherit_errexit
 # Ledger filenames and the database sort agree only in the C locale.
 export LC_ALL=C
 # Every file this process creates stays private unless a later chmod says otherwise.
@@ -25,6 +23,9 @@ umask 077
 
 CF_DIGEST='sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4'
 CLOUDFLARED_IMAGE="cloudflare/cloudflared:2026.12.2@${CF_DIGEST}"
+# Printed literally, so the line works on the VPS whatever PRL_DEMO_HOME is there.
+# shellcheck disable=SC2016
+RUN='run: bash "${PRL_DEMO_HOME:-$HOME/prl-demo}/prl-demo.sh"'
 
 STEP='prl-demo'
 NEXT='read the lines above, fix the cause, and run the same command again'
@@ -33,8 +34,10 @@ lock_dir=''
 migrate_needs_revoke=0
 migrate_dir=''
 allow_schema=0
+apply_prune=0
 log_service=''
 backup_path=''
+partial_backup=''
 replace_env=0
 demo_home=''
 project=''
@@ -59,12 +62,17 @@ finish() {
   trap - ERR
   set +e
   if [ "$migrate_needs_revoke" -eq 1 ]; then
-    if ! revoke_bootstrap; then
+    if revoke_bootstrap; then
+      rm -f "$demo_home/migrating"
+    else
       printf 'stop: bootstrap revoke failed\n' >&2
-      printf 'next: revoke CREATE on database prl from prl_migrator, then run the same command again\n' >&2
+      printf 'next: %s revoke\n' "$RUN" >&2
       code=1
     fi
     migrate_needs_revoke=0
+  fi
+  if [ -n "$partial_backup" ]; then
+    rm -f "$partial_backup"
   fi
   if [ "$locked" -eq 1 ]; then
     rm -rf "$lock_dir"
@@ -101,9 +109,19 @@ done_line() {
   printf 'done: %s\n' "$1"
 }
 
+quoted() {
+  printf '%q' "$1"
+}
+
+# The one way back from a demo.env that no longer opens the database.
+restore_env_next() {
+  printf 'put back the demo.env you saved at step 7 of the guide, run: chmod 600 %s, then %s\n' \
+    "$(quoted "$demo_home/demo.env")" "$1"
+}
+
 usage() {
-  stop 'usage: prl-demo.sh <setup|install|publish|update|rollback|status|pause|resume|logs|backup>' \
-    'run status to see the running release, including after you reconnect'
+  local names='setup|install|update|rollback|status|publish|pause|resume|logs|backup|prune|revoke'
+  stop "usage: prl-demo.sh <$names>" "$RUN status"
 }
 
 file_mode() {
@@ -122,7 +140,7 @@ require_mode_600() {
   case "$mode" in
     600 | 0600) ;;
     *)
-      stop "$1 is mode $mode, not 0600" "restore the file from your password manager or run setup --replace"
+      stop "$1 is mode $mode, not 0600" "run: chmod 600 $(quoted "$1"), then run the same command again"
       ;;
   esac
 }
@@ -139,6 +157,10 @@ env_value() {
 }
 
 resolve_home() {
+  if [ "$(id -u)" = 0 ] && [ -n "${SUDO_USER:-}" ]; then
+    stop 'prl-demo.sh is running under sudo, which changes HOME and the files it reads' \
+      'run the same line again without sudo, as the user that owns ~/prl-demo'
+  fi
   if [ -n "${PRL_DEMO_HOME:-}" ]; then
     case "$PRL_DEMO_HOME" in
       /*) demo_home=$PRL_DEMO_HOME ;;
@@ -152,22 +174,28 @@ resolve_home() {
   project=${PRL_DEMO_PROJECT:-prl-demo}
   case "$project" in
     '' | -* | *[!a-z0-9_-]*)
-      stop "PRL_DEMO_PROJECT $(printf '%q' "$project") is not a compose project name" \
+      stop "PRL_DEMO_PROJECT $(quoted "$project") is not a compose project name" \
         'unset it or set a short name such as prl-demo'
       ;;
   esac
 }
 
+proc_start() {
+  ps -o lstart= -p "$1" 2>/dev/null || true
+}
+
 acquire_lock() {
   lock_dir=$demo_home/.lock
-  local attempt=0 holder born now
+  local attempt=0 holder started born now
   while [ "$attempt" -lt 2 ]; do
     if mkdir "$lock_dir" 2>/dev/null; then
-      printf '%s\n' "$$" > "$lock_dir/pid"
+      # The start time tells this process from a later one that was given the same pid.
+      printf '%s\n%s\n' "$$" "$(proc_start "$$")" > "$lock_dir/pid"
       locked=1
       return 0
     fi
     holder=$(sed -n '1p' "$lock_dir/pid" 2>/dev/null || true)
+    started=$(sed -n '2p' "$lock_dir/pid" 2>/dev/null || true)
     if [ -z "$holder" ]; then
       # The directory exists before its pid file. Removing it here would run two commands.
       now=$(date +%s)
@@ -177,8 +205,9 @@ acquire_lock() {
       if [ $((now - born)) -lt 15 ]; then
         stop 'lock failed' 'another prl-demo.sh is starting; wait, then run the same command again'
       fi
-    elif kill -0 "$holder" 2>/dev/null; then
-      stop 'lock failed' "pid $holder is running prl-demo.sh; wait, then run the same command again"
+    elif kill -0 "$holder" 2>/dev/null && [ "$(proc_start "$holder")" = "$started" ]; then
+      stop "lock failed: pid $holder is running prl-demo.sh" \
+        "wait for it to finish; if ps -p $holder shows no prl-demo.sh, run: rm -rf $(quoted "$lock_dir")"
     fi
     rm -rf "$lock_dir"
     attempt=$((attempt + 1))
@@ -188,11 +217,27 @@ acquire_lock() {
 
 need_demo() {
   if [ ! -d "$demo_home" ]; then
-    stop 'no demo directory' 'run setup on this host first'
+    stop 'no demo directory' "$RUN setup"
   fi
   if [ "$locked" -eq 0 ]; then
     acquire_lock
   fi
+}
+
+require_docker() {
+  local out
+  if out=$(docker version --format '{{.Server.Version}}' 2>&1 </dev/null); then
+    return 0
+  fi
+  printf '%s\n' "$out" >&2
+  case "$out" in
+    *'permission denied'*)
+      # shellcheck disable=SC2016
+      stop 'Docker refused this user (permission denied on its socket)' \
+        'run: sudo usermod -aG docker "$USER", log out and back in, then run the same line without sudo'
+      ;;
+  esac
+  stop 'Docker is not answering' 'run: sudo systemctl start docker, then run the same command again'
 }
 
 compose_in() {
@@ -244,8 +289,8 @@ revoke_bootstrap() {
 require_id() {
   case "$1" in
     '' | -* | *[!A-Za-z0-9._-]*)
-      stop "refusing: release id $(printf '%q' "$1") is not a single name" \
-        'use the id from the next: line demo-release.sh printed'
+      stop "refusing: release id $(quoted "$1") is not a single name" \
+        "$RUN status, which lists the releases on this host"
       ;;
   esac
 }
@@ -258,8 +303,8 @@ require_images() {
   local dir
   dir=$(release_dir "$1")
   if [ ! -f "$dir/images.env" ]; then
-    stop "refusing: no images.env for release $1" \
-      'run demo-release.sh for that id on the Mac, then run this command again'
+    stop "refusing: release $1 was never transferred to this host" \
+      "$RUN status, which lists the releases that were, then use the line for one of them"
   fi
 }
 
@@ -269,7 +314,8 @@ running_id() {
 
 require_private_env() {
   if [ ! -f "$demo_home/demo.env" ] || [ ! -f "$demo_home/tunnel.env" ]; then
-    stop 'demo.env or tunnel.env is missing' 'run setup, then run this command again'
+    stop 'demo.env or tunnel.env is missing' \
+      'put back the copies you saved at step 7 of the guide, or run setup if this host never had a demo'
   fi
   require_mode_600 "$demo_home/demo.env"
   require_mode_600 "$demo_home/tunnel.env"
@@ -289,7 +335,7 @@ selinux_check() {
   case "$context" in
     *container_file_t*) return 0 ;;
   esac
-  stop 'SELinux is enforcing' "run: chcon -R -t container_file_t $(printf '%q' "$demo_home")"
+  stop 'SELinux is enforcing' "run: chcon -R -t container_file_t $(quoted "$demo_home")"
 }
 
 render_nginx() {
@@ -362,17 +408,21 @@ require_ledger() {
 }
 
 migrate_release() {
-  local dir=$1 priv query
+  local dir=$1 priv query tmp
   STEP=migrate
   NEXT='the bootstrap privilege was revoked; read the lines above and run the same command again'
   migrate_dir=$(physical_dir "$dir")
-  # The exit trap revokes when the job fails before schema prl exists.
+  # The exit trap revokes when the job fails. The file is for a kill that skips the trap.
+  tmp=$(mktemp "$demo_home/.migrating.XXXXXX")
+  printf '%s\n' "$migrate_dir" > "$tmp"
+  mv "$tmp" "$demo_home/migrating"
   migrate_needs_revoke=1
   chmod 644 "$migrate_dir/apps/api/scripts/migrate.mjs" "$migrate_dir/apps/api/src/migration-files.ts"
   psql_c "$migrate_dir" -c 'GRANT CREATE ON DATABASE prl TO prl_migrator;'
   compose_in "$migrate_dir" run --rm -T --no-deps migrate </dev/null
   revoke_bootstrap
   migrate_needs_revoke=0
+  rm -f "$demo_home/migrating"
   NEXT='the bootstrap privilege was revoked; the API login cannot use schema prl'
   # A boolean concatenated with || becomes the words true and false. Two columns stay t and f.
   query="SELECT has_schema_privilege('prl_api','prl','USAGE'),"
@@ -386,7 +436,7 @@ migrate_release() {
 apply_roles() {
   local dir=$1 api
   STEP=roles
-  NEXT='the role SQL failed; fix the error above and run install again'
+  NEXT='the role SQL failed; fix the error above and run the same command again'
   psql_sql "$dir" < "$dir/db/roles/0001_privilege_roles.sql"
   api=$(env_value PRL_API_IMAGE "$dir/images.env")
   [ -n "$api" ]
@@ -396,13 +446,31 @@ apply_roles() {
     -i "$api" /tool.mjs < "$demo_home/demo.env" | psql_sql "$dir"
 }
 
-assert_database_name() {
-  local name
+# The first query of a run. A login failure here names the password, not the database.
+require_database() {
+  local name err status=0
   STEP=database
-  NEXT='this database is not the empty demo database; stop and inspect it before trying again'
-  name=$(psql_at "$1" -c 'SELECT current_database();')
+  NEXT='read the lines above, then run the same command again'
+  # Recreates the container only when demo.env changed, so a restored file takes effect here.
+  compose_in "$1" up -d --wait postgres </dev/null
+  err=$(mktemp "$demo_home/.psql-err.XXXXXX")
+  name=$(psql_at "$1" -c 'SELECT current_database();' 2>"$err") || status=$?
+  if [ "$status" -ne 0 ]; then
+    cat "$err" >&2
+    if grep -q 'password authentication failed' "$err"; then
+      rm -f "$err"
+      stop 'the database refused the password in demo.env; it was installed with another demo.env' \
+        "$(restore_env_next 'run the same command again')"
+    fi
+    rm -f "$err"
+    stop 'the database did not answer' "$RUN logs postgres, fix the cause, then run the same command again"
+  fi
+  rm -f "$err"
   name=${name%$'\r'}
-  [ "$name" = 'prl' ]
+  if [ "$name" != 'prl' ]; then
+    stop "the database answered as $(quoted "$name"), not prl" \
+      'set PRL_STAGING_DB_NAME=prl in demo.env, then run the same command again'
+  fi
 }
 
 assert_private_ready() {
@@ -419,7 +487,8 @@ assert_private_ready() {
   case "$ready" in
     *ready*) ;;
     *)
-      NEXT='readiness did not report ready; run logs api, fix the cause, and run the same command again'
+      printf 'readiness answered: %s\n' "$ready" >&2
+      NEXT="readiness did not report ready; $RUN logs api, fix the cause, and run the same command again"
       false
       ;;
   esac
@@ -427,7 +496,11 @@ assert_private_ready() {
     compose_in "$dir" exec -T proxy curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/ </dev/null
   )
   code=${code%$'\r'}
-  [ "$code" = '200' ]
+  if [ "$code" != '200' ]; then
+    printf 'the home page answered HTTP %s\n' "$code" >&2
+    NEXT="the home page is not 200; $RUN logs web, fix the cause, and run the same command again"
+    false
+  fi
   check_images "$dir"
 }
 
@@ -445,53 +518,66 @@ check_images() {
     [ -n "$cid" ]
     got=$(docker inspect --format '{{.Config.Image}}' "$cid")
     got=${got%$'\r'}
-    [ "$got" = "$want" ]
+    if [ "$got" != "$want" ]; then
+      printf '%s runs %s, not %s\n' "$service" "$got" "$want" >&2
+      NEXT="the running $service is not this release's image; run the same command again"
+      false
+    fi
   done
 }
 
 backup_to() {
-  local dir=$1 backup_file mode count listing
+  local dir=$1 name mode count listing
   STEP=backup
   NEXT='fix the error above and run the same command again; the dump holds guest rows, so keep it private'
   mkdir -p "$demo_home/backups"
-  backup_file=$demo_home/backups/prl-$(date -u +%Y%m%dT%H%M%SZ)-$$.dump
+  name=prl-$(date -u +%Y%m%dT%H%M%SZ)-$$.dump
+  # A dot name until checked, so a rejected dump never looks like a backup. finish removes it.
+  partial_backup=$demo_home/backups/.$name.partial
   # The login umask is whatever the owner happens to have. The dump lists every guest row.
   umask 077
   compose_in "$dir" exec -T postgres sh -ec \
     'export PGPASSWORD="$POSTGRES_PASSWORD"
      exec pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
-    sh </dev/null > "$backup_file"
-  [ -s "$backup_file" ]
-  mode=$(file_mode "$backup_file")
+    sh </dev/null > "$partial_backup"
+  if [ ! -s "$partial_backup" ]; then
+    printf 'pg_dump wrote nothing\n' >&2
+    false
+  fi
+  mode=$(file_mode "$partial_backup")
   case "$mode" in
     600 | 0600) ;;
     *)
-      rm -f "$backup_file"
-      NEXT='the backup was removed because its mode was not 0600; run the same command again'
+      printf 'the dump was mode %s\n' "$mode" >&2
+      NEXT='the dump was removed because its mode was not 0600; run the same command again'
       false
       ;;
   esac
-  listing=$(compose_in "$dir" exec -T postgres pg_restore -l < "$backup_file")
+  listing=$(compose_in "$dir" exec -T postgres pg_restore -l < "$partial_backup")
   count=$(printf '%s\n' "$listing" | grep -c 'TABLE DATA' || true)
-  [ "$count" -ge 1 ]
+  if [ "$count" -lt 1 ]; then
+    printf 'the dump lists %s TABLE DATA entries; a migrated demo database has some\n' "$count" >&2
+    NEXT="the dump was removed; $RUN status, then the line it prints"
+    false
+  fi
+  mv "$partial_backup" "$demo_home/backups/$name"
+  partial_backup=''
   # A global, not stdout: $(backup_to) would set STEP in a subshell and lose the step name.
-  backup_path=$backup_file
+  backup_path=$demo_home/backups/$name
 }
 
-link_first_install() {
-  local dir=$1 target
+refuse_other_current() {
+  local dir=$1 id=$2 target
   if [ -L "$demo_home/current" ] || [ -d "$demo_home/current" ]; then
     target=$(physical_dir "$demo_home/current")
-    if [ "$target" = "$dir" ]; then
-      return 0
+    if [ "$target" != "$dir" ]; then
+      stop "install refuses to move current off $(basename "$target"); it only starts the first release" \
+        "$RUN update $id"
     fi
-    stop "install refuses to move current off $(basename "$target")" \
-      'run update for a later release; install only starts the first one'
+  elif [ -e "$demo_home/current" ]; then
+    stop 'current exists and is not a release link' \
+      "run: mv $(quoted "$demo_home/current") $(quoted "$demo_home/current.aside"), then run install again"
   fi
-  if [ -e "$demo_home/current" ]; then
-    stop 'current exists and is not a release link' 'move that path aside, then run install again'
-  fi
-  ln -s "$dir" "$demo_home/current"
 }
 
 switch_current() {
@@ -526,6 +612,11 @@ step_done() {
     *",$1,"*) return 0 ;;
     *) return 1 ;;
   esac
+}
+
+# The link, not the marker: a kill between moving current and writing the marker leaves only this.
+update_moved_current() {
+  step_done switch || { [ -e "$demo_home/current" ] && [ "$(running_id)" = "$update_id" ]; }
 }
 
 mark_step() {
@@ -632,6 +723,18 @@ write_private() {
   mv "$tmp" "$dest"
 }
 
+# New passwords for a database that already exists lock every login out of it.
+refuse_live_database() {
+  local volumes
+  STEP=setup
+  NEXT='Docker did not list the volumes; run setup again once it answers'
+  volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=$project" </dev/null)
+  if [ -n "$volumes" ]; then
+    stop "setup refused: volume ${volumes%%$'\n'*} holds a database that only the old demo.env opens" \
+      "$(restore_env_next 'run the line that stopped')"
+  fi
+}
+
 cmd_setup() {
   local token origin operator contact region superuser api_db cookie metrics deployer
   STEP=setup
@@ -641,9 +744,11 @@ cmd_setup() {
   if [ -e "$demo_home/demo.env" ] || [ -e "$demo_home/tunnel.env" ]; then
     if [ "$replace_env" -ne 1 ]; then
       stop 'demo.env or tunnel.env already exists' \
-        'run setup --replace only when you mean to discard those files'
+        'keep them; run setup --replace only before the first install'
     fi
   fi
+  require_docker
+  refuse_live_database
   if ! command -v openssl >/dev/null 2>&1; then
     stop 'openssl is not installed' 'install openssl, then run setup again'
   fi
@@ -705,28 +810,32 @@ cmd_setup() {
 }
 
 cmd_install() {
-  local id=$1 dir name
+  local id=$1 dir
   STEP=install
   need_demo
   require_id "$id"
   require_images "$id"
   require_private_env
   dir=$(physical_dir "$(release_dir "$id")")
+  refuse_other_current "$dir" "$id"
+  selinux_check
+  require_docker
   render_nginx "$dir"
-  link_first_install "$dir"
   STEP=config
   NEXT='the compose files did not resolve; fix demo.env or demo.yaml and run install again'
   compose_in "$dir" --profile '*' config --quiet </dev/null
-  compose_in "$dir" up -d --wait postgres </dev/null
-  assert_database_name "$dir"
+  require_database "$dir"
   apply_roles "$dir"
   migrate_release "$dir"
   require_ledger "$dir"
   STEP=private-start
   NEXT='read the lines above, then run install again'
   assert_private_ready "$dir"
-  name=$(running_id)
-  done_line "installed $name"
+  # Linked last: until here no install has finished, and the next transfer still says install.
+  if [ ! -e "$demo_home/current" ]; then
+    ln -s "$dir" "$demo_home/current"
+  fi
+  done_line "installed $id"
 }
 
 connector_state() {
@@ -748,10 +857,13 @@ start_connector() {
   # The configured address, not the live one: a restarting container has no live address.
   got=$(docker inspect --format \
     '{{range .NetworkSettings.Networks}}{{with .IPAMConfig}}{{.IPv4Address}} {{end}}{{end}}' "$cid")
+  got=${got%$'\r'}
+  got=${got% }
   case " $got " in
     *" $ip "*) ;;
     *)
-      NEXT="the connector address is ${got:-missing}; expected $ip. Run the same command again"
+      printf 'the connector address is %s; demo.env says %s\n' "${got:-missing}" "$ip" >&2
+      NEXT="$RUN pause, check PRL_DEMO_CONNECTOR_IP in demo.env, then run the same command again"
       false
       ;;
   esac
@@ -775,12 +887,18 @@ start_connector() {
   done_line "connector is running at $ip"
 }
 
+require_current() {
+  if [ ! -e "$demo_home/current" ]; then
+    stop "no install has finished yet, so there is nothing to $1" "$RUN status"
+  fi
+}
+
 cmd_publish() {
+  STEP=publish
   need_demo
   require_private_env
-  if [ ! -e "$demo_home/current" ]; then
-    stop 'no release is current' 'run install, then publish'
-  fi
+  require_current publish
+  require_docker
   start_connector
 }
 
@@ -788,32 +906,57 @@ cmd_pause() {
   STEP=pause
   NEXT='run pause again once the daemon answers'
   need_demo
-  if [ ! -e "$demo_home/current" ]; then
-    stop 'no release is current' 'there is no connector to pause'
-  fi
+  require_current pause
+  # No Docker probe or database step here: pause is the kill switch and must not wait on them.
   compose_in "$(physical_dir "$demo_home/current")" --profile tunnel stop connector </dev/null
   done_line 'connector stopped'
 }
 
 cmd_resume() {
+  STEP=resume
   need_demo
   require_private_env
-  if [ ! -e "$demo_home/current" ]; then
-    stop 'no release is current' 'run install, then resume'
-  fi
+  require_current resume
+  require_docker
   start_connector
 }
 
+# Every container of the project, stopped ones too: a stopped container keeps its port bindings.
 host_ports_ok() {
-  local ports=$1
-  case "$ports" in
-    *'->'*)
-      NEXT='a host port is published; check demo.yaml and run status again'
-      false
+  local ids count report lines
+  NEXT='Docker did not answer; run status again'
+  ids=$(docker ps -aq --filter "label=com.docker.compose.project=$project" </dev/null)
+  count=$(printf '%s\n' "$ids" | grep -c . || true)
+  if [ "$count" -lt 4 ]; then
+    stop "the demo is DOWN: project $project has $count containers; it needs postgres, api, web, proxy" \
+      "$(recovery_line)"
+  fi
+  # shellcheck disable=SC2086
+  report=$(docker inspect --format \
+    '{{.Name}} {{json .HostConfig.PortBindings}} {{json .NetworkSettings.Ports}}' $ids </dev/null)
+  lines=$(printf '%s\n' "$report" | grep -c . || true)
+  if [ "$lines" -ne "$count" ]; then
+    printf 'docker inspect described %s of %s containers\n' "$lines" "$count" >&2
+    false
+  fi
+  case "$report" in
+    *HostPort*)
+      printf '%s\n' "$report" >&2
+      stop 'a host port is published' "$RUN pause, then check the ports lines in the release's demo.yaml"
       ;;
   esac
-  printf 'no host port is published\n'
+  printf 'no host port is published (%s containers inspected)\n' "$count"
   printf 'A value such as 3000/tcp is inside a container. It is not a published host port.\n'
+}
+
+recovery_line() {
+  if [ -f "$demo_home/rollback-state" ]; then
+    printf '%s rollback\n' "$RUN"
+  elif [ -f "$demo_home/update-state" ]; then
+    printf '%s update %s\n' "$RUN" "$(sed -n 's/^id=//p' "$demo_home/update-state")"
+  else
+    printf '%s install %s\n' "$RUN" "$(running_id)"
+  fi
 }
 
 # Prints each transferred release to stderr and leaves the newest id on stdout.
@@ -829,17 +972,17 @@ list_releases() {
 }
 
 cmd_status() {
-  local dir id previous ports newest
+  local dir id previous newest states svc down=''
   STEP=status
-  NEXT='run setup if this host has no demo yet, then install the release demo-release.sh printed'
+  NEXT='Docker did not answer; read the line above, then run status again'
   need_demo
+  require_docker
   newest=$(list_releases)
   if [ ! -e "$demo_home/current" ]; then
     if [ -n "$newest" ]; then
-      stop 'no release is current' \
-        "run: bash \"\${PRL_DEMO_HOME:-\$HOME/prl-demo}/prl-demo.sh\" install $newest"
+      stop 'no install has finished yet' "$RUN install $newest"
     fi
-    stop 'no release is current' 'run demo-release.sh on the Mac, then the install line it printed'
+    stop 'no release has been transferred' 'on the Mac, run demo-release.sh, then the line it prints'
   fi
   dir=$(physical_dir "$demo_home/current")
   id=$(running_id)
@@ -850,23 +993,41 @@ cmd_status() {
   fi
   printf 'release: %s\n' "$id"
   printf 'previous: %s\n' "${previous:-none}"
-  compose_in "$dir" --profile tunnel ps -a
-  ports=$(compose_in "$dir" --profile tunnel ps --format '{{.Ports}}')
-  host_ports_ok "$ports"
+  compose_in "$dir" --profile tunnel ps -a </dev/null
+  states=$(compose_in "$dir" --profile tunnel ps -a --format '{{.Service}} {{.State}}' </dev/null)
+  host_ports_ok
+  for svc in postgres api web proxy; do
+    case $'\n'"$states"$'\n' in
+      *$'\n'"$svc running"$'\n'*) ;;
+      *) down="${down:+$down }$svc" ;;
+    esac
+  done
+  case $'\n'"$states"$'\n' in
+    *$'\n''connector running'$'\n'*) printf 'public: the connector is running\n' ;;
+    *) printf 'public: paused, the connector is not running\n' ;;
+  esac
   if [ -f "$demo_home/update-state" ]; then
     printf 'update in progress: %s\n' "$(sed -n 's/^id=//p' "$demo_home/update-state")"
   fi
-  done_line "status $id"
+  if [ -f "$demo_home/rollback-state" ]; then
+    printf 'rollback in progress: %s\n' "$(sed -n 's/^target=//p' "$demo_home/rollback-state")"
+  fi
+  if [ -f "$demo_home/migrating" ]; then
+    stop 'a migration was cut short, and prl_migrator may still hold CREATE on database prl' "$RUN revoke"
+  fi
+  if [ -n "$down" ]; then
+    stop "the demo is DOWN: $down not running" "$(recovery_line)"
+  fi
+  done_line "status $id: the demo is up"
 }
 
 cmd_logs() {
   local dir
   STEP=logs
-  NEXT='run status to see which services exist, then run logs again'
+  NEXT="$RUN status, which shows the services, then run logs again"
   need_demo
-  if [ ! -e "$demo_home/current" ]; then
-    stop 'no release is current' 'there are no demo logs yet'
-  fi
+  require_current 'show logs for'
+  require_docker
   dir=$(physical_dir "$demo_home/current")
   if [ -n "$log_service" ]; then
     compose_in "$dir" --profile tunnel logs --tail 50 "$log_service" </dev/null
@@ -878,40 +1039,61 @@ cmd_logs() {
 
 cmd_backup() {
   local dir
+  STEP=backup
   need_demo
-  if [ ! -e "$demo_home/current" ]; then
-    stop 'no release is current' 'start the demo with install before taking a backup'
-  fi
+  require_current 'back up'
   require_private_env
+  require_docker
   dir=$(physical_dir "$demo_home/current")
+  require_database "$dir"
   backup_to "$dir"
   done_line "wrote $backup_path"
 }
 
+cmd_revoke() {
+  STEP=revoke
+  NEXT="the database did not answer; $RUN status, then run revoke again"
+  need_demo
+  require_private_env
+  require_docker
+  if [ -f "$demo_home/migrating" ]; then
+    migrate_dir=$(sed -n '1p' "$demo_home/migrating")
+  elif [ -e "$demo_home/current" ]; then
+    migrate_dir=$(physical_dir "$demo_home/current")
+  else
+    stop 'no release has started a database here' "$RUN status"
+  fi
+  [ -d "$migrate_dir" ]
+  revoke_bootstrap
+  rm -f "$demo_home/migrating"
+  migrate_dir=''
+  done_line 'prl_migrator holds no CREATE on database prl'
+}
+
 prepare_update() {
-  local id=$1 dir
+  local id=$1
   require_id "$id"
   require_images "$id"
   require_private_env
   if [ -f "$demo_home/rollback-state" ]; then
     stop "a rollback to $(sed -n 's/^target=//p' "$demo_home/rollback-state") is unfinished" \
-      'run rollback again to finish it, then run this update'
+      "$RUN rollback"
+  fi
+  if [ ! -e "$demo_home/current" ]; then
+    stop 'no install has finished yet; update is for a later release' "$RUN install $id"
   fi
   if [ -f "$demo_home/update-state" ]; then
     read_update_state
     if [ "$update_id" = "$id" ]; then
       return 0
     fi
-    if step_done switch; then
+    if update_moved_current; then
       stop "an update to $update_id already moved current" \
-        "run update $update_id to finish it, or rollback to return to $update_from"
+        "$RUN update $update_id, or rollback to return to $update_from"
     fi
     # current never moved, so the unfinished update can be left behind.
     printf 'replacing the unfinished update to %s; %s is still running\n' "$update_id" "$update_from"
     rm -f "$demo_home/update-state"
-  fi
-  if [ ! -e "$demo_home/current" ]; then
-    stop 'no release is current' 'run install for the first release; update is for a later one'
   fi
   if [ "$(running_id)" = "$id" ]; then
     done_line "release $id already current"
@@ -928,6 +1110,8 @@ cmd_update() {
   STEP=update
   need_demo
   prepare_update "$id"
+  selinux_check
+  require_docker
   new_dir=$(physical_dir "$(release_dir "$update_id")")
   old_dir=$(physical_dir "$(release_dir "$update_from")")
   if ! step_done config; then
@@ -941,6 +1125,7 @@ cmd_update() {
     compose_in "$new_dir" --profile '*' config --quiet </dev/null
     mark_step config
   fi
+  require_database "$old_dir"
   if ! step_done backup; then
     backup_to "$old_dir"
     printf 'backup: %s\n' "$backup_path"
@@ -981,6 +1166,8 @@ cmd_rollback() {
   STEP=rollback
   NEXT='run rollback again; a stopped rollback keeps the target in rollback-state'
   need_demo
+  require_current 'roll back'
+  require_private_env
   if [ -f "$demo_home/rollback-state" ]; then
     target=$(sed -n 's/^target=//p' "$demo_home/rollback-state")
     from=$(sed -n 's/^from=//p' "$demo_home/rollback-state")
@@ -989,44 +1176,46 @@ cmd_rollback() {
     case "$phase" in
       ready | switched) ;;
       *)
-        stop "refusing rollback: phase $(printf '%q' "$phase") is not ready or switched" \
+        stop "refusing rollback: phase $(quoted "$phase") is not ready or switched" \
           'read rollback-state, then run rollback again'
         ;;
     esac
+    require_docker
   else
     if [ -f "$demo_home/update-state" ]; then
       read_update_state
-      if ! step_done switch; then
-        stop "refusing rollback: the update to $update_id stopped before it moved current" \
-          "$update_from is still running; run update $update_id to finish it, or update to a later id"
+      if ! update_moved_current; then
+        stop "refusing rollback: the update to $update_id stopped before moving current off $update_from" \
+          "$RUN update $update_id"
       fi
     fi
     if [ ! -f "$demo_home/previous-release" ]; then
       stop 'refusing rollback: no previous release' \
-        'status shows the running release; there is nothing to roll back to'
+        'there is nothing to roll back to; status shows the running release'
     fi
     target=$(sed -n '1p' "$demo_home/previous-release")
     require_id "$target"
     if [ ! -f "$(release_dir "$target")/images.env" ]; then
       stop "refusing rollback: no images.env for release $target" \
-        'keep the running release and fix forward'
-    fi
-    if [ ! -e "$demo_home/current" ]; then
-      stop 'no release is current' 'there is nothing to roll back from'
+        'keep the running release and fix forward with a later update'
     fi
     from=$(running_id)
     if [ "$target" = "$from" ]; then
       stop "refusing rollback: ${target} is the release already running" \
         'status shows that previous and current are the same release'
     fi
+    require_docker
+    # The running release's files, so a refused rollback leaves the database as it was.
+    require_database "$(physical_dir "$demo_home/current")"
     dir=$(physical_dir "$(release_dir "$target")")
+    STEP=rollback
     expected=$(expected_ledger "$dir")
     actual=$(applied_ledger "$dir")
     printf 'ledger release %s\n' "$expected"
     printf 'ledger applied %s\n' "$actual"
     if [ "$actual" != "$expected" ] && [ "$allow_schema" -ne 1 ]; then
       stop "refusing rollback: ledger does not match release $target" \
-        'run rollback --allow-schema-ahead if that release is known to run on this schema'
+        "$RUN rollback --allow-schema-ahead, only if that release is known to run on this schema"
     fi
     phase=ready
     write_rollback_state "$target" "$from" "$phase"
@@ -1046,9 +1235,63 @@ cmd_rollback() {
   done_line "rolled back to $target"
 }
 
+# Keeps the running and previous release and the newest backups; a dry run unless --apply.
+cmd_prune() {
+  local keep_current keep_previous path name count=0 backups listed
+  STEP=prune
+  NEXT='read the lines above, then run prune again'
+  need_demo
+  require_current prune
+  if [ -f "$demo_home/update-state" ] || [ -f "$demo_home/rollback-state" ]; then
+    stop 'an update or rollback is unfinished' "$RUN status, then finish it before pruning"
+  fi
+  keep_current=$(running_id)
+  keep_previous=''
+  if [ -f "$demo_home/previous-release" ]; then
+    keep_previous=$(sed -n '1p' "$demo_home/previous-release")
+  fi
+  printf 'keeping release %s\n' "$keep_current"
+  if [ -n "$keep_previous" ] && [ "$keep_previous" != "$keep_current" ]; then
+    printf 'keeping release %s\n' "$keep_previous"
+  fi
+  for path in "$demo_home"/releases/*/; do
+    [ -d "$path" ] || continue
+    name=$(basename "$path")
+    if [ "$name" = "$keep_current" ] || [ "$name" = "$keep_previous" ]; then
+      continue
+    fi
+    count=$((count + 1))
+    if [ "$apply_prune" -eq 1 ]; then
+      rm -rf "$path"
+      printf 'removed release %s\n' "$name"
+    else
+      printf 'would remove release %s\n' "$name"
+    fi
+  done
+  # Timestamped names sort oldest first, so all but the last five go.
+  listed=$(find "$demo_home/backups" -maxdepth 1 -type f -name 'prl-*.dump' 2>/dev/null | sort)
+  backups=$(printf '%s\n' "$listed" | grep -c . || true)
+  if [ "$backups" -gt 5 ]; then
+    while IFS= read -r path; do
+      count=$((count + 1))
+      if [ "$apply_prune" -eq 1 ]; then
+        rm -f "$path"
+        printf 'removed backup %s\n' "$(basename "$path")"
+      else
+        printf 'would remove backup %s\n' "$(basename "$path")"
+      fi
+    done < <(printf '%s\n' "$listed" | head -n "$((backups - 5))")
+  fi
+  if [ "$apply_prune" -eq 1 ]; then
+    done_line "pruned $count files and directories"
+  else
+    done_line "prune would remove $count; nothing was removed. To remove them, run prune --apply"
+  fi
+}
+
 no_more_args() {
   if [ "$#" -ne 0 ]; then
-    stop "unexpected argument $(printf '%q' "$1")" 'run the command with only the arguments status lists'
+    stop "unexpected argument $(quoted "$1")" 'run the command with only the arguments the guide shows'
   fi
 }
 
@@ -1063,18 +1306,18 @@ case "$cmd" in
     while [ "$#" -gt 0 ]; do
       case "$1" in
         --replace) replace_env=1 ;;
-        *) stop "unexpected argument $(printf '%q' "$1")" 'run: prl-demo.sh setup [--replace]' ;;
+        *) stop "unexpected argument $(quoted "$1")" 'run: prl-demo.sh setup [--replace]' ;;
       esac
       shift
     done
     cmd_setup
     ;;
   install)
-    [ "$#" -eq 1 ] || stop 'install needs the release id' 'run the next: line demo-release.sh printed'
+    [ "$#" -eq 1 ] || stop 'install needs the release id' "$RUN status, which prints the install line"
     cmd_install "$1"
     ;;
   update)
-    [ "$#" -eq 1 ] || stop 'update needs the release id' 'run the next: line demo-release.sh printed'
+    [ "$#" -eq 1 ] || stop 'update needs the release id' 'run the line demo-release.sh printed'
     cmd_update "$1"
     ;;
   rollback)
@@ -1082,7 +1325,7 @@ case "$cmd" in
       case "$1" in
         --allow-schema-ahead) allow_schema=1 ;;
         *)
-          stop "unexpected argument $(printf '%q' "$1")" \
+          stop "unexpected argument $(quoted "$1")" \
             'run: prl-demo.sh rollback [--allow-schema-ahead]'
           ;;
       esac
@@ -1114,7 +1357,7 @@ case "$cmd" in
     case "$log_service" in
       '' | api | web | proxy | postgres | connector) ;;
       *)
-        stop "unknown service $(printf '%q' "$log_service")" \
+        stop "unknown service $(quoted "$log_service")" \
           'use api, web, proxy, postgres, connector, or omit it'
         ;;
     esac
@@ -1123,6 +1366,20 @@ case "$cmd" in
   backup)
     no_more_args "$@"
     cmd_backup
+    ;;
+  prune)
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --apply) apply_prune=1 ;;
+        *) stop "unexpected argument $(quoted "$1")" 'run: prl-demo.sh prune [--apply]' ;;
+      esac
+      shift
+    done
+    cmd_prune
+    ;;
+  revoke)
+    no_more_args "$@"
+    cmd_revoke
     ;;
   *)
     usage

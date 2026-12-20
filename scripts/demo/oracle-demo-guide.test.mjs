@@ -45,3 +45,14 @@ test('the guide names the service URL and the reconnect command', () => {
   assert.match(guide, /`http:\/\/proxy:8080`/);
   assert.match(guide, /After a reconnect, `status` prints the running release/);
 });
+
+test('the guide says where a dropped session writes, how to prune, and how to keep demo.env', () => {
+  assert.match(guide, /hangup\.log/);
+  assert.match(guide, /prl-demo\.sh" prune --apply$/m);
+  assert.match(
+    guide,
+    /^ssh your-oracle-ssh-alias 'cat "\$\{PRL_DEMO_HOME:-\$HOME\/prl-demo\}\/demo\.env"' \| pbcopy$/m,
+  );
+  assert.match(guide, /brew install trivy/);
+  assert.match(guide, /\(go-live\.md\)/);
+});

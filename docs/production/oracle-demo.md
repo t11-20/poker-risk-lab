@@ -5,6 +5,12 @@ existing single-operator Oracle Ampere A1 VPS, a Mac with a signed release and i
 registry, and a domain you control. Stop at the first `stop:` line. The last line of a command
 that worked is `done:`.
 
+The Mac side comes from the repository's own release steps. Install the scanner and the signing
+tool with `brew install trivy` and `brew install cosign`. Start the
+[local registry](../../deploy/registry/README.md) on `127.0.0.1:5001`. Then build, push, scan
+and sign the release with steps 2.1 to 2.4 of the [go-live checklist](go-live.md); the registry
+page shows the `--push` form of 2.1.
+
 The commands below run on the **VPS** unless marked **Mac**. Each one is a single line. The
 release id and the SSH alias are arguments, so running a line again does not overwrite a value
 you already entered. Nothing you need later is kept in the shell. After you reconnect, ask the
@@ -32,11 +38,16 @@ The repository's [legal review register](legal-review-requirements.md) remains o
 carry draft language and guest activity is stored. The app names no age and has no age check.
 The separate [go-live checklist](go-live.md) applies before charging learners.
 
-Everything lives in `~/prl-demo`, or in `PRL_DEMO_HOME` when that variable is an absolute path.
-`demo.env` and `tunnel.env` there are shared by every release. Each release gets its own
-`releases/<id>` directory. `current` points at the one that runs, and `previous-release` names
-the one a rollback returns to. An update in progress is a file, so closing the terminal does
-not drop it. The compose project name is `prl-demo`.
+Everything lives in `~/prl-demo` on the VPS, or in `PRL_DEMO_HOME` when that variable is set
+there to an absolute path. Set it on the VPS only; the Mac script refuses it. `demo.env` and
+`tunnel.env` there are shared by every release. Each release gets its own `releases/<id>`
+directory. `current` points at the one that runs, and it exists only once an install has
+finished. `previous-release` names the one a rollback returns to. An update in progress is a
+file, so closing the terminal does not drop it. The compose project name is `prl-demo`.
+
+The VPS script runs as your own user, never under `sudo`, which would change `HOME` and miss
+`~/prl-demo`. If Docker answers `permission denied`, the script prints the one command that
+adds you to the `docker` group; log out and back in after it.
 
 ## 1. Check the existing machine
 
@@ -157,7 +168,9 @@ built from. If either scan fails, or the tooling in this checkout is edited, it 
 and transfers nothing. A passing run copies the release archive, the demo tooling and the
 images to the VPS through the forward, then prints the release id and `next: on the VPS, run
 the line below`. The line under it is the install or update command. Copy that line, not the
-`next:` line. End the forward with **Ctrl-C** after `done:`.
+`next:` line. It says `install` until an install has finished on the VPS, and `update`
+after that. End the forward with **Ctrl-C** after `done:`. Ctrl-C during the transfer removes
+the half-copied release from the VPS.
 The VPS then uses the local images with pull policy `never`. Keep the Mac's registry and
 signing key private.
 
@@ -177,10 +190,16 @@ bash "${PRL_DEMO_HOME:-$HOME/prl-demo}/prl-demo.sh" setup
 [cloudflared-release]: https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2
 
 This writes `demo.env` and `tunnel.env` once, mode `0600`, for every release to share.
-Running it again stops if those files exist. `setup --replace` deletes both and generates
-new database passwords, which the database you already installed will not accept. Use
-`--replace` only before the first install. To change the tunnel token later, edit the
-`TUNNEL_TOKEN` line in `tunnel.env` and leave `demo.env` alone.
+Running it again stops if those files exist. `setup --replace` writes new database passwords,
+so it refuses once the demo's database volume exists, even after an install that stopped: that
+database only opens with the passwords it was created with. Changing the database passwords of
+an installed demo is not something these scripts do. To change the tunnel token later, edit
+the `TUNNEL_TOKEN` line in `tunnel.env` and leave `demo.env` alone.
+
+If a command stops because `demo.env` or `tunnel.env` is not mode `0600`, which is what a file
+pasted back from a password manager usually is, run the `chmod 600` line it prints. If it stops
+because the database refused the password, the `demo.env` on the VPS is not the one the
+database was installed with: put back the copy you saved at step 7.
 
 If stdin is not a terminal, `setup` does not prompt. It reads five lines in this order:
 the tunnel token, the public origin, the operator, the contact, and the hosting region.
@@ -202,11 +221,15 @@ local copy in a checkout, use the ignored paths `deploy/demo/demo.env` and
 
 On the VPS, run the line the Mac printed under `next:`. It already contains the release id. Do
 not retype the id. If you lost it, `status` names each transferred release and prints the
-install line for the newest. The command installs that release only when `releases/<id>/images.env` is
-present, generates the proxy config, starts the database, grants the migration role only for
-the duration of the job, revokes it again, and starts the API, web and proxy. It does not
-start the tunnel. A second install of the same id is safe. An install will not move `current`
-off a different release; that is what update is for.
+install line for the newest. The command installs that release only when
+`releases/<id>/images.env` is present, generates the proxy config, starts the database, grants
+the migration role only for the duration of the job, revokes it again, and starts the API, web
+and proxy. It links `current` only after all of that has passed its checks. It does not start
+the tunnel. A second install of the same id is safe. An install will not move `current` off a
+different release; it prints the update line instead.
+
+If the first install stops, nothing is current yet. Run the same line again after the fix, or
+transfer a newer release from the Mac and run the `install` line that prints.
 
 On an SELinux-enforcing host the script stops before the first bind mount and prints the
 `chcon` command to run. Run that command, then run the same install line again.
@@ -218,16 +241,35 @@ bash "${PRL_DEMO_HOME:-$HOME/prl-demo}/prl-demo.sh" status
 ```
 
 The first lines are the running release and the previous one (`none` until an update has
-moved `current`). Then container status. A published host port is a `stop:`. Otherwise the
-command says `no host port is published`. A value such as `3000/tcp` is a port inside a
-container, which is what `docker ps` shows when nothing is published on the host.
-This is also the command that recovers the release id after you reconnect.
+moved `current`). Then container status, and whether the connector is running (`public`) or
+paused. It checks every container of the project, stopped ones too, for a published host port;
+one is a `stop:`. Otherwise it says `no host port is published` and how many containers it
+inspected. A value such as `3000/tcp` is a port inside a container. If the database, API, web
+or proxy is not running, it stops with `the demo is DOWN` and prints the line that starts them
+again. This is also the command that recovers the release id after you reconnect.
 
 ## 7. Prepare recovery and monitoring
 
 - Keep a protected copy of `demo.env`, `tunnel.env` and the release record in a password
-  manager. Keep the signing private key on the build machine. Store backup recovery material
-  separately.
+  manager. The database only opens with the passwords in this `demo.env`, so this copy is the
+  only way back if the file is lost. Keep the signing private key on the build machine. Store
+  backup recovery material separately.
+- To copy `demo.env` without writing it to a file on the Mac, run this on the **Mac**, paste
+  the clipboard into a new secure note, then copy something else to clear the clipboard. If a
+  clipboard history tool is running, delete the entry there too. Do the same for `tunnel.env`.
+
+```bash
+ssh your-oracle-ssh-alias 'cat "${PRL_DEMO_HOME:-$HOME/prl-demo}/demo.env"' | pbcopy
+```
+
+- To put a saved copy back, copy the note to the clipboard and run this on the **Mac**. It
+  replaces `demo.env` on the VPS. A file it creates is mode `0600`; if the old file had another
+  mode, the next command prints the `chmod 600` line to run.
+
+```bash
+pbpaste | ssh your-oracle-ssh-alias 'cd "${PRL_DEMO_HOME:-$HOME/prl-demo}" && umask 077 && cat > demo.env'
+```
+
 - Take one backup now. The file is mode `0600` because it holds guest rows.
 
 ```bash
@@ -381,14 +423,46 @@ moved `current` can be run again: the target is kept in `rollback-state` until t
 are up. After a rollback `previous-release` names the running release, so a second rollback
 refuses rather than moving `current` again. If the demo is public, run resume after `done:`.
 
-## 12. When something fails
+## 12. Clean up old releases and backups
+
+Each update leaves a release directory, and each backup a dump of guest rows. `prune` lists
+what it would remove and removes nothing. It keeps the current release, the previous one and
+the five newest backups, and it refuses while an update or rollback is unfinished.
+
+```bash
+bash "${PRL_DEMO_HOME:-$HOME/prl-demo}/prl-demo.sh" prune
+```
+
+When the list is what you expect, remove them:
+
+```bash
+bash "${PRL_DEMO_HOME:-$HOME/prl-demo}/prl-demo.sh" prune --apply
+```
+
+## 13. When something fails
 
 The script prints `stop:` with the step name and `next:` with the one action to take. Run the
 same command again after that action. Two commands cannot run at once; the second stops with
-`lock failed`. Wait, then run it again.
+`lock failed` and the process that holds the lock. If that process is not `prl-demo.sh`, for
+example after a reboot, the refusal prints the `rm -rf` line that clears the lock.
 
 An id that has no `releases/<id>/images.env` is refused before `current` or `previous-release`
-changes. Run `demo-release.sh` for that id on the Mac, then run the VPS command again.
+changes. That id was never transferred. `status` lists the ids that were; to get a new one, run
+`demo-release.sh` on the Mac again and use the line it prints.
+
+If the SSH connection drops while a command runs, the command still revokes the migration
+privilege and writes what it printed to `hangup.log` in the demo directory. Read it with:
+
+```bash
+cat "${PRL_DEMO_HOME:-$HOME/prl-demo}/hangup.log"
+```
+
+A migration that was killed outright can leave the migration role able to create objects.
+`status` reports it and prints this line, which revokes it:
+
+```bash
+bash "${PRL_DEMO_HOME:-$HOME/prl-demo}/prl-demo.sh" revoke
+```
 
 Logs, for one service or for all of them:
 
