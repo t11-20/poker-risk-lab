@@ -45,8 +45,16 @@ FROM node:24.22.3-alpine3.24@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9
 WORKDIR /app
 
 # Pinned ahead of the base for the same CVEs and on the same terms as Dockerfile.api.
-RUN apk add --no-cache --upgrade libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 \
-      busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl_client=1.37.0-r35 \
+# Alpine v3.24 has not published busybox 1.37.0-r35 for aarch64, so arm64 keeps r32 under two entries in
+# container-allowlist.json; once it does, collapse the case to r35 and remove those entries.
+ARG TARGETARCH
+RUN case "$TARGETARCH" in \
+      amd64) busybox=1.37.0-r35 ;; \
+      arm64) busybox=1.37.0-r32 ;; \
+      *) echo "no busybox pin for TARGETARCH '$TARGETARCH' (amd64 and arm64 only)" >&2; exit 1 ;; \
+    esac \
+    && apk add --no-cache --upgrade libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 \
+      "busybox=$busybox" "busybox-binsh=$busybox" "ssl_client=$busybox" \
       musl=1.2.6-r3 musl-utils=1.2.6-r3 zlib=1.4-r0
 
 FROM base AS toolchain
