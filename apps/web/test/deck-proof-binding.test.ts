@@ -37,6 +37,8 @@ const SHOWN_A: PublicDeal = {
   board: [10, 11, 12] as Card[],
   shown: [{ seat: 0, cards: [0, 5] as Card[] }],
   interrupted: false,
+  // Seat 4 has the button, so seat 0 is dealt first: positions 0 and 5.
+  buttonSeat: 4,
 };
 const FOLDED_A: PublicDeal = { ...SHOWN_A, board: [], shown: [] };
 

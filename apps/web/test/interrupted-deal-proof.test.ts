@@ -28,7 +28,13 @@ const ABANDONED_REVEAL: unknown = {
 const wire = (value: unknown): unknown => JSON.parse(JSON.stringify(value)) as unknown;
 
 /** Heads-up, closed on the flop: the page shows the flop dealt from positions 4-6. */
-const FLOP: PublicDeal = { dealtSeats: [0, 1], board: [4, 5, 6] as Card[], shown: [], interrupted: true };
+const FLOP: PublicDeal = {
+  dealtSeats: [0, 1],
+  board: [4, 5, 6] as Card[],
+  shown: [],
+  interrupted: true,
+  buttonSeat: 0,
+};
 
 describe('the deal verifier on an interrupted hand', () => {
   it('reads the stored empty reveal as interrupted, and as nothing to prove only for a fold-out', () => {
