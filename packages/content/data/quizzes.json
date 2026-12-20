@@ -1040,7 +1040,7 @@
         "field": "spr",
         "unit": "ratio",
         "tolerance": 0.5,
-        "explanation": "Compare with the last answer, then ask what changes for a hand like top pair. The cards and the board are the same; what differs is how many streets of betting it must survive. That is why stack depth belongs in any claim about hand strength."
+        "explanation": "Compare with the last answer, then ask what changes for a hand like top pair. The cards and the board are the same; what differs is how many streets of betting it must survive. That is why the stacks belong in any claim about hand strength."
       },
       {
         "kind": "multipleChoice",
@@ -1415,7 +1415,7 @@
           "Because all-in is always the highest-equity play"
         ],
         "correctIndex": 1,
-        "explanation": "It comes from stack depth, not style. Raise and then call the rest, and you are all-in anyway, with less fold equity.",
+        "explanation": "It comes from stack size, not style. Raise and then call the rest, and you are all-in anyway, with less fold equity.",
         "optionNotes": [
           "Aggression describes the resulting strategy; it is not the reason for it.",
           "Correct: the stack is too small for later choices, so two options remain.",
@@ -1431,7 +1431,7 @@
         "field": "chipLeaderShare",
         "unit": "percent",
         "tolerance": 0.5,
-        "explanation": "Chip share is 75%. Prize equity is 60%. The short stack's chance of finishing first is 100/400 = 25%, so they take 25% of first plus 75% of second: 0.25×70 + 0.75×30 = 40. The leader holds the rest of a pool of 100. The 15-point gap between chip share and prize share comes from the 30 that second place is paid whatever happens. With two players the line is straight; the bend needs three or more."
+        "explanation": "Chip share is 75%. Prize equity is 60%. The short stack's chance of finishing first is 100/400 = 25%, so they take 25% of first plus 75% of second: 0.25×70 + 0.75×30 = 40. The 15-point gap between chip share and prize share comes from the 30 that second place is paid whatever happens. With two players the line is straight; the bend needs three or more."
       },
       {
         "kind": "multipleChoice",

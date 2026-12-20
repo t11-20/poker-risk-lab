@@ -556,7 +556,7 @@
         "kind": "callout",
         "tone": "warning",
         "title": "The most common rules mistake in Hold'em",
-        "text": "At a full table the button never posts a blind. Heads-up it posts the small blind and acts first before the flop. If you are surprised whose turn it is heads-up, this is almost always why."
+        "text": "At a full table the button never posts a blind. Heads-up it posts the small blind and acts first before the flop."
       },
       {
         "kind": "prose",
@@ -578,7 +578,7 @@
         "kind": "callout",
         "tone": "misconception",
         "title": "\"It's my blind, I have to defend it\"",
-        "text": "The sound idea here is minimum defence frequency, later in the syllabus: always fold, and a raise with any two cards wins your blind. That assumes the raiser sometimes has a weak hand. Against a player who raises only with strong hands, defending \"your\" blind loses units."
+        "text": "The sound idea here is minimum defence frequency, later in the syllabus: how often you must continue so a weak bet is not free. Always fold, and a raise with any two cards wins your blind. That assumes the raiser sometimes has a weak hand; against one who raises only strong hands, defending \"your\" blind loses units."
       }
     ],
     "keyTakeaways": [

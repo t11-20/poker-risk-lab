@@ -361,8 +361,7 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
     where: 'lesson tournament-chips-and-icm — 300/100 chips against a 70/30 ladder',
     quote:
       'Two players, stacks 300 and 100, prizes 70 and 30. Chip share is 75 / 25. Prize equity is 60 / 40: the ' +
-      'short stack is worth more than its chips, because second place is paid 30 whatever happens. Only the ' +
-      'other 40 follows the chips.',
+      'short stack is worth more than its chips, as second place gets 30 regardless; only 40 follows the chips.',
     source: () => lessonText('tournament-chips-and-icm'),
     expect: () => {
       const stacks = [300, 100] as const;
@@ -379,8 +378,8 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
         'only the rest follows chips',
       );
       return [
-        `paid ${floor} whatever happens`,
-        `other ${rest} follows the chips`,
+        `gets ${floor} regardless`,
+        `only ${rest} follows the chips`,
         String(stacks[0]),
         String(stacks[1]),
         String(payouts[0]),
@@ -396,8 +395,8 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
     where: 'quiz quiz-tournament-chips-and-icm — the working behind the 15-point gap',
     quote:
       "Chip share is 75%. Prize equity is 60%. The short stack's chance of finishing first is 100/400 = 25%, " +
-      'so they take 25% of first plus 75% of second: 0.25×70 + 0.75×30 = 40. The leader holds the rest of a ' +
-      'pool of 100. The 15-point gap between chip share and prize share comes from the 30 that second place ' +
+      'so they take 25% of first plus 75% of second: 0.25×70 + 0.75×30 = 40. The 15-point ' +
+      'gap between chip share and prize share comes from the 30 that second place ' +
       'is paid whatever happens.',
     source: () => quizText('quiz-tournament-chips-and-icm'),
     expect: () => {

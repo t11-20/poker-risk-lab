@@ -649,7 +649,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         unit: 'ratio',
         tolerance: 0.5,
         explanation:
-          'Compare with the last answer, then ask what changes for a hand like top pair. The cards and the board are the same; what differs is how many streets of betting it must survive. That is why stack depth belongs in any claim about hand strength.',
+          'Compare with the last answer, then ask what changes for a hand like top pair. The cards and the board are the same; what differs is how many streets of betting it must survive. That is why the stacks belong in any claim about hand strength.',
       },
       {
         kind: 'multipleChoice',

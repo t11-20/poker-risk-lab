@@ -1135,7 +1135,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           payouts: [70, 30],
         },
         caption:
-          'Two players, stacks 300 and 100, prizes 70 and 30. Chip share is 75 / 25. Prize equity is 60 / 40: the short stack is worth more than its chips, because second place is paid 30 whatever happens. Only the other 40 follows the chips.',
+          'Two players, stacks 300 and 100, prizes 70 and 30. Chip share is 75 / 25. Prize equity is 60 / 40: the short stack is worth more than its chips, as second place gets 30 regardless; only 40 follows the chips.',
       },
       {
         kind: 'heading',
