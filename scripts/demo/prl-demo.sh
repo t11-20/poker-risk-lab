@@ -65,6 +65,8 @@ restore_name=''
 replace_env=0
 demo_home=''
 project=''
+connector_seen=0
+compose_env=''
 
 on_err() {
   local code=$?
@@ -108,6 +110,16 @@ finish() {
   exit "$code"
 }
 
+# A cut-short pause may have left the connector running, so its next step is the one at Cloudflare.
+signal_next() {
+  if [ "$STEP" = pause ]; then
+    printf 'next: the connector may still run; disable the route in Cloudflare now, then %s\n' \
+      'run pause again' >&2
+  else
+    printf 'next: run the same command again\n' >&2
+  fi
+}
+
 on_hangup() {
   # The terminal is gone. The revoke in finish still runs, and its lines go to a private file.
   if [ -n "$demo_home" ] && [ -d "$demo_home" ]; then
@@ -116,6 +128,7 @@ on_hangup() {
     exec >/dev/null 2>&1 </dev/null
   fi
   printf 'stop: %s was interrupted by a hangup\n' "$STEP" >&2
+  signal_next
   exit 129
 }
 
@@ -123,8 +136,8 @@ trap on_err ERR
 trap finish EXIT
 # Each signal still runs finish, which revokes. These name the step that was cut short.
 trap on_hangup HUP
-trap 'printf "stop: %s was interrupted\n" "$STEP" >&2; exit 130' INT
-trap 'printf "stop: %s was stopped\n" "$STEP" >&2; exit 143' TERM
+trap 'printf "stop: %s was interrupted\n" "$STEP" >&2; signal_next; exit 130' INT
+trap 'printf "stop: %s was stopped\n" "$STEP" >&2; signal_next; exit 143' TERM
 
 stop() {
   printf 'stop: %s\n' "$1" >&2
@@ -140,10 +153,21 @@ quoted() {
   printf '%q' "$1"
 }
 
-# Step 7 saves the copies, and it comes after the first install has finished.
+# Step 7 saves the copies, and it comes after the first install has finished. A connector
+# container counts too: only publish and resume make one, and the home's files can be lost.
 ever_installed() {
-  [ -e "$demo_home/current" ] || [ -L "$demo_home/current" ] || [ -f "$demo_home/previous-release" ] ||
-    compgen -G "$demo_home/backups/prl-*.dump" >/dev/null
+  [ "$connector_seen" -eq 1 ] || [ -e "$demo_home/current" ] || [ -L "$demo_home/current" ] ||
+    [ -f "$demo_home/previous-release" ] || compgen -G "$demo_home/backups/prl-*.dump" >/dev/null
+}
+
+# Sets connector_seen from Docker. A Docker that does not answer stops the command, because the
+# commands that ask would otherwise go on to discard or replace the database.
+look_for_connector() {
+  local ids
+  ids=$(connector_ids -a)
+  if [ -n "$ids" ]; then
+    connector_seen=1
+  fi
 }
 
 restore_line() {
@@ -252,35 +276,66 @@ proc_start() {
   ps -o lstart= -p "$1" 2>/dev/null || true
 }
 
+# While another command holds the lock, pause cannot stop the connector, so the route goes first.
+lock_wait() {
+  if [ "$STEP" = pause ]; then
+    stop "$1" "disable the route in Cloudflare now; then $2"
+  fi
+  stop "$1" "$2"
+}
+
+# A lock that cannot be made is not another command running. docker stop is safe to repeat, so
+# pause goes on without it; every other command stops.
+lock_unmade() {
+  if [ "$STEP" = pause ]; then
+    printf 'note: %s, so pause goes on without the lock\n' "$1" >&2
+    return 0
+  fi
+  stop "lock failed: $1" \
+    "check that $(quoted "$demo_home") belongs to $(id -un) and df -h ~ shows free space; run it again"
+}
+
 acquire_lock() {
   lock_dir=$demo_home/.lock
   local attempt=0 holder started born now
-  while [ "$attempt" -lt 2 ]; do
+  while [ "$attempt" -lt 3 ]; do
     if mkdir "$lock_dir" 2>/dev/null; then
-      # The start time tells this process from a later one that was given the same pid.
-      printf '%s\n%s\n' "$$" "$(proc_start "$$")" > "$lock_dir/pid"
       locked=1
+      # The start time tells this process from a later one that was given the same pid.
+      if printf '%s\n%s\n' "$$" "$(proc_start "$$")" 2>/dev/null > "$lock_dir/pid"; then
+        return 0
+      fi
+      lock_unmade "the pid file in $lock_dir could not be written"
       return 0
+    fi
+    attempt=$((attempt + 1))
+    if [ ! -d "$lock_dir" ]; then
+      # Gone between two looks means its holder just finished. Gone twice means mkdir itself fails.
+      if [ "$attempt" -ge 2 ]; then
+        lock_unmade "$lock_dir could not be created"
+        return 0
+      fi
+      continue
     fi
     holder=$(sed -n '1p' "$lock_dir/pid" 2>/dev/null || true)
     started=$(sed -n '2p' "$lock_dir/pid" 2>/dev/null || true)
     if [ -z "$holder" ]; then
       # The directory exists before its pid file. Removing it here would run two commands.
       now=$(date +%s)
-      if ! born=$(stat -c %Y "$lock_dir" 2>/dev/null); then
-        born=$(stat -f %m "$lock_dir")
+      born=$(stat -c %Y "$lock_dir" 2>/dev/null || stat -f %m "$lock_dir" 2>/dev/null || true)
+      if [ -z "$born" ]; then
+        continue
       fi
       if [ $((now - born)) -lt 15 ]; then
-        stop 'lock failed' 'another prl-demo.sh is starting; wait, then run the same command again'
+        lock_wait 'lock failed' 'another prl-demo.sh is starting; wait, then run the same command again'
       fi
     elif kill -0 "$holder" 2>/dev/null && [ "$(proc_start "$holder")" = "$started" ]; then
-      stop "lock failed: pid $holder is running prl-demo.sh" \
+      lock_wait "lock failed: pid $holder is running prl-demo.sh" \
         "wait for it to finish; if ps -fp $holder shows no prl-demo.sh, run: rm -rf $(quoted "$lock_dir")"
     fi
     rm -rf "$lock_dir"
-    attempt=$((attempt + 1))
   done
-  stop 'lock failed' 'wait, then run the same command again'
+  lock_wait 'lock failed' 'wait, then run the same command again'
 }
 
 need_demo() {
@@ -312,7 +367,7 @@ compose_in() {
   local dir=$1
   shift
   docker compose -p "$project" --project-directory "$dir" \
-    --env-file "$dir/images.env" --env-file "$demo_home/demo.env" \
+    --env-file "$dir/images.env" --env-file "${compose_env:-$demo_home/demo.env}" \
     -f "$dir/docker-compose.staging.yml" -f "$dir/demo.yaml" "$@"
 }
 
@@ -380,12 +435,13 @@ running_id() {
   basename "$(cd -P "$demo_home/current" && pwd)"
 }
 
-# Prints why a file is not a usable env file, or nothing. Never prints a line of it: pasted text
-# that is not the note may be some other secret.
+# Prints why a file is not a usable env file, or nothing. Never prints a value: pasted text that
+# is not the note may be some other secret. Stricter than Compose, which reads a quote that does not
+# close on its line into the next lines, and takes the last of two lines that set one name.
 env_file_problem() {
-  local file=$1 n=0 line key value
+  local file=$1 n=0 line key value quote
   shift
-  local -A filled=()
+  local -A filled=() first=()
   if [ ! -s "$file" ]; then
     printf 'it is empty\n'
     return 0
@@ -403,10 +459,31 @@ env_file_problem() {
     fi
     key=${line%%=*}
     value=${line#*=}
-    value=${value#\"}
-    value=${value%\"}
-    value=${value#\'}
-    value=${value%\'}
+    if [ -n "${first[$key]:-}" ]; then
+      printf 'line %s sets %s again; line %s already set it\n' "$n" "$key" "${first[$key]}"
+      return 0
+    fi
+    first[$key]=$n
+    case "$value" in
+      \"* | \'*)
+        quote=${value:0:1}
+        value=${value:1}
+        if [ "${value%"$quote"}" = "$value" ]; then
+          case "$value" in
+            *"$quote"*) printf 'line %s, %s, has text after its closing quote\n' "$n" "$key" ;;
+            *) printf 'line %s, %s, opens a quote that does not close on that line\n' "$n" "$key" ;;
+          esac
+          return 0
+        fi
+        value=${value%"$quote"}
+        case "$value" in
+          *"$quote"*)
+            printf 'line %s, %s, has a quote inside its quoted value\n' "$n" "$key"
+            return 0
+            ;;
+        esac
+        ;;
+    esac
     if [ -n "$value" ]; then
       filled[$key]=1
     fi
@@ -881,6 +958,7 @@ refuse_live_database() {
   if [ -z "$volumes" ]; then
     return 0
   fi
+  look_for_connector
   if ever_installed; then
     stop "setup refused: volume ${volumes%%$'\n'*} holds a database that only the old demo.env opens" \
       "$(restore_env_next demo.env)"
@@ -893,13 +971,28 @@ project_volumes() {
   docker volume ls -q --filter "label=com.docker.compose.project=$project" </dev/null
 }
 
+remove_networks() {
+  local networks
+  networks=$(docker network ls -q --filter "label=com.docker.compose.project=$project" </dev/null)
+  if [ -n "$networks" ]; then
+    # shellcheck disable=SC2086
+    docker network rm $networks </dev/null >/dev/null
+    printf 'removed the networks of project %s\n' "$project"
+  fi
+}
+
 # Only before any install has finished: after that the volume holds the demo's guests.
 cmd_discard_database() {
-  local volumes count containers networks
+  local volumes count containers
   STEP=discard-database
   NEXT='Docker did not answer; nothing was removed unless a line above says so; run the same line again'
   need_demo
   require_docker
+  look_for_connector
+  if [ "$connector_seen" -eq 1 ]; then
+    stop "refusing: project $project has a connector container, so an install finished here" \
+      "$(restore_env_next demo.env)"
+  fi
   if ever_installed; then
     stop 'refusing: an install finished on this host, so the database holds the demo and its guests' \
       "$(restore_env_next demo.env)"
@@ -907,7 +1000,9 @@ cmd_discard_database() {
   volumes=$(project_volumes)
   count=$(printf '%s\n' "$volumes" | grep -c . || true)
   if [ "$count" -eq 0 ]; then
-    done_line "project $project has no database volume; nothing was removed"
+    # A run that stopped after the volume went can have left the networks.
+    remove_networks
+    done_line "project $project has no database volume; no volume was removed"
     return 0
   fi
   if [ "$count" -ne 1 ]; then
@@ -915,6 +1010,8 @@ cmd_discard_database() {
     stop "refusing: project $project has $count volumes, and this removes exactly one" \
       'remove nothing; read the volume lines above, then ask for help'
   fi
+  docker ps -a --filter "label=com.docker.compose.project=$project" \
+    --format 'container: {{.Label "com.docker.compose.service"}} {{.State}}' </dev/null
   printf 'this removes volume %s and every container of project %s\n' "$volumes" "$project"
   read_answer "Type $volumes to remove it" 0
   if [ "$answer" != "$volumes" ]; then
@@ -928,12 +1025,37 @@ cmd_discard_database() {
     printf 'removed the containers of project %s\n' "$project"
   fi
   docker volume rm "$volumes" </dev/null >/dev/null
-  networks=$(docker network ls -q --filter "label=com.docker.compose.project=$project" </dev/null)
-  if [ -n "$networks" ]; then
-    # shellcheck disable=SC2086
-    docker network rm $networks </dev/null >/dev/null
-  fi
+  printf 'removed volume %s\n' "$volumes"
+  NEXT='Docker did not answer; the volume is gone, so run the same line again to remove the networks'
+  remove_networks
   done_line "removed volume $volumes; next, $RUN setup --replace"
+}
+
+# setup run again: either there is nothing to do, or the line that fixes the file that is wrong.
+setup_again() {
+  local name newest ids
+  # Only to choose the next line, so a Docker that does not answer leaves the home's files to decide.
+  if ! ever_installed && ids=$(connector_ids -a 2>/dev/null) && [ -n "$ids" ]; then
+    connector_seen=1
+  fi
+  for name in demo.env tunnel.env; do
+    check_env_file "$name"
+    if [ -n "$env_problem" ]; then
+      if ever_installed; then
+        stop "$env_problem" "keep the other file; $env_fix"
+      fi
+      stop "$env_problem" "$RUN setup --replace, which writes both again; no install has finished"
+    fi
+  done
+  if ever_installed; then
+    stop 'demo.env and tunnel.env are in place and usable; setup has nothing to do' "$RUN status"
+  fi
+  newest=$(list_releases 2>/dev/null)
+  if [ -n "$newest" ]; then
+    stop 'demo.env and tunnel.env are in place and usable; setup has nothing to do' "$RUN install $newest"
+  fi
+  stop 'demo.env and tunnel.env are in place and usable; setup has nothing to do' \
+    'on the Mac, run demo-release.sh, then the line it prints'
 }
 
 cmd_setup() {
@@ -944,11 +1066,7 @@ cmd_setup() {
   need_demo
   if [ -e "$demo_home/demo.env" ] || [ -e "$demo_home/tunnel.env" ]; then
     if [ "$replace_env" -ne 1 ]; then
-      if ever_installed; then
-        stop 'demo.env or tunnel.env already exists' "keep them; $(restore_env_next demo.env)"
-      fi
-      stop 'demo.env or tunnel.env already exists' \
-        "$RUN setup --replace, which writes both again; no install has finished"
+      setup_again
     fi
   fi
   require_docker
@@ -1106,12 +1224,25 @@ cmd_publish() {
   start_connector
 }
 
+# Bounded where the host has timeout, so a Docker that hangs cannot hang the kill switch with it.
+# GNU's --foreground lets Ctrl-C reach docker; busybox's timeout has no such flag.
+bounded_docker() {
+  if timeout --foreground 5 true </dev/null >/dev/null 2>&1; then
+    timeout --foreground 60 docker "$@"
+  elif command -v timeout >/dev/null 2>&1; then
+    timeout 60 docker "$@"
+  else
+    docker "$@"
+  fi
+}
+
 connector_ids() {
-  docker ps "$@" -q --filter "label=com.docker.compose.project=$project" \
+  bounded_docker ps "$@" -q --filter "label=com.docker.compose.project=$project" \
     --filter 'label=com.docker.compose.service=connector' </dev/null
 }
 
-# The kill switch reads no file: by label, so a lost or damaged demo.env cannot keep the demo public.
+# The kill switch needs no demo.env: it finds the connector by label, so a lost or damaged file
+# cannot keep the demo public. It reads demo.env only after the stop, for its note.
 cmd_pause() {
   local ids left
   STEP=pause
@@ -1123,8 +1254,9 @@ cmd_pause() {
     done_line "project $project has no connector container; nothing is public through this host"
     return 0
   fi
+  connector_seen=1
   # shellcheck disable=SC2086
-  docker stop $ids </dev/null >/dev/null
+  bounded_docker stop $ids </dev/null >/dev/null
   left=$(connector_ids)
   if [ -n "$left" ]; then
     printf 'connector container %s is still running after docker stop\n' "$left" >&2
@@ -1573,18 +1705,50 @@ cmd_prune() {
   fi
 }
 
+# Hands the pasted demo.env to Compose with the running release's files. Compose's message can
+# quote a value, so only the line number and the variable name are taken from it.
+compose_accepts() {
+  local file=$1 dir err status=0 where
+  if [ ! -e "$demo_home/current" ]; then
+    printf 'note: no install has finished, so Compose did not read it\n'
+    return 0
+  fi
+  dir=$(physical_dir "$demo_home/current")
+  if ! docker version --format '{{.Server.Version}}' </dev/null >/dev/null 2>&1; then
+    printf 'note: Docker did not answer, so Compose did not read it\n'
+    return 0
+  fi
+  err=$(compose_env=$file compose_in "$dir" config --quiet </dev/null 2>&1 >/dev/null) || status=$?
+  if [ "$status" -eq 0 ]; then
+    return 0
+  fi
+  where=$(printf '%s\n' "$err" | grep -oE 'line [0-9]+|variable [A-Za-z_][A-Za-z0-9_]*' | head -n 1 || true)
+  stop "refused: Compose cannot read the input as demo.env${where:+ (at $where)}; demo.env was not changed" \
+    "$(restore_env_next demo.env)"
+}
+
+# A free name beside the file, so a second restore never overwrites the copy the first one kept.
+before_restore_name() {
+  local base=$1 candidate n=2
+  candidate=$base.before-restore
+  while [ -e "$candidate" ] || [ -L "$candidate" ]; do
+    candidate=$base.before-restore.$n
+    n=$((n + 1))
+  done
+  printf '%s\n' "$candidate"
+}
+
 # Reads a saved copy from the pipe and puts it in place only if it is a whole env file, so an empty
-# or unrelated clipboard leaves the file that is there untouched.
+# or unrelated clipboard leaves the file that is there untouched. The old file is kept beside it.
 cmd_restore_env() {
-  local name=$restore_name dest problem
+  local name=$restore_name dest problem kept=''
   STEP=restore-env
   NEXT="read the line above; $name was not changed"
   if [ ! -d "$demo_home" ]; then
     stop 'no demo directory' "$RUN setup"
   fi
   if [ -t 0 ]; then
-    stop "restore-env reads $name from a pipe, not from the keyboard" \
-      "on the Mac, copy the $name note you saved at step 7 of the guide, then run: $(restore_line "$name")"
+    stop "restore-env reads $name from a pipe, not from the keyboard" "$(restore_env_next "$name")"
   fi
   dest=$demo_home/$name
   # Read before the lock, so a pipe that never closes cannot hold up pause.
@@ -1599,10 +1763,31 @@ cmd_restore_env() {
   fi
   if [ -n "$problem" ]; then
     stop "refused: the input is not a usable $name ($problem); $name was not changed" \
-      "on the Mac, copy the $name note you saved at step 7 of the guide, then run the same line again"
+      "$(restore_env_next "$name")"
+  fi
+  if [ "$name" = demo.env ]; then
+    compose_accepts "$restore_tmp"
+  fi
+  if [ -f "$dest" ] && [ ! -L "$dest" ] && [ "$(file_mode "$dest")" = 600 ] &&
+    cmp -s "$restore_tmp" "$dest"; then
+    done_line "$name already holds this copy; nothing was changed"
+    return 0
+  fi
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
+    kept=$(before_restore_name "$dest")
+    # A second name for the old file, so there is no moment with no file at all.
+    if ! ln "$dest" "$kept" 2>/dev/null; then
+      mv "$dest" "$kept"
+    fi
   fi
   mv "$restore_tmp" "$dest"
   restore_tmp=''
+  if [ -n "$kept" ]; then
+    if [ -f "$kept" ] && [ ! -L "$kept" ]; then
+      chmod 600 "$kept" 2>/dev/null || printf 'note: %s keeps the mode it had\n' "$kept"
+    fi
+    printf 'kept the old %s as %s\n' "$name" "$kept"
+  fi
   require_mode_600 "$dest"
   done_line "replaced $name; every name the demo needs has a value"
 }

@@ -109,6 +109,8 @@ test('failing any docker call stops by step name, and the same command then fini
             assert.equal(stops.length, 1, label);
             assert.notEqual(stops[0], 'stop: prl-demo failed', label);
             assert.match(failed.stderr, /\nnext: /, label);
+            // A stub that fails by calling a function it has not yet defined reads none of its stdin.
+            assert.doesNotMatch(failed.stderr, /command not found/, label);
             assert.doesNotMatch(failed.stdout, /^done:/m, label);
             // Checked before the retry, which would clear a dead holder's lock and hide the leak.
             assert.deepEqual(leftovers(made.home), [], label);

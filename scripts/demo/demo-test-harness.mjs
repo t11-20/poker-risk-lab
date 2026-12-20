@@ -97,16 +97,11 @@ if [ "$do_fail" -eq 1 ] && [ "\${DOCKER_FAIL_ONCE:-}" = 1 ]; then
 fi
 if [ -n "\${DOCKER_SLEEP:-}" ] && [ -n "\${DOCKER_SLEEP_ON:-}" ]; then
   case "$joined" in
-    *"$DOCKER_SLEEP_ON"*) /bin/sleep "$DOCKER_SLEEP" ;;
+    *"$DOCKER_SLEEP_ON"*) /bin/sleep "$DOCKER_SLEEP" </dev/null >/dev/null 2>&1 ;;
   esac
 fi
 got=
 line=
-if [ "$do_fail" -eq 1 ]; then
-  drain
-  exit 1
-fi
-
 drain() {
   while IFS= read -r line || [ -n "$line" ]; do
     got="$got$line
@@ -114,6 +109,11 @@ drain() {
     line=
   done
 }
+if [ "$do_fail" -eq 1 ]; then
+  drain
+  [ -z "\${DOCKER_FAIL_STDERR:-}" ] || printf '%s\\n' "$DOCKER_FAIL_STDERR" >&2
+  exit 1
+fi
 
 # Sets host to the host path of a container path, without a subshell.
 host_of() {
@@ -449,6 +449,27 @@ function makeBin() {
   return bin;
 }
 
+// GNU timeout's shape, but it gives up after one second whatever it is asked, and logs each use.
+export function addTimeoutStub(made) {
+  writeExecutable(
+    path.join(made.bin, 'timeout'),
+    `#!/bin/bash
+[ "$1" = --foreground ] && shift
+shift
+printf '%s\\n' "$*" >> "\${DOCKER_RECORD:?}.timeout"
+"$@" &
+child=$!
+( /bin/sleep 1; kill -TERM "$child" 2>/dev/null ) </dev/null >/dev/null 2>&1 &
+watcher=$!
+wait "$child"
+status=$?
+kill "$watcher" 2>/dev/null
+[ "$status" -ne 143 ] || exit 124
+exit "$status"
+`,
+  );
+}
+
 export function demoEnv(extra) {
   const env = {
     ...process.env,
@@ -596,7 +617,7 @@ export function assertNoSecrets(text, secrets) {
 }
 
 export function resetCounters(record) {
-  for (const suffix of ['.calls', '.state', '.once', '.dir', '.stopped'])
+  for (const suffix of ['.calls', '.state', '.once', '.dir', '.stopped', '.timeout'])
     rmSync(`${record}${suffix}`, { force: true });
   writeFileSync(record, '');
 }

@@ -75,6 +75,14 @@ test('the guide names the demo home one way, and puts files back only through re
   assert.match(release, /^printf 'bash ~\/prl-demo\/prl-demo\.sh %s %s\\n'/m);
 });
 
+test('the guide says what pause reads and where restore-env keeps the old file', () => {
+  assert.doesNotMatch(guide, /reads no file/);
+  assert.match(guide, /It reads `demo\.env` only after the stop/);
+  assert.match(guide, /If it cannot create its lock file, it still\s+pauses\./);
+  assert.match(guide, /keeps the old one as `demo\.env\.before-restore`/);
+  assert.match(script, /before-restore/);
+});
+
 test('the guide says one thing about which printed line to copy', () => {
   const copies = [...guide.matchAll(/[Cc]opy (the [^.]*?line[^.]*)\./g)].map((match) => match[1]);
   assert.ok(

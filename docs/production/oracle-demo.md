@@ -194,16 +194,20 @@ bash ~/prl-demo/prl-demo.sh setup
 [cloudflared-release]: https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2
 
 This writes `demo.env` and `tunnel.env` once, mode `0600`, for every release to share.
-Running it again stops if those files exist. `setup --replace` writes new database passwords,
+Running it again changes nothing if those files exist. If both are fine, it says setup has
+nothing to do and prints the next line to run. If one is wrong, it names that file and prints
+the line that fixes it. `setup --replace` writes new database passwords,
 so it refuses once the demo's database volume exists: that database only opens with the
 passwords it was created with. Changing the database passwords of an installed demo is not
 something these scripts do. To change the tunnel token later, edit the `TUNNEL_TOKEN` line in
 `tunnel.env` and leave `demo.env` alone.
 
 If the first install stopped and `demo.env` was then lost, there is no saved copy yet, because
-step 7 comes after the install. `setup --replace` then refuses and prints this line, which
-removes that unfinished database, its containers and its networks once you type the volume name
-it shows. It refuses once any install has finished. Then run `setup --replace` again.
+step 7 comes after the install. `setup --replace` then refuses and prints this line. It lists
+each container of the demo with its state, then removes that unfinished database, its
+containers and its networks once you type the volume name it shows. It prints a line for each
+thing it removed. It refuses once any install has finished, and also when a connector container
+exists, because only a finished install makes one. Then run `setup --replace` again.
 
 ```bash
 bash ~/prl-demo/prl-demo.sh discard-database
@@ -278,9 +282,12 @@ ssh your-oracle-ssh-alias 'cat ~/prl-demo/demo.env' | pbcopy
 ```
 
 - To put a saved copy back, copy the note to the clipboard and run this on the **Mac**. It
-  replaces `demo.env` on the VPS, mode `0600`, only if what arrives has a value for every name
-  the demo needs. Otherwise it prints `refused:` with the first missing name, never a value,
-  and the old `demo.env` stays as it was. For `tunnel.env`, run the second line.
+  replaces `demo.env` on the VPS, mode `0600`, only if what arrives is a whole file. Every name
+  the demo needs must have a value, each name must appear once, and every quote must close on
+  its own line. Once an install has finished, Compose must read it too. Otherwise it prints
+  `refused:` with the line number and the name, never a value, and the old `demo.env` stays as
+  it was. When it does replace the file, it keeps the old one as `demo.env.before-restore`,
+  mode `0600`, and prints that name. For `tunnel.env`, run the second line.
 
 ```bash
 pbpaste | ssh your-oracle-ssh-alias 'bash ~/prl-demo/prl-demo.sh restore-env'
@@ -393,8 +400,11 @@ The local staging smoke result covers a different ingress and enrolment policy.
 ## 9. Pause and resume
 
 Pausing stops the connector and leaves the database and the other projects alone. It is the
-kill switch. It finds the connector by its Docker labels and reads no file, so it works even
-when `demo.env` is lost or damaged. For a longer pause also disable the route in Cloudflare.
+kill switch. It finds the connector by its Docker labels and does not need `demo.env`, so it
+works even when that file is lost or damaged. It reads `demo.env` only after the stop, to say
+whether the file needs fixing before resume. If it cannot create its lock file, it still
+pauses. If another command holds the lock, pause stops and tells you to disable the route in
+Cloudflare first. For a longer pause also disable the route in Cloudflare.
 
 ```bash
 bash ~/prl-demo/prl-demo.sh pause
@@ -466,7 +476,8 @@ bash ~/prl-demo/prl-demo.sh prune --apply
 
 The script prints `stop:` with the step name and `next:` with the one action to take. Run the
 same command again after that action. Two commands cannot run at once; the second stops with
-`lock failed` and the pid that holds the lock. A lock left by a reboot or a killed command is
+`lock failed` and the pid that holds the lock. If that second command is pause, disable the
+route in Cloudflare first, then wait. A lock left by a reboot or a killed command is
 cleared by the next command without asking. If the refusal names a pid, check it with
 `ps -fp <pid>`, which shows the whole command; plain `ps -p` shows only `bash`. Run the `rm -rf`
 line it printed only if `prl-demo.sh` is not in that command.

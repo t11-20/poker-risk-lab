@@ -16,6 +16,7 @@ import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 import {
+  addTimeoutStub,
   assertNoSecrets,
   bashAtLeast44,
   bashVersion,
@@ -305,6 +306,123 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
     }
   });
 
+  test('pause refused by a live holder puts the Cloudflare step first', async () => {
+    const made = await prepared([['install', 'rel-a']], ['rel-a']);
+    const child = spawn(vpsBash, [prlDemo, 'status'], {
+      cwd: repo,
+      detached: true,
+      stdio: 'ignore',
+      env: demoEnv({ ...made.extra, DOCKER_SLEEP: '20', DOCKER_SLEEP_ON: ' version' }),
+    });
+    try {
+      const pidFile = path.join(made.home, '.lock', 'pid');
+      const deadline = Date.now() + 5000;
+      while (!existsSync(pidFile) || readFileSync(pidFile, 'utf8').split('\n').length < 3) {
+        if (Date.now() > deadline) throw new Error('lock did not appear');
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      }
+      const paused = await runDemoAsync(['pause'], made.extra);
+      assert.notEqual(paused.status, 0);
+      assert.match(paused.stderr, /stop: lock failed: pid \d+ is running prl-demo\.sh/);
+      assert.match(nextLine(paused.stderr), /^next: disable the route in Cloudflare now; then wait for it/);
+      assert.match(nextLine(paused.stderr), /if ps -fp \d+ shows no prl-demo\.sh, run: rm -rf \S+\/\.lock$/);
+    } finally {
+      if (child.pid !== undefined) {
+        try {
+          process.kill(-child.pid, 'SIGKILL');
+        } catch {
+          // The sleeper already exited.
+        }
+      }
+      cleanup(made);
+    }
+  });
+
+  test('pause goes on when the lock cannot be made, and every other command stops', async () => {
+    const made = await prepared([['install', 'rel-a']], ['rel-a']);
+    // The stub keeps its counters beside the record, so the record must be outside the locked home.
+    const extra = { ...made.extra, DOCKER_RECORD: path.join(made.bin, 'record') };
+    writeFileSync(extra.DOCKER_RECORD, '');
+    chmodSync(made.home, 0o555);
+    try {
+      const paused = await runDemoAsync(['pause'], extra);
+      assert.equal(paused.status, 0, paused.stderr);
+      assert.match(paused.stderr, /^note: \S+\/\.lock could not be created, so pause goes on without the lock$/m);
+      assert.match(paused.stdout, /^stopped connector container cid-connector$/m);
+      assert.match(paused.stdout, /^done: connector stopped$/m);
+      // Control: status in the same home is refused, so the lock really could not be made.
+      const status = await runDemoAsync(['status'], extra);
+      assert.notEqual(status.status, 0);
+      assert.deepEqual(stopLines(status.stderr), [`stop: lock failed: ${made.home}/.lock could not be created`]);
+      assert.match(nextLine(status.stderr), /belongs to \S+ and df -h ~ shows free space; run it again$/);
+    } finally {
+      chmodSync(made.home, 0o755);
+      cleanup(made);
+    }
+  });
+
+  for (const [signal, word, code] of [
+    ['SIGINT', 'interrupted', 130],
+    ['SIGTERM', 'stopped', 143],
+  ]) {
+    test(`a ${signal} during pause says to disable the route`, async () => {
+      const made = await prepared([['install', 'rel-a']], ['rel-a']);
+      try {
+        const child = spawn(vpsBash, [prlDemo, 'pause'], {
+          cwd: repo,
+          env: demoEnv({ ...made.extra, DOCKER_SLEEP: '2', DOCKER_SLEEP_ON: ' ps ' }),
+        });
+        let stderr = '';
+        child.stderr.on('data', (chunk) => {
+          stderr += chunk;
+        });
+        child.stdin.end();
+        const closed = new Promise((resolve) => child.on('close', (status) => resolve(status)));
+        const deadline = Date.now() + 10000;
+        while (!record(made).includes(' ps ')) {
+          if (Date.now() > deadline) throw new Error('pause never asked docker');
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        child.kill(signal);
+        assert.equal(await closed, code, stderr);
+        assert.match(stderr, new RegExp(`^stop: pause was ${word}$`, 'm'));
+        assert.equal(
+          nextLine(stderr),
+          'next: the connector may still run; disable the route in Cloudflare now, then run pause again',
+        );
+      } finally {
+        cleanup(made);
+      }
+    });
+  }
+
+  test('pause bounds each docker call with timeout where the host has it', async () => {
+    const made = await prepared([['install', 'rel-a']], ['rel-a']);
+    try {
+      addTimeoutStub(made);
+      const quick = await runDemoAsync(['pause'], made.extra);
+      assert.equal(quick.status, 0, quick.stderr);
+      const used = readFileSync(`${made.record}.timeout`, 'utf8').split('\n').filter(Boolean);
+      assert.ok(
+        used.filter((line) => line.startsWith('docker ')).length >= 3,
+        used.join('\n'),
+      );
+      for (const line of used.filter((entry) => entry.startsWith('docker '))) {
+        assert.match(line, /^docker (ps|stop) /);
+      }
+      resetCounters(made.record);
+      // A Docker that hangs: the stub sleeps 8 s, and the stand-in timeout gives up after one.
+      const started = Date.now();
+      const hung = await runDemoAsync(['pause'], { ...made.extra, DOCKER_SLEEP: '8', DOCKER_SLEEP_ON: ' ps ' });
+      assert.ok(Date.now() - started < 6000, `pause took ${Date.now() - started} ms`);
+      assert.notEqual(hung.status, 0);
+      assert.deepEqual(stopLines(hung.stderr), ['stop: pause failed']);
+      assert.match(nextLine(hung.stderr), /disable the route in Cloudflare now/);
+    } finally {
+      cleanup(made);
+    }
+  });
+
   test('a lock whose pid now belongs to another process does not block status or pause', async () => {
     const made = await prepared([['install', 'rel-a']], ['rel-a']);
     // A live process that is not prl-demo.sh, standing in for a reused pid.
@@ -359,16 +477,34 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       assert.equal(tunnel, `TUNNEL_TOKEN=${tokenMarker}\n`);
       assertNoSecrets(record(made), [tokenMarker]);
       assert.match(record(made), /cloudflare\/cloudflared:2026.12.2/);
-      const again = await runDemoAsync(['setup'], { ...made.extra, input: answers });
+      // Run again with both files usable, setup has nothing to do: the next step is the install.
+      const noConnector = { ...made.extra, DOCKER_NO_CONNECTOR: '1', input: answers };
+      const nothing = 'stop: demo.env and tunnel.env are in place and usable; setup has nothing to do';
+      const again = await runDemoAsync(['setup'], noConnector);
       assert.notEqual(again.status, 0);
-      assert.match(again.stderr, /already exists/);
+      assert.deepEqual(stopLines(again.stderr), [nothing]);
+      assert.equal(nextLine(again.stderr), 'next: on the Mac, run demo-release.sh, then the line it prints');
+      seedRelease(made.home, 'rel-a');
+      const transferred = await runDemoAsync(['setup'], noConnector);
+      assert.equal(nextLine(transferred.stderr), `next: ${RUN} install rel-a`);
+      assert.doesNotMatch(transferred.stderr, /--replace|restore-env/);
+      // A file that is wrong is named, with its own way back.
+      writeFileSync(path.join(made.home, 'tunnel.env'), '', { mode: 0o600 });
+      const broken = await runDemoAsync(['setup'], noConnector);
+      assert.deepEqual(stopLines(broken.stderr), ['stop: tunnel.env is unusable: it is empty']);
       assert.equal(
-        nextLine(again.stderr),
+        nextLine(broken.stderr),
         `next: ${RUN} setup --replace, which writes both again; no install has finished`,
       );
+      writeFileSync(path.join(made.home, 'tunnel.env'), tunnel, { mode: 0o600 });
       writeFileSync(path.join(made.home, 'previous-release'), 'rel-a\n');
-      const installed = await runDemoAsync(['setup'], { ...made.extra, input: answers });
-      assert.match(nextLine(installed.stderr), /^next: keep them; on the Mac, copy the demo\.env note/);
+      const installed = await runDemoAsync(['setup'], noConnector);
+      assert.deepEqual(stopLines(installed.stderr), [nothing]);
+      assert.equal(nextLine(installed.stderr), `next: ${RUN} status`);
+      writeFileSync(path.join(made.home, 'tunnel.env'), '', { mode: 0o600 });
+      const lost = await runDemoAsync(['setup'], noConnector);
+      assert.match(nextLine(lost.stderr), /^next: keep the other file; on the Mac, copy the tunnel\.env note/);
+      assert.equal(readFileSync(path.join(made.home, 'demo.env'), 'utf8'), demo);
     } finally {
       cleanup(made);
     }
@@ -376,7 +512,12 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
 
   test('setup refuses new passwords once the database volume exists, with or without --replace', async () => {
     const made = makeHome();
-    const volume = { ...made.extra, DOCKER_VOLUMES: 'prl-unit_staging-postgres-data', input: answers };
+    const volume = {
+      ...made.extra,
+      DOCKER_VOLUMES: 'prl-unit_staging-postgres-data',
+      DOCKER_NO_CONNECTOR: '1',
+      input: answers,
+    };
     try {
       // Before any install has finished there is no saved copy, so the way on is a clean start.
       const fresh = await runDemoAsync(['setup'], volume);
@@ -404,6 +545,15 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       assert.match(nextLine(replaced.stderr), /note you saved at step 7 of the guide, then run: pbpaste/);
       assert.equal(readFileSync(path.join(made.home, 'demo.env'), 'utf8'), before);
       rmSync(path.join(made.home, 'previous-release'));
+      // A connector container is a finished install too, when the home has lost its files.
+      const connector = await runDemoAsync(['setup', '--replace'], { ...volume, DOCKER_NO_CONNECTOR: undefined });
+      assert.notEqual(connector.status, 0);
+      assert.deepEqual(stopLines(connector.stderr), [
+        'stop: setup refused: volume prl-unit_staging-postgres-data ' +
+          'holds a database that only the old demo.env opens',
+      ]);
+      assert.match(nextLine(connector.stderr), /note you saved at step 7 of the guide, then run: pbpaste/);
+      assert.equal(readFileSync(path.join(made.home, 'demo.env'), 'utf8'), before);
       const noVolume = await runDemoAsync(['setup', '--replace'], { ...made.extra, input: answers });
       assert.equal(noVolume.status, 0, noVolume.stderr);
       assert.notEqual(readFileSync(path.join(made.home, 'demo.env'), 'utf8'), before);
@@ -873,6 +1023,7 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
         assert.equal(existsSync(path.join(made.home, 'current')), false);
         const said = signal === 'SIGHUP' ? readFileSync(path.join(made.home, 'hangup.log'), 'utf8') : stderr;
         assert.match(said, /stop: migrate was/);
+        assert.match(said, /\nnext: run the same command again\n/);
       } finally {
         cleanup(made);
       }
