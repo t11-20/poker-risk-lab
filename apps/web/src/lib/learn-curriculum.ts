@@ -87,18 +87,6 @@ export interface Curriculum {
   readonly topicCount: number;
 }
 
-/**
- * The wire numbers are used only when every lesson has one, none repeats, and the bundle knows every
- * id. Otherwise the index follows `bundledOrder`, which is what Next walks.
- */
-function wireOrderTrusted(summaries: readonly LessonSummary[], bundledOrder: readonly string[]): boolean {
-  const numbers = summaries.map((summary) => summary.readingOrder);
-  if (!numbers.every((value) => typeof value === 'number')) return false;
-  if (new Set(numbers).size !== numbers.length) return false;
-  const known = new Set(bundledOrder);
-  return bundledOrder.length === 0 || summaries.every((summary) => known.has(summary.id));
-}
-
 /** Known difficulties in their order, then any other value, so each difficulty is one run. */
 function difficultyRank(difficulty: string): number {
   const known = asDifficulty(difficulty);
@@ -108,8 +96,8 @@ function difficultyRank(difficulty: string): number {
 const DIFFICULTY_RANK: readonly Difficulty[] = ['intro', 'core', 'advanced'];
 
 /**
- * Prerequisites first, then `readingOrder` or `bundledOrder` (see `wireOrderTrusted`), so the index
- * and Next agree, and `visiting` stops a cycle from overflowing the stack.
+ * Prerequisites first, then `bundledOrder` for every id it names, because that is the order Next walks;
+ * `readingOrder` only places ids it does not name. `visiting` stops a cycle from overflowing the stack.
  */
 function readingOrder(
   summaries: readonly LessonSummary[],
@@ -132,17 +120,15 @@ function readingOrder(
     out.push(summary);
   };
 
-  const numbered = wireOrderTrusted(summaries, bundledOrder);
-  // Unknown ids stay in the order given, after every id the bundle names.
+  // Unknown ids go after every id the bundle names, by their numbers where each has one.
   const bundledIndex = new Map(bundledOrder.map((id, index) => [id, index]));
   const sorted = [...summaries].sort((a, b) => {
-    if (numbered) return (a.readingOrder ?? 0) - (b.readingOrder ?? 0);
     const left = bundledIndex.get(a.id);
     const right = bundledIndex.get(b.id);
-    if (left === undefined && right === undefined) return 0;
-    if (left === undefined) return 1;
-    if (right === undefined) return -1;
-    return left - right;
+    if (left !== undefined && right !== undefined) return left - right;
+    if (left !== undefined) return -1;
+    if (right !== undefined) return 1;
+    return (a.readingOrder ?? 0) - (b.readingOrder ?? 0);
   });
   for (const summary of sorted) emit(summary);
   // Content keeps difficulty non-decreasing in reading order, so this moves nothing there. Under API

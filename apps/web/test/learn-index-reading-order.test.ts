@@ -179,7 +179,7 @@ describe('an older API that omits readingOrder', () => {
     assert.deepEqual(got, [...bundledOrder, 'zz-api-only']);
   });
 
-  it('trusts complete, distinct numbers for ids the bundle knows', () => {
+  it('follows the bundle, which Next walks, when complete distinct numbers reorder ids it knows', () => {
     const order = [...bundledOrder].reverse();
     const numbered = FROM_FILES.map((summary) => ({
       ...summary,
@@ -187,7 +187,26 @@ describe('an older API that omits readingOrder', () => {
       difficulty: 'core' as const,
       readingOrder: order.indexOf(summary.id) + 1,
     }));
-    assert.deepEqual(ids(numbered), order);
+    const got = ids(numbered);
+    assert.deepEqual(got, bundledOrder);
+    for (const [index, id] of got.entries()) {
+      assert.equal(nextLesson(READING, id)?.id, got[index + 1], `Next from ${id} is the next card`);
+    }
+  });
+
+  it('places ids the bundle does not know by their numbers, after the ones it does', () => {
+    const extra = (id: string, readingOrder: number): LessonSummary => ({
+      ...present(FROM_FILES[0], 'a lesson'),
+      id: id as ContentId,
+      difficulty: 'advanced',
+      prerequisites: [],
+      readingOrder,
+    });
+    assert.deepEqual(ids([extra('zz-b', 30), ...FROM_FILES, extra('zz-a', 20)]), [
+      ...bundledOrder,
+      'zz-a',
+      'zz-b',
+    ]);
   });
 
   it('shows each difficulty heading once when an unknown lesson arrives out of order', () => {
