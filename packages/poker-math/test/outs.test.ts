@@ -72,7 +72,7 @@ function assertInvariants(result: OutsResult): void {
 
     assert.match(
       result.explanation,
-      /no outs count here/,
+      /None of them is an out, because your hand is already ahead/,
       'a refused result has to say so, not merely omit the number',
     );
   }
@@ -188,7 +188,8 @@ test('nine flush cards can be worth zero clean outs and eight dirty ones', () =>
   for (const outcome of result.dirty) closeTo(outcome.equityAfter, 34 / 44, `${outcome.label} after`);
   assert.equal(outcomeFor(result, '2h').classification, 'neutral');
   closeTo(outcomeFor(result, '2h').equityAfter, 0, '2h after');
-  assert.match(outcomeFor(result, '4h').note, /full house/, 'the note must say what still beats the flush');
+  // A river can still lose or split the flush, and the note does not claim it must lose.
+  assert.match(outcomeFor(result, '4h').note, /With the river to come, you can still lose or split/);
 });
 
 test('an open-ended straight draw has 8 outs, all clean against a set it beats', () => {
@@ -254,9 +255,12 @@ test('a hand that is already ahead is reported as such, not as a 43-out draw', (
   assert.deepEqual(labelSet(result.neutral), ['7s'], 'the only card that beats hero');
   closeTo(outcomeFor(result, '7s').equityAfter, 0, '7s after');
 
-  assert.match(result.explanation, /you are already ahead and not drawing/);
+  assert.match(
+    result.explanation,
+    /so it is ahead\. The counts are cards after which you are the favourite, not outs/,
+  );
   assert.ok(
-    result.assumptions.some((note) => note.includes('you are already ahead and not drawing')),
+    result.assumptions.some((note) => note.includes('so it is ahead. The counts are cards after which')),
     'the assumptions must carry the same warning as the explanation',
   );
 
@@ -289,8 +293,11 @@ test('two pair on the flop reports no outs count at all, and still reports the c
 
   assert.notEqual(result.refusal, null, 'a made hand must not carry an outs count');
   assert.ok(!result.explanation.includes('47 outs'), `"47 outs" is back: ${result.explanation}`);
-  assert.match(result.explanation, /none of them is an out/);
-  assert.match(result.explanation, /an out is a card that puts a hand in front, and yours is already ahead/);
+  assert.match(result.explanation, /None of them is an out/);
+  assert.match(
+    result.explanation,
+    /An out is a card that makes a hand not yet ahead the favourite, or more of one/,
+  );
 
   // The explanation still says what the counts are.
   assert.match(result.explanation, /already ahead/);
@@ -321,7 +328,7 @@ test('a hand that is genuinely behind still gets its textbook count', () => {
   assert.equal(result.totalOuts, 15, 'eight clean and seven dirty');
   assert.equal(result.cleanCount, 8);
   assert.equal(result.dirtyCount, 7);
-  assert.match(result.explanation, /which is 15 outs in total/);
+  assert.match(result.explanation, /: 15 outs in total/);
 });
 
 test('the standing follows the hands on the board, not the equity bar', () => {
@@ -369,7 +376,10 @@ test('a hand behind now is drawing even as the favourite, and one ahead now is n
   assertInvariants(underdog);
   assert.ok(underdog.equityNow < 0.5, `the underdog at ${underdog.equityNow}`);
   assert.notEqual(underdog.refusal, null, 'ahead now, so no card rescues it');
-  assert.match(underdog.explanation, /Your hand beats theirs now, so you are already ahead and not drawing/);
+  assert.match(
+    underdog.explanation,
+    /Your hand beats theirs now, so it is ahead, but the underdog with cards to come\./,
+  );
 });
 
 test('two overcards to a pair are 6 outs, clean on the turn and dirty if the bar is raised', () => {
@@ -450,7 +460,7 @@ test('a counterfeit card is not an out: the board pairing higher hands the pot o
     assert.match(outcome.note, /two pair, nines and deuces/);
     assert.match(outcome.note, /flipped it/);
   }
-  assert.match(result.explanation, /Your hand beats theirs now, so you are already ahead/);
+  assert.match(result.explanation, /Your hand beats theirs now, so it is ahead/);
 });
 
 test('outs are a property of the range, not of the cards: the same heart is clean or dead', () => {
@@ -519,7 +529,7 @@ test('outs are a property of the range, not of the cards: the same heart is clea
   // Range results must say they assumed a uniform range; hand results must not.
   assert.ok(vsSets.assumptions.some((note) => note.includes('equally likely')));
   assert.ok(
-    vsSets.assumptions.some((note) => note.includes('blocked')),
+    vsSets.assumptions.some((note) => note.includes('are removed, leaving')),
     'the range is filtered by what hero can see, and the result says by how much',
   );
 });
@@ -541,7 +551,7 @@ test('raising the clean threshold moves cards between the buckets without changi
   assert.equal(strict.dirtyCount, 3);
   assert.deepEqual(labelSet(strict.dirty), ['2h', 'Jh', 'Th']);
   assert.equal(strict.totalOuts, relaxed.totalOuts, '15 outs either way — only the split is a choice');
-  assert.ok(strict.assumptions.some((note) => note.includes('modelling choice')));
+  assert.ok(strict.assumptions.some((note) => note.includes('Both bars are a choice')));
 });
 
 test('a card that only chops is not an out, because a split does not put you in front', () => {
@@ -560,7 +570,7 @@ test('a card that only chops is not an out, because a split does not put you in 
   assert.equal(result.dirtyCount, 0);
   assert.equal(result.neutral.length, 44);
   for (const outcome of result.neutral) closeTo(outcome.equityAfter, 0.5, `${outcome.label} after`);
-  assert.match(outcomeFor(result, 'Kd').note, /chops/);
+  assert.match(outcomeFor(result, 'Kd').note, /split the pot/);
   assert.match(result.explanation, /a card that only splits the pot is not an out/);
 
   // Below a chop the cards clear the bar but do not raise the 50% hero has now, so none is an out.
@@ -592,7 +602,7 @@ test('the audit spot: AsKs against AcKc ties now, chops on 35 rivers and loses o
   assert.equal(result.dirtyCount, 0, 'a river that only splits the pot was being called a dirty out');
   assert.equal(result.totalOuts, 0);
   assert.equal(result.neutral.filter((outcome) => outcome.equityAfter === 0.5).length, 35);
-  assert.match(result.explanation, /which is 0 outs in total.* You are tied now\.$/);
+  assert.match(result.explanation, /: 0 outs in total\..* You are tied now\.$/);
   assert.doesNotMatch(result.explanation, /already ahead|favourite/, 'a tie at 40% is not ahead');
 });
 
@@ -672,7 +682,9 @@ test('a card the range cannot exist behind is left out of the count and said so'
   assert.deepEqual(labelSet(result.neutral), ['Kc', 'Kd', 'Kh', 'Ks']);
   assert.equal(result.cleanCount, 38);
   assert.ok(
-    result.assumptions.some((note) => note.includes('Ac') && note.includes('cannot exist')),
+    result.assumptions.some(
+      (note) => note.includes('Ac') && note.includes('every combination left in the range uses it'),
+    ),
     'the skipped card has to be named, not silently dropped',
   );
 });
@@ -694,14 +706,14 @@ test('a wide range still comes back exact, and says so', () => {
     'nothing in this result may have been estimated by sampling',
   );
   assert.ok(
-    result.assumptions.some((note) => note.includes('enumerating every remaining board exactly')),
+    result.assumptions.some((note) => note.includes('counts every remaining board exactly')),
     'the exactness claim must be stated, not implied',
   );
   // Ace high beats 640 of the 1,081 random hands on this flop, so it is already ahead.
   assert.ok(result.equityNow > 0.5);
   assert.match(
     result.explanation,
-    /Your hand beats 640 of the 1081 combinations now and loses to \d+, so you are already ahead/,
+    /Your hand beats 640 of the 1081 combinations now and loses to \d+, so it is ahead/,
   );
 });
 
@@ -926,7 +938,7 @@ test('an exactly equal rival adds no ranks to the description of either hand', (
   });
   assert.match(
     outcomeFor(result, 'Kd').note,
-    /^Leaves you with high card ace, king ten kickers, and 7d3s has the same hand, so the pot chops\./,
+    /^Leaves you with high card ace, king ten kickers, and 7d3s has the same hand, so you split the pot\./,
   );
 });
 

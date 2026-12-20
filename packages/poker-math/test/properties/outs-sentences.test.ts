@@ -28,7 +28,7 @@ function truthOf(
 }
 
 const COUNT_SENTENCE =
-  /Of the (\d+) cards that can come next, (\d+) (is|are) clean and (\d+) (is|are) dirty(?:, which is (\d+) (out|outs) in total| — but none of them is an out)/u;
+  /Of the (\d+) cards that can come next, (\d+) (is|are) clean and (\d+) (is|are) dirty(?:: (\d+) (out|outs) in total|\. None of them is an out, because your hand is already ahead)/u;
 
 function agrees(count: number, singular: string, plural: string): string {
   return count === 1 ? singular : plural;
@@ -223,9 +223,8 @@ test(`P12: a hand behind with no clean out is told the dirty count, or that ther
     });
     const notes = report.teachingNotes.join('\n');
     assert.doesNotMatch(notes, /none of your 0 /u, context);
-    const none =
-      /(?:none|neither) of your (\d+) cards of outs (?:are|is) clean|your one out is not clean/u.exec(notes);
-    const nothing = notes.includes('no card that can come puts you in front, so there are no outs to count');
+    const none = /(?:none|neither) of your (\d+) outs is clean|your one out is not clean/u.exec(notes);
+    const nothing = notes.includes('no card that can come is an out, so there are no outs to count');
     if (truth.ahead) {
       assert.ok(!none && !nothing, `${context}: ahead, yet told it has no clean outs`);
       reach.ahead += 1;

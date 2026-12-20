@@ -682,13 +682,20 @@ test('P08 / 14: the Coach says a call clears its price exactly when equity reach
       near(call.ev, callValue(pot, toCall, equity), context);
       const root = toCall / (pot + toCall);
       near(report.potOdds.breakEvenEquity, root, context);
+      // The gap is the difference of the two printed figures, so it can never disagree with them.
+      const shown = (fraction: number) => Number((100 * fraction).toFixed(1));
+      const printedGap = Math.abs(shown(equity) - shown(root)).toFixed(1);
       const gap = report.potOdds.explanation.match(
-        /(clear that with|do not clear that:) ([\d.]+)% equity.* ([\d.]+) point/,
+        /Your ([\d.]+)% (?:(clears it by|is) ([\d.]+) points|is right at break-even)/,
       );
       assert.ok(gap, `${context}: ${report.potOdds.explanation}`);
-      assert.equal(gap[1], equity >= root ? 'clear that with' : 'do not clear that:', context);
-      near(Number(gap[2]), 100 * equity, `${context}, equity`, ROUNDED);
-      near(Number(gap[3]), 100 * Math.abs(equity - root), `${context}, gap`, ROUNDED);
+      near(Number(gap[1]), 100 * equity, `${context}, equity`, ROUNDED);
+      if (printedGap === '0.0') {
+        assert.equal(gap[2], undefined, `${context}: a 0.0 gap is said as break-even`);
+      } else {
+        assert.equal(gap[2], equity > root ? 'clears it by' : 'is', context);
+        assert.equal(gap[3], printedGap, `${context}, gap`);
+      }
       reach[equity >= root ? 'clear' : 'short'] += 1;
       reach.onThePrice += Number(equity === root);
       reach.spots += 1;
@@ -698,7 +705,7 @@ test('P08 / 14: the Coach says a call clears its price exactly when equity reach
   assert.ok(reach.clear >= 600 && reach.short >= 300 && reach.onThePrice >= 10, JSON.stringify(reach));
 });
 
-const DEFENCE_SENTENCE = /continue with ([\d.]+)% of their range/;
+const DEFENCE_SENTENCE = /keep playing at least ([\d.]+)% of their range/;
 
 test('P08 / 14: a raise demands defence of pot / (pot + call + raise), not of the pot after hero calls (proved (exhaustive over call 10..100 by 10 × pot c..c+300 by 10 × every offered raise))', () => {
   const reach = { raises: 0, discriminating: 0 };
@@ -896,13 +903,13 @@ test('P08 / 15: a folding live seat leaves the all-in match and its pot at showd
       near(raise.ev, foldRate * folded + (1 - foldRate) * called, context);
       assert.ok(
         raise.derivation.includes(
-          `a fold still leaves the ${main} main pot at 0%, less your ${call}: worth -${call}`,
+          `you still play for the ${main} main pot at 0%, less your ${call}: worth -${call}`,
         ),
         `${context}: ${raise.derivation}`,
       );
       const note = report.teachingNotes.find((line) => line.startsWith(`The ½-pot raise to ${risk}`));
       assert.ok(note, context);
-      assert.equal(/cannot break even at any fold frequency/.test(note), called < 0, `${context}: ${note}`);
+      assert.equal(/cannot break even however often they fold/.test(note), called < 0, `${context}: ${note}`);
       reach.bothLose += Number(called < 0);
       reach.mixed += Number(called >= 0);
       reach.spots += 1;

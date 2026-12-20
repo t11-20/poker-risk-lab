@@ -47,8 +47,10 @@ describe('the compare page explains the action it marks', () => {
 
         for (const entry of response.entries) {
           columns += 1;
-          const named = /prefers to (\w+)/u.exec(entry.reasoning.modelPreference)?.[1];
-          if (named !== undefined && named !== entry.modalAction) {
+          const named = /(?:prefers to|sampled action here was to) (\w+)/u.exec(
+            entry.reasoning.modelPreference,
+          )?.[1];
+          if (named !== entry.modalAction) {
             disagreements.push(
               `${entry.profileId} ${hero} on ${board}, pot ${pot}: the bar marks ` +
                 `"${entry.modalAction}" and the sentence says "${named}"`,

@@ -935,7 +935,7 @@ test(`P06: the stack panel never says fewer chips can change hands than the call
 });
 
 const THEY_CALL =
-  /There (?:is 1 player|are (\d+) players) after you yet to match the bet:.*? If they call too, the pot you play for is ([\d.]+) and a call needs ([\d.]+)%/;
+  /(?:1 player after you has|(\d+) players after you have) yet to match the bet\..*? If they call too, you play for ([\d.]+) and need ([\d.]+)%/;
 
 test(`P06: a call with seats still to match names their chips, only when each can pay — property-tested (${BEHIND_CASES} spots, seeds ${SPOT_SEED + 200_000}..${SPOT_SEED + 200_000 + BEHIND_CASES - 1})`, (t) => {
   const reach = { named: 0, cannotPay: 0, openFold: 0, unanswerable: 0 };
@@ -1055,7 +1055,7 @@ test(`P09: every margin and figure a reason states is like for like, and every "
       reach.behindSameHands += 1;
     }
     for (const m of reason.matchAll(
-      /(?:Raising to|Betting) (\d+) shows more in the table, (-?[\d.]+) against (-?[\d.]+),/gu,
+      /(?:Raising to|Betting) (\d+) shows more in the table, (-?[\d.]+) against (-?[\d.]+)\./gu,
     )) {
       const row = rowTo(m[1] ?? '');
       assert.ok(row !== undefined && row.ev > reading.ev, `${label}: ${m[0]}`);
@@ -1064,7 +1064,7 @@ test(`P09: every margin and figure a reason states is like for like, and every "
       reach.shows += 1;
     }
     for (const m of reason.matchAll(
-      /(?:Raising to|Betting) (\d+) looks (?:better|closer in the table) only because it assumes/gu,
+      /(?:Raising to|Betting) (\d+) looks (?:better|closer in the table) only (?:because it assumes|on a guess)/gu,
     )) {
       const row = rowTo(m[1] ?? '');
       assert.ok(row !== undefined, `${label}: ${m[0]}`);

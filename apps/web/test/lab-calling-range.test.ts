@@ -60,7 +60,7 @@ describe('the Lab reads a bet or raise against what continues', () => {
     assert.match(
       raise.suggestion.whatWouldChangeIt[0] ?? '',
       new RegExp(
-        `^This assumes a raise to 185 is called by the strongest ${whole(read.continuingShare)} of the stated range as the board stands and the rest fold\\. If the whole range called, it would be worth -?\\d+\\.\\d units instead of ${read.ev.toFixed(1)}\\.$`,
+        `^This assumes a raise to 185 is called by the strongest ${whole(read.continuingShare)} of the range on this board, and the rest fold\\. If every hand called, it would be worth -?\\d+\\.\\d units instead of ${read.ev.toFixed(1)}\\.$`,
       ),
     );
     // A reading every hand calls keeps the sentence it had.
@@ -83,12 +83,12 @@ describe('the Lab reads a bet or raise against what continues', () => {
       // Heads-up, one pot: the raise called by every hand, worked here without the Coach.
       const final = input.contestablePot + input.toCall + 2 * (row.cost - input.toCall);
       const byAll = report.equity.heroEquity * final - row.cost;
-      const folds = `the weakest ${whole(1 - row.continuingShare)} of the range folds to it`;
+      const folds = `the weakest ${whole(1 - row.continuingShare)} of the range folds`;
       // "Only because" of the folds is true only where every hand calling would leave it behind too.
       const said =
         byAll < read.ev
-          ? `Raising to ${set} looks better only because it assumes ${folds}, which is a guess.`
-          : `Raising to ${set} shows more in the table, ${row.ev.toFixed(1)} against ${read.ev.toFixed(1)}, but that figure assumes ${folds}.`;
+          ? `Raising to ${set} looks better only because it assumes ${folds}. That is a guess.`
+          : `Raising to ${set} shows more in the table, ${row.ev.toFixed(1)} against ${read.ev.toFixed(1)}. That figure assumes ${folds}.`;
       assert.match(report.suggestion.reason, new RegExp(`${said}$`), id);
       assert.doesNotMatch(report.suggestion.reason, /Called only by the strongest/u, id);
     }

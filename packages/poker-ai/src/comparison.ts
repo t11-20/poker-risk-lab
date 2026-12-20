@@ -17,7 +17,7 @@ import type {
   DecisionQuality,
   HandComparison,
 } from '@prl/contracts';
-import { type Action, type Card, cardToString, type PlayerView } from '@prl/poker-engine';
+import { type Action, type Card, cardToString, contestablePotFor, type PlayerView } from '@prl/poker-engine';
 import { suggestedCandidate } from '@prl/poker-math';
 import {
   candidateForAction,
@@ -98,45 +98,49 @@ function bandNote(input: {
   readonly readingLabel: string;
   readonly sizeNote: string;
 }): string {
-  const assumptions = `on the range and fold-equity assumptions stated in that report.${input.sizeNote}`;
   const gainBigBlinds = input.gainUnits / input.bigBlind;
+  const { consistentWithAnalysis: closest, slightlyOff: middle } = QUALITY_BANDS_IN_BIG_BLINDS;
   // A zero gap gets its own sentence rather than "0.0 units behind itself".
   const measured =
     input.shortfallUnits >= 0.05
-      ? `${input.chosenLabel} was priced ${formatUnits(input.shortfallUnits)} units behind ${input.readingLabel}, ` +
-        `the row the Coach’s reading stands on — ${input.shortfallBigBlinds.toFixed(2)} big blinds, ${assumptions}`
+      ? `${input.chosenLabel} was priced ${formatUnits(input.shortfallUnits)} units ` +
+        `(${input.shortfallBigBlinds.toFixed(2)} big blinds) behind ${input.readingLabel}, the Coach’s ` +
+        'reading, on that report’s assumptions.'
       : input.gainUnits >= 0.05
-        ? `${input.chosenLabel} was priced ${formatUnits(input.gainUnits)} units ahead of ${input.readingLabel}, ` +
-          `the row the Coach’s reading stands on — ${gainBigBlinds.toFixed(2)} big blinds, ${assumptions}`
+        ? `${input.chosenLabel} was priced ${formatUnits(input.gainUnits)} units ` +
+          `(${gainBigBlinds.toFixed(2)} big blinds) ahead of ${input.readingLabel}, the Coach’s reading, ` +
+          'on that report’s assumptions.'
         : input.isReading
-          ? `${input.chosenLabel} was the row the Coach’s reading stands on, giving up nothing against it, ${assumptions}`
-          : `${input.chosenLabel} was priced level with ${input.readingLabel}, the row the Coach’s reading stands on, giving up ` +
-            `nothing against it, ${assumptions}`;
-  switch (input.band) {
+          ? `${input.chosenLabel} was the Coach’s reading, so it gave up nothing, on that report’s ` +
+            'assumptions.'
+          : `${input.chosenLabel} was priced level with ${input.readingLabel}, the Coach’s reading, so it ` +
+            'gave up nothing, on that report’s assumptions.';
+  const band = bandSentence(input.band, gainBigBlinds > closest + BAND_EPSILON, closest, middle);
+  return `${measured} ${band}${input.sizeNote}`;
+}
+
+function bandSentence(
+  band: DecisionQuality['band'],
+  distinctGain: boolean,
+  closest: number,
+  middle: number,
+): string {
+  switch (band) {
     case 'consistent-with-analysis':
-      if (gainBigBlinds > QUALITY_BANDS_IN_BIG_BLINDS.consistentWithAnalysis + BAND_EPSILON) {
-        return (
-          `${measured} That is more than ${QUALITY_BANDS_IN_BIG_BLINDS.consistentWithAnalysis} big blinds, the ` +
-          'analysis’s own resolution, so the two are distinguishable: this action is priced higher than the ' +
-          'reading. A decision is scored only on what it gives up against the reading, so a higher price counts ' +
-          'as nothing given up and lands in this band.'
-        );
-      }
-      return (
-        `${measured} That is inside the ${QUALITY_BANDS_IN_BIG_BLINDS.consistentWithAnalysis} big blinds this ` +
-        'band allows, which is the analysis’s own resolution — the two are not distinguishable here.'
-      );
+      return distinctGain
+        ? `That gain is more than the ${closest} big blinds the analysis can tell apart, but only what a ` +
+            'decision gives up is scored.'
+        : `That is within the ${closest} big blinds this band allows, too small for the analysis to tell ` +
+            'the two apart.';
     case 'slightly-off':
       return (
-        `${measured} That is past the ${QUALITY_BANDS_IN_BIG_BLINDS.consistentWithAnalysis} big blinds the ` +
-        `closest band allows and inside ${QUALITY_BANDS_IN_BIG_BLINDS.slightlyOff} — worth working through, and ` +
-        'small enough that a different range assumption could account for it.'
+        `That is more than ${closest} big blinds but no more than ${middle}: worth working through, ` +
+        'though a different guess about opponents’ hands could explain it.'
       );
     default:
       return (
-        `${measured} That is beyond the ${QUALITY_BANDS_IN_BIG_BLINDS.slightlyOff} big blinds the middle band ` +
-        'allows. A gap this size usually survives a change of range assumption, so it is the part of the hand ' +
-        'with the most to teach.'
+        `That is more than ${middle} big blinds, a gap that usually survives a different guess about ` +
+        'opponents’ hands, so it has the most to teach.'
       );
   }
 }
@@ -205,7 +209,8 @@ export function scoreDecisionQuality(input: {
   const chosenTotal = chosenAction.type === 'bet' || chosenAction.type === 'raise' ? chosenAction.to : null;
   const sizeNote =
     chosenTotal !== null && chosen.to !== undefined && chosen.to !== chosenTotal
-      ? ` The analysis priced the sizes the table's sizing buttons offer rather than every size, and the nearest to the ${chosenTotal} taken was ${chosen.to}, so that is the figure used.`
+      ? " The analysis priced only the sizing buttons' sizes, so the figure for " +
+        `${chosen.to}, the nearest to the ${chosenTotal} taken, stands in for it.`
       : '';
   return {
     bestAvailableEv: benchmark.ev,
@@ -248,11 +253,9 @@ function buildAlternatives(
           ? 'The action taken was not priced here, so there is nothing to compare it against.'
           : Math.abs(gap) < 0.05
             ? 'Level with the action taken on these assumptions.'
-            : `${Math.abs(gap).toFixed(1)} units ${gap > 0 ? 'ahead of' : 'behind'} the action taken, on the same assumptions.`;
+            : `${Math.abs(gap).toFixed(1)} units ${gap > 0 ? 'ahead of' : 'behind'} the action taken.`;
       const zeroPoint =
-        candidate.action === 'fold'
-          ? ' Folding is the zero point every other figure here is measured against.'
-          : '';
+        candidate.action === 'fold' ? ' Folding is the zero point the other figures are measured from.' : '';
       return {
         action: candidate.action,
         to: candidate.to ?? null,
@@ -316,9 +319,9 @@ function aggregateQuality(totals: ScoredTotals, bigBlind: number): DecisionQuali
       evGivenUp: 0,
       band: 'consistent-with-analysis',
       note: publishCommentary(
-        'No decision in this hand could be scored: either no analysis was available for it, or the analysis did ' +
-          'not price the action taken. This figure therefore carries no information about the hand, and nothing ' +
-          'here should be read as a judgement on how it was played.',
+        'No decision in this hand could be scored. Either no analysis was available, or it did not price ' +
+          'the action taken. So this figure carries no information about the hand, and is no judgement of ' +
+          'how it was played.',
         'aggregateQuality.unscored',
       ),
     };
@@ -333,10 +336,10 @@ function aggregateQuality(totals: ScoredTotals, bigBlind: number): DecisionQuali
     evGivenUp: normalizeZero(-shortfallUnits),
     band,
     note: publishCommentary(
-      `Across ${totals.count} scored ${plural} this hand, the actions taken gave up ${formatUnits(shortfallUnits)} ` +
-        `units against the Coach’s reading, decision by decision — ${shortfallBigBlinds.toFixed(2)} big blinds in ` +
-        'total, summed rather than averaged, because a cost paid on three streets is paid three times. Every ' +
-        'figure here comes from the analysis at each decision and none of it comes from how the hand ended.',
+      `Across ${totals.count} scored ${plural}, the actions taken gave up ${formatUnits(shortfallUnits)} ` +
+        `units against the Coach’s reading. That is ${shortfallBigBlinds.toFixed(2)} big blinds in total, ` +
+        'summed rather than averaged, because a cost paid on three streets is paid three times. None of it ' +
+        'comes from how the hand ended.',
       'aggregateQuality.scored',
     ),
   };
@@ -377,6 +380,7 @@ function buildComparedDecision(input: {
     commentary: commentOnDecision({
       street: view.street,
       potBefore: view.potTotal,
+      contestablePot: contestablePotOf(view, recorded.seat),
       toCall: view.amountToCall,
       actorLabel: label,
       action: recorded.action,
@@ -385,6 +389,17 @@ function buildComparedDecision(input: {
       decision: recorded.decision,
     }),
   };
+}
+
+/** The part of the middle the acting seat can win by calling, which is what its price is against. */
+function contestablePotOf(view: PlayerView, seat: number): number {
+  if (view.amountToCall === 0) return view.potTotal;
+  return contestablePotFor({
+    seats: view.seats,
+    heroSeat: seat,
+    callAmount: view.amountToCall,
+    potTotal: view.potTotal,
+  }).contestable;
 }
 
 /** `analyse` is injected so this stays pure and testable without running a Monte Carlo. */
