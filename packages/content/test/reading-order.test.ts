@@ -331,8 +331,8 @@ describe('readingOrder validation', () => {
     const raw = structuredClone(readRawContent());
     const lessons = raw.lessons as { id: string; readingOrder?: number }[];
     const index = lessons.findIndex((lesson) => lesson.id === 'hand-flow');
-    assert.ok(index >= 0);
-    delete lessons[index]?.readingOrder;
+    const { readingOrder: _readingOrder, ...without } = lessons[index] ?? { id: '' };
+    lessons[index] = without;
     const problems = collectContentProblems(raw);
     const line = `lessons[${index}].readingOrder: expected an integer, got undefined`;
     assert.ok(problems.includes(line), problems.join('\n'));
