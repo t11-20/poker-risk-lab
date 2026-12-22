@@ -133,6 +133,20 @@ export function offeredPresets(context: SizingContext): readonly SizingPreset[] 
   );
 }
 
+/**
+ * What an untouched sizer sends: half the pot where that is a legal size, else the minimum. A short
+ * stack whose half pot is past its whole stack starts at the minimum, never all in.
+ */
+export function startingBetTo(context: SizingContext): number {
+  const { bounds } = context;
+  const half = SIZING_PRESETS.find((preset) => preset.id === 'half');
+  const unbounded =
+    half === undefined
+      ? Number.NaN
+      : presetTotal(half, { ...context, bounds: { min: 0, max: Number.MAX_SAFE_INTEGER } });
+  return unbounded >= bounds.min && unbounded <= bounds.max ? unbounded : clampBetTo(bounds.min, bounds);
+}
+
 /** `maxTo` is the seat's whole stack, so reaching it is all in even when it is also the minimum. */
 export function isAllInAt(to: number, bounds: BetBounds): boolean {
   return to >= bounds.max;

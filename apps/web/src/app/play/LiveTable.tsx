@@ -686,9 +686,10 @@ function typingElsewhere(band: HTMLElement): boolean {
 }
 
 /**
- * Null unless the row is sticky, so it could cover what the reader decides with: the sizer (at 390x844
- * a tap on ½ pot sent a min-raise), or at a call or fold the price and the glance. Reads the row's
- * `position`, not the viewport width, because a container query decides it. See `lib/follow-the-table.ts`.
+ * Null unless the row is sticky, so it could cover what the reader decides with: the price and the
+ * glance above it. Reads the row's `position`, not the viewport width, because a container query decides
+ * it. The row comes before the sizer, so what it must clear is the last of the price and the glance, and
+ * its place in flow ends where the next block starts. See `lib/follow-the-table.ts`.
  */
 function stuckRowScroll(band: HTMLElement): number | null {
   const bar = band.querySelector<HTMLElement>('.prl-action-bar');
@@ -696,32 +697,24 @@ function stuckRowScroll(band: HTMLElement): number | null {
   if (bar == null || row == null) return null;
   if (window.getComputedStyle(row).position !== 'sticky') return null;
   const root = window.getComputedStyle(document.documentElement);
-  const after = bar.querySelector<HTMLElement>('.prl-action-bar__note');
-  const sizer = bar.querySelector<HTMLElement>('.prl-sizer');
+  const after = row.nextElementSibling;
   const price = bar.querySelector<HTMLElement>('.prl-action-bar__price');
   // `display: none` where the plate column holds the cards: a zero box is "not drawn", not "at 0".
   const glance = bar.querySelector<HTMLElement>('.prl-hand-glance');
   const hand = glance?.getBoundingClientRect();
   const drawn = hand !== undefined && hand.height > 0;
-  // `play.css` takes the street line off the screen where the glance shows the latest action.
-  const shown = glance?.querySelector('.prl-hand-glance__latest') == null || !drawn;
-  const street = shown ? band.querySelector<HTMLElement>('.prl-play__street') : null;
-  // Keeping the line at a call or fold in a held band moved the page 71px down and the next sized
-  // decision moved it back (360x780).
-  const first = (sizer === null ? price : street) ?? price ?? bar;
+  const first = price ?? bar;
   const rowBox = row.getBoundingClientRect();
-  // Without a sizer, the last of the price and the glance is what the stuck row must clear.
-  const under = (sizer ?? (drawn ? glance : null) ?? price ?? bar).getBoundingClientRect();
+  const under = ((drawn ? glance : null) ?? price ?? bar).getBoundingClientRect();
   return sizerFollowDelta({
     regionTop: first.getBoundingClientRect().top,
     priceTop: price === null ? null : price.getBoundingClientRect().top,
     handTop: drawn ? hand.top : null,
-    streetBottom: street === null ? null : street.getBoundingClientRect().bottom,
+    streetBottom: null,
     coverBottom: document.querySelector('.prl-shell__header')?.getBoundingClientRect().bottom ?? 0,
     sizerTop: under.top,
     sizerBottom: under.bottom,
-    controlsBottom:
-      sizer?.querySelector('.prl-sizer__controls')?.getBoundingClientRect().bottom ?? under.bottom,
+    controlsBottom: under.bottom,
     rowFlowBottom: (after ?? bar).getBoundingClientRect()[after == null ? 'bottom' : 'top'],
     rowTop: rowBox.top,
     rowStuckTop:

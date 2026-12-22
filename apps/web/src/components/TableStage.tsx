@@ -26,6 +26,7 @@ import {
   formatChips,
   formatUnits,
   HandGlance,
+  HandRankings,
   latestAction,
   type NetBySeat,
   type PlayerView,
@@ -35,6 +36,7 @@ import {
   type TableAction,
   type TableRoster,
   type TurnClock,
+  TurnTimer,
   UndealtTable,
   useFocusRescue,
 } from '@prl/ui';
@@ -52,6 +54,8 @@ import {
 } from 'react';
 import { coachBodyFor, handleWord } from '@/lib/coach-body.ts';
 import { coachOpenDelta } from '@/lib/follow-the-table.ts';
+import { heldHand } from '@/lib/held-hand.ts';
+import { turnWarningDelay, turnWarningText } from '@/lib/turn-warning.ts';
 // A value import, not a cycle: `use-live-table.ts` imports this file's types with `import type`.
 import { spokenDecision } from '@/lib/use-live-table.ts';
 
@@ -249,15 +253,22 @@ function CoachHandOver({
 
 interface HeroReadoutProps {
   readonly view: PlayerView;
+  readonly turn: TurnClock | null;
 }
 
 /** The figures a decision is made from, beside the buttons, since the seat plate can scroll away. */
-function HeroReadout({ view }: HeroReadoutProps): ReactElement | null {
+function HeroReadout({ view, turn }: HeroReadoutProps): ReactElement | null {
   const hero = view.seats.find((seat) => seat.isSelf);
   if (hero === undefined || hero.holeCards === null) return null;
 
   return (
     <div className="prl-play__hud" data-tour="hole-cards">
+      {/* The seat's own clock clips its digits, and is the one in the tree. */}
+      {hero.isToAct && turn !== null ? (
+        <span aria-hidden="true" className="prl-play__hud-clock">
+          <TurnTimer clock={turn} />
+        </span>
+      ) : null}
       <CardRow cards={hero.holeCards} label="Your cards" size="md" tight />
       <dl className="prl-play__hud-stats">
         <dt className="prl-label">Stack</dt>
@@ -564,6 +575,7 @@ interface DecisionControlsProps {
   readonly dealOffer: NonNullable<TableStageProps['dealNext']> | undefined;
   readonly idleAction: ReactNode;
   readonly reviewHref: string | undefined;
+  readonly warning: string | null;
   readonly onAct: (action: TableAction) => void;
 }
 
@@ -578,12 +590,15 @@ function DecisionControls({
   dealOffer,
   idleAction,
   reviewHref,
+  warning,
   onAct,
 }: DecisionControlsProps): ReactElement | null {
   if (status === 'undealt' || status === 'idle') return null;
   if (view === null) {
     return <p className="prl-play__decision-idle">{NO_VIEW_LINE[status === 'error' ? status : 'waiting']}</p>;
   }
+  const hole = view.seats.find((seat) => seat.isSelf)?.holeCards ?? null;
+  const held = hole === null || view.street === 'complete' ? null : heldHand(hole, view.board);
   const next =
     dealOffer === undefined ? (
       idleAction
@@ -607,6 +622,7 @@ function DecisionControls({
       toCall={view.amountToCall}
       committedThisStreet={view.seats.find((seat) => seat.isSelf)?.committedThisStreet ?? 0}
       disabled={pending}
+      notice={warning === null ? null : <p className="prl-play__clock-warning">{warning}</p>}
       context={
         view.street === 'complete' ? (
           <ShowdownGlance
@@ -616,9 +632,13 @@ function DecisionControls({
             highlightLabel={highlightLabel}
           />
         ) : (
-          handGlanceFor(view, turn, seatNames)
+          <>
+            {held === null ? null : <p className="prl-play__held">{`You have ${held.name}.`}</p>}
+            {handGlanceFor(view, turn, seatNames)}
+          </>
         )
       }
+      help={<HandRankings current={held?.category ?? null} />}
       idleText={status === 'complete' ? 'Hand over.' : 'Waiting for another player to act.'}
       idleAction={
         review === null ? (
@@ -632,6 +652,29 @@ function DecisionControls({
       }
     />
   );
+}
+
+/** The warning for the reader's own turn, set once when 30 seconds are left and cleared with the turn. */
+function useTurnWarning(view: PlayerView | null, turn: TurnClock | null): string | null {
+  const acting =
+    view !== null && view.legalActions.length > 0 && view.seats.some((s) => s.isSelf && s.isToAct);
+  const clock = acting ? turn : null;
+  const deadline = clock?.deadlineMs ?? null;
+  // Timed from the turn's first frame, so a later frame cannot cancel a warning still to come.
+  const first = useRef<{ readonly deadline: number | null; readonly delay: number | null }>({
+    deadline: null,
+    delay: null,
+  });
+  if (first.current.deadline !== deadline) first.current = { deadline, delay: turnWarningDelay(clock) };
+  const [warnedFor, setWarnedFor] = useState<number | null>(null);
+  useEffect(() => {
+    const { delay } = first.current;
+    if (delay === null || deadline === null) return;
+    const handle = window.setTimeout(() => setWarnedFor(deadline), delay);
+    return () => window.clearTimeout(handle);
+  }, [deadline]);
+  if (deadline === null || warnedFor !== deadline) return null;
+  return turnWarningText(view?.legalActions.some((action) => action.type === 'check') ?? false);
 }
 
 /** Never pinned, see the module comment. */
@@ -648,6 +691,7 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
    */
   const acknowledgementRef = useRef<HTMLDivElement | null>(null);
   const focus = useFocusRescue();
+  const warning = useTurnWarning(view, turn);
 
   useEffect(() => {
     if (submission !== null) focus.rescue(acknowledgementRef.current);
@@ -666,7 +710,7 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
     if (!dealt) return;
     focus.rescue(
       band.current?.querySelector<HTMLElement>('.prl-action-bar__idle') ??
-        band.current?.querySelector<HTMLElement>('.prl-sizer button'),
+        band.current?.querySelector<HTMLElement>('.prl-action-bar__actions'),
     );
   }, [offeringDeal, focus]);
 
@@ -686,11 +730,17 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
       <div aria-atomic="true" aria-live="polite" className="prl-live-region" role="status">
         {turnAnnouncement}
       </div>
+      {/* Its own parent, because each region must be the first child of an element that always mounts. */}
+      <div className="prl-visually-hidden">
+        <div aria-atomic="true" aria-live="polite" className="prl-live-region" role="status">
+          {warning}
+        </div>
+      </div>
 
       {/* Before the plate, so from 46rem it spans the grid and the controls stay on row two. */}
       {status === 'complete' ? null : <StreetLine view={view} seatNames={seatNames} />}
 
-      {view === null || status === 'complete' ? null : <HeroReadout view={view} />}
+      {view === null || status === 'complete' ? null : <HeroReadout view={view} turn={turn} />}
 
       {/* A restack can add Deal. Keep it below the reset so it cannot push the focused control down. */}
       {props.notice}
@@ -706,6 +756,7 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
         dealOffer={offeringDeal ? dealNext : undefined}
         idleAction={props.idleAction}
         reviewHref={props.reviewHref}
+        warning={warning}
         onAct={(action) => {
           focus.claim();
           onAct(action);

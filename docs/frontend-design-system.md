@@ -184,7 +184,7 @@ every tint, a halo beside every shadow, the wash composited into every contrast 
 | header, pills, Coach sheet, replay transport, learn rail and quiz pill, action bar, secondary and danger buttons | glass tint plus `backdrop-filter` | opaque surface token |
 | 81 `box-shadow` declarations in 78 rules across `components.css` and the route sheets | `--prl-elevation-1..4` shadows, and the `--_ring` mechanism that kept the halo beside them | none; base.css's halo is the only shadow |
 | 38 rules | lit top / shaded bottom edge (`--prl-edge-lit/-shade`) | one `--prl-line` hairline |
-| `.prl-btn--primary`, `.prl-range` thumb, `.prl-play .prl-action-btn--primary` | gradient sheen | one flat fill, darker on hover |
+| `.prl-btn--primary`, `.prl-range` thumb | gradient sheen | one flat fill, darker on hover |
 | `.prl-callout` and its four tones, `.prl-suggestion`, `.prl-uncertainty`, `.prl-error`, `.prl-stage__chosen`, `.prl-learn-scenario`, `.prl-term__panel`, `.prl-learn-quiz__explanation`, `.prl-learn-quiz__verdict`, the quiz's numeric error, `.prl-learn-entry[data-start]`, `.prl-lab-card__state`, `.prl-legal-flag`, `.prl-play__join`/`__invite`, `.prl-legend-disclaimers`, `.prl-source-note`, `.prl-gate__caveat` | coloured or grey 2–4px left-edge bar | a full hairline box; the tone is carried by the marker word (semibold, muted and medium on a note), its glyph, and red/amber only for warning and misconception. A note uses the decorative line, not the strong edge |
 | `.prl-legend-decision[data-actor]` | accent bar for yours, grey for the model's | a full accent edge on yours, which the page's own copy describes |
 | `.prl-timeline__street` | accent rail | 1px `--prl-line-strong` rail |

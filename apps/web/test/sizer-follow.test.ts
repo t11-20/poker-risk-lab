@@ -634,15 +634,16 @@ describe('the live table uses it, on a narrow column only', () => {
     assert.ok(glancesWhileLive(stage), 'a call or fold is decided without the reader’s cards on screen');
   });
 
-  // At a decision with no sizer the price is what the stuck row must clear, so the follow still measures.
+  // The row comes before the sizer, so with or without one the price and the glance are what it must clear.
   const followsWithoutASizer = (source: string): boolean =>
     /if \(bar == null \|\| row == null\) return null;\s*if \(window\.getComputedStyle\(row\)\.position !== 'sticky'\) return null;/u.test(
       source,
     ) &&
-    /const first = \(sizer === null \? price : street\) \?\? price \?\? bar;/u.test(source) &&
-    /const under = \(sizer \?\? \(drawn \? glance : null\) \?\? price \?\? bar\)\.getBoundingClientRect\(\);/u.test(
+    /const first = price \?\? bar;/u.test(source) &&
+    /const under = \(\(drawn \? glance : null\) \?\? price \?\? bar\)\.getBoundingClientRect\(\);/u.test(
       source,
-    );
+    ) &&
+    /const after = row\.nextElementSibling;/u.test(source);
 
   it('keeps the price and the glance clear of the stuck row at a decision with no sizer', () => {
     const live = readFileSync(join(SRC, 'app', 'play', 'LiveTable.tsx'), 'utf8');
@@ -681,7 +682,7 @@ describe('the live table uses it, on a narrow column only', () => {
     );
     assert.notEqual(sizerOnly, live);
     assert.equal(followsWithoutASizer(sizerOnly), false);
-    const keepsTheStreet = live.replace('(sizer === null ? price : street) ?? price ?? bar', 'street ?? bar');
+    const keepsTheStreet = live.replace('const first = price ?? bar;', 'const first = street ?? bar;');
     assert.notEqual(keepsTheStreet, live);
     assert.equal(followsWithoutASizer(keepsTheStreet), false);
     const holdsAtEveryDecision = live.replace("if (element.querySelector('.prl-sizer') !== null) {", '{');
