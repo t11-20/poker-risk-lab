@@ -1284,6 +1284,13 @@ function checkDeclaredContinuing(problems: Problems, path: string, scenario: Sce
         'every size is priced against the whole range',
     );
   }
+  const rate = scenario.assumedFoldEquity;
+  if (scenario.wholeRangeContinues === true && rate !== undefined && rate > 0) {
+    problems.add(
+      `${path}.assumedFoldEquity`,
+      `is ${rate}, but wholeRangeContinues says the opponent never folds; keep one of the two`,
+    );
+  }
 }
 
 /** A fold rate stated in an assumption, in the words the scenarios use: "an assumed 30% chance ... fold". */
