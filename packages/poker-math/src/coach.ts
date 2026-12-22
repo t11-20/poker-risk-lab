@@ -2297,7 +2297,9 @@ export function buildCoachReport(input: CoachInput): CoachReport {
     const rate = `${(foldEquity * 100).toFixed(0)}% of the time`;
     assumptions.push(
       neverFolds
-        ? 'Bet and raise figures assume every bet is called, as this spot says.'
+        ? split.live.length > 1
+          ? 'Bet and raise figures assume nobody folds, but count the units of one caller only.'
+          : 'Bet and raise figures assume every bet is called, as this spot says.'
         : candidates.some((candidate) => candidate.continuingShare !== undefined)
           ? continuingAssumption(candidates)
           : (split.allIn.length > 0

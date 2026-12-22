@@ -57,7 +57,7 @@ describe('a set-aside action on the Lab screen', () => {
 
   it('gets no fold slider, whose rows are all raises the scenario does not judge', () => {
     const setAside = scenarios().filter((one) => one.actionsSetAside !== undefined);
-    assert.ok(setAside.length > 1, 'premise: more than one shipped scenario sets an action aside');
+    assert.ok(setAside.length > 0, 'premise: a shipped scenario sets an action aside');
     for (const one of setAside) {
       const folding = buildCoachReport(coachInputFor(one)).candidates.filter(
         (row) => row.foldEquityAssumed !== undefined,

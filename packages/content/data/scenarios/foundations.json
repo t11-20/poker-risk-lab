@@ -859,15 +859,13 @@
       "cards": "AdKs"
     },
     "wholeRangeContinues": true,
-    "actionsSetAside": ["raise"],
     "assumptions": [
       "You can see the opponent's cards here. At the table you cannot. They are shown so you can compare the hands you have now.",
       "Both the turn and the river are dealt with no more betting. In a real hand more chips would usually go in, and that would favour you, not them.",
-      "The opponent does not fold. You choose between calling and folding.",
-      "Raising is not being evaluated here.",
+      "The opponent does not fold.",
       "A call now leaves plenty behind for the turn and the river."
     ],
-    "reasoning": "List everything this hand is before you label it. The board is ten, nine, eight, with two hearts and no pair. Your nine makes a pair, which is a made hand.\n\nYour two hearts plus the board's two hearts are four to a flush. Your jack and nine beside ten, nine, eight are four in a row. Open-ended means either end completes the straight.\n\nTogether the two draws are a combo draw. Notice the made pair first: the label drives the play. Against the shown ace-king, which has no pair, no heart, and no straight draw, your pair is already best.\n\nThe draws are extra ways to improve. Their redraw, the chance they pass you later, is small.\n\nA raise then looks like a semi-bluff, a bet with a draw that is behind. You are far ahead, so folding gives up the best hand and two ways to improve.\n\nCalling follows easily. More chips also follow if you want to build the pot while ahead.\n\nThis rests on seeing their cards. Against a bigger pair, three of a kind, or a made straight, this holding is a draw again. Then the plan flips.",
+    "reasoning": "List everything this hand is before you label it. The board is ten, nine, eight, with two hearts and no pair. Your nine makes a pair, which is a made hand.\n\nYour two hearts plus the board's two hearts are four to a flush. Your jack and nine beside ten, nine, eight are four in a row. Open-ended means either end completes the straight.\n\nTogether the two draws are a combo draw. Notice the made pair first: the label drives the play. Against the shown ace-king, which has no pair, no heart, and no straight draw, your pair is already best.\n\nThe draws are extra ways to improve, not the only way to win. Their redraw, the chance they pass you later, is small.\n\nA raise then looks like a semi-bluff, a bet with a draw that is behind. You are far ahead, so folding gives up the best hand and two ways to improve.\n\nCalling follows easily. More chips also follow if you want to build the pot while ahead.\n\nThis rests on seeing their cards. Against a bigger pair, three of a kind, or a made straight, this holding is a draw again. Then the plan flips.",
     "expectedInsight": [
       {
         "kind": "equityExceedsBreakEven"
