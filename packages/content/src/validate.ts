@@ -1467,6 +1467,10 @@ function validateScenario(problems: Problems, path: string, raw: unknown): Scena
       ? undefined
       : readActionsSetAside(problems, `${path}.actionsSetAside`, raw['actionsSetAside']);
   const setAsideReported = problems.count > beforeSetAside;
+  const beyondTheCount =
+    raw['beyondTheCount'] === undefined
+      ? undefined
+      : readBeyondTheCount(problems, `${path}.beyondTheCount`, raw['beyondTheCount']);
   const beforeAssumptions = problems.count;
   const assumptions = requireStringArray(problems, `${path}.assumptions`, raw['assumptions'], {
     min: 1,
@@ -1517,6 +1521,7 @@ function validateScenario(problems: Problems, path: string, raw: unknown): Scena
           }),
         }),
     ...(actionsSetAside === undefined ? {} : { actionsSetAside }),
+    ...(beyondTheCount === undefined ? {} : { beyondTheCount }),
   };
 
   // Last, on the assembled record, so coherence checks can trust the types.
@@ -1550,6 +1555,27 @@ function readActionsSetAside(
   });
   if (new Set(actions).size !== actions.length) problems.add(path, 'names an action more than once');
   return actions;
+}
+
+/** Only a fold, because the words shown for it say the scenario folds. */
+function readBeyondTheCount(
+  problems: Problems,
+  path: string,
+  raw: unknown,
+): NonNullable<Scenario['beyondTheCount']> {
+  if (!isRecord(raw)) {
+    problems.add(path, `expected an object, got ${describe(raw)}`);
+    return { actions: ['fold'], reason: '' };
+  }
+  const actions = raw['actions'];
+  if (!Array.isArray(actions) || actions.length !== 1 || actions[0] !== 'fold') {
+    problems.add(`${path}.actions`, 'must be ["fold"]');
+  }
+  const reason = requireString(problems, `${path}.reason`, raw['reason'], { max: 120 });
+  if (reason !== reason.trim() || reason.endsWith('.')) {
+    problems.add(`${path}.reason`, 'must be words with no space or full stop at either end');
+  }
+  return { actions: ['fold'], reason };
 }
 
 /** Seat count, seat numbers, exactly one hero with cards, and a button that is at the table. */

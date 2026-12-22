@@ -11,7 +11,6 @@ import type { CoachReport } from '@prl/contracts';
 import { buildCoachReport, repriceAtFoldEquity } from '@prl/poker-math';
 import { formatUnits } from '@prl/ui/format';
 import { judgeConsistency, rowName } from '../src/lib/consistency.ts';
-import { verdictRuleSentence } from '../src/lib/verdict-rule.ts';
 import { coachInputFor } from './lab-coach-input.ts';
 
 function reportFor(id: string): CoachReport {
@@ -34,19 +33,6 @@ describe('a call in the Lab is named by what it costs', () => {
   it('the verdict names the reading as its Call button does (REGRESSION)', () => {
     const judgement = judgeConsistency(NINE_BIG_BLINDS, 'call', undefined, 800);
     assert.equal(judgement.reading?.name, 'Call all in, 6,400 units');
-  });
-
-  it('the verdict rule names a better call by its cost (REGRESSION)', () => {
-    const withRaise: CoachReport = {
-      ...NINE_BIG_BLINDS,
-      candidates: [
-        ...NINE_BIG_BLINDS.candidates,
-        { action: 'raise', to: 9_000, cost: 8_200, ev: 100, derivation: 'EV(raise) is priced here.' },
-      ],
-    };
-    const sentence = verdictRuleSentence(judgeConsistency(withRaise, 'raise', 9_000, 800), 'raise') ?? '';
-    assert.match(sentence, /The Coach's reading, Call all in, 6,400 units, is there for comparison/u);
-    assert.doesNotMatch(sentence, /7,200/u, 'the street total is not what the call costs');
   });
 
   it('the fold-frequency rows name a call by its cost and a raise by its total (REGRESSION)', () => {

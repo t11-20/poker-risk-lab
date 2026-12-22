@@ -1,7 +1,7 @@
 /**
  * The display shape over `judgeConsistency` in `@prl/poker-math`, the rule the API also applies, so
  * the screen and the stored attempt cannot disagree. The rule asks whether the action does at least as
- * well as folding, within one big blind. It never measures against the best row.
+ * well as folding, within a quarter of a big blind. It never measures against the best row.
  * Every screen shows the verdict beside the figures it follows from, so a reader can see which number
  * to dispute. Nothing here is a score (see `isDefensible`).
  */
@@ -22,6 +22,8 @@ export type ScenarioAction = ActionCandidate['action'];
 export interface Consistency {
   /** True when the chosen action is defensible against the stated range. From the shared rule. */
   readonly consistent: boolean;
+  /** Consistent, but behind its benchmark by no more than the margin. */
+  readonly close: boolean;
   /** The chosen action's EV, or null when the report has no candidate for it or the scenario set it aside. */
   readonly chosenEv: number | null;
   /**
@@ -35,11 +37,11 @@ export interface Consistency {
     /** The bet or raise sizes the reading spans, as the Coach names them. Null for one size. */
     readonly span: { readonly action: 'bet' | 'raise'; readonly min: number; readonly max: number } | null;
   } | null;
-  /** The margin the verdict used, one big blind, in chips. Shown so a reader can argue with it. */
+  /** The margin the verdict used, a quarter of a big blind, in chips. Shown so a reader can argue with it. */
   readonly toleranceUnits: number;
   /**
    * How far outside the allowance the action came out, in chips. Zero when consistent, so it is never
-   * printed. The panel prints `behindBenchmarkUnits` and `withinAllowance` instead.
+   * printed. The panel prints `behindBenchmarkUnits` instead.
    */
   readonly shortfallUnits: number;
   /**
@@ -47,6 +49,8 @@ export interface Consistency {
    * row that does not rest on an assumed fold frequency (`measuredBestEv`).
    */
   readonly benchmarkEv: number;
+  /** The action whose row `benchmarkEv` was read from. `fold` when no measured row beats folding. */
+  readonly benchmarkAction: ScenarioAction;
   /**
    * Whether the analysis priced this decision, and if not, which half was missing. A screen must read
    * it, because the Coach prices discrete rungs while the ActionBar accepts any size in a range.
@@ -58,20 +62,18 @@ export interface Consistency {
    */
   readonly setAside: boolean;
   /**
-   * `benchmarkEv - chosenEv`, signed, null when unpriced. Not `shortfallUnits`, which is zero inside the
+   * `benchmarkEv - chosenEv`, signed, null when unpriced or not judged. Not `shortfallUnits`, which is zero inside the
    * allowance and would print 0.0 for an action 2.9 units behind folding.
    */
   readonly behindBenchmarkUnits: number | null;
-  /** Whether `behindBenchmarkUnits` fits `toleranceUnits`, which is the verdict. Null when unpriced. */
-  readonly withinAllowance: boolean | null;
   /** For an unpriced size, the priced sizes either side of it, so the refusal names a next step. */
   readonly nearestPriced: { readonly below: number | null; readonly above: number | null } | null;
 }
 
 /**
- * Every caller should pass `bigBlind`. Without it the shared rule falls back to one chip, the
- * strictest margin, while the API grades at the real big blind. A scenario caller passes its
- * `actionsSetAside` too, or the screen grades an action the API leaves out.
+ * Every caller should pass `bigBlind`. Without it the shared rule falls back to a one-chip blind, the
+ * strictest margin, while the API grades at the real one. A scenario caller passes its
+ * `actionsSetAside` and `beyondTheCount` too, or the screen grades an action the API leaves out.
  */
 export function judgeConsistency(
   report: CoachReport,
@@ -79,6 +81,7 @@ export function judgeConsistency(
   to?: number,
   bigBlind?: number,
   setAside?: readonly ScenarioAction[],
+  beyondTheCount?: readonly ScenarioAction[],
 ): Consistency {
   const verdict = judgeShared({
     report,
@@ -86,15 +89,18 @@ export function judgeConsistency(
     ...(to === undefined ? {} : { to }),
     ...(bigBlind === undefined ? {} : { bigBlind }),
     ...(setAside === undefined ? {} : { setAside }),
+    ...(beyondTheCount === undefined ? {} : { beyondTheCount }),
   });
   const chosenEv = verdict.chosen === null ? null : verdict.chosen.ev;
   const suggested = suggestedCandidate(report);
   // A reading the scenario sets aside is not offered beside the verdict, which leaves it out.
   const reading = suggested !== null && setAside?.includes(suggested.action) === true ? null : suggested;
   const benchmarkEv = action === 'fold' ? verdict.measuredBestEv : 0;
+  const judged = chosenEv !== null && verdict.pricing === 'priced';
 
   return {
     consistent: verdict.consistent,
+    close: verdict.close,
     chosenEv,
     reading:
       reading === null
@@ -107,10 +113,10 @@ export function judgeConsistency(
     toleranceUnits: verdict.marginUnits,
     shortfallUnits: verdict.shortfallUnits,
     benchmarkEv,
+    benchmarkAction: benchmarkEv > 0 && verdict.measuredBest !== null ? verdict.measuredBest.action : 'fold',
     pricing: verdict.pricing,
     setAside: setAside?.includes(action) ?? false,
-    behindBenchmarkUnits: chosenEv === null ? null : benchmarkEv - chosenEv,
-    withinAllowance: chosenEv === null ? null : verdict.consistent,
+    behindBenchmarkUnits: judged ? benchmarkEv - chosenEv : null,
     nearestPriced:
       verdict.pricing === 'sizing-not-priced' && to !== undefined
         ? nearestPricedSizes(to, pricedSizesFor(report, action))

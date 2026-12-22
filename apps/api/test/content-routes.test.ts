@@ -764,13 +764,7 @@ describe('POST /content/scenarios/:id/attempt', () => {
       assert.ok(typeof report === 'object' && report !== null);
       const stored = scenarioById(scenario.id);
       assert.ok(stored !== null);
-      const outcome = consistencyOf(
-        JSON.parse(JSON.stringify(report)),
-        'fold',
-        undefined,
-        stored.bigBlind,
-        stored.actionsSetAside ?? [],
-      );
+      const outcome = consistencyOf(JSON.parse(JSON.stringify(report)), 'fold', undefined, stored);
       assert.equal(typeof outcome.consistent, 'boolean');
       assert.equal(typeof outcome.claimsOneAction, 'boolean');
       assert.ok(outcome.reasoning.length > 0);
@@ -858,6 +852,33 @@ describe('POST /content/scenarios/:id/attempt', () => {
       assert.doesNotMatch(reasoning, /supports only/);
     });
 
+    it('names the margin it used, a quarter of a big blind', async () => {
+      const { reasoning } = await attempt('fl-same-cards-under-the-gun', { action: 'call' });
+      assert.match(reasoning, /^call is not consistent/);
+      assert.match(reasoning, /more than the 2\.5 chips \(a quarter of a big blind\) this spot treats/);
+    });
+
+    it('does not judge a fold the scenario rests on something chips do not count', async () => {
+      const id = 'rk-when-survival-outweighs-chip-ev';
+      const { reasoning, analysis } = await attempt(id, { action: 'fold' });
+      assert.ok(
+        reasoning.startsWith(
+          'The chip count cannot judge this choice. In chips, calling is ahead by 4,092.8 units. This ' +
+            'scenario folds for something the app does not count: what a finishing place is worth. ',
+        ),
+        reasoning,
+      );
+      const stored = scenarioById(id);
+      assert.ok(stored !== null);
+      // `judged` is what sends NULL to `matched_expected`.
+      const { judged, consistent } = consistencyOf(analysis, 'fold', undefined, stored);
+      assert.deepEqual({ judged, consistent }, { judged: false, consistent: false });
+      const { beyondTheCount: _field, ...without } = stored;
+      const control = consistencyOf(analysis, 'fold', undefined, without);
+      assert.equal(control.judged, true, 'control: without the field the fold is judged');
+      assert.match(control.reasoning, /^fold is not consistent/);
+    });
+
     describe('leaves out an action the scenario sets aside', () => {
       const id = 'fl-board-plays-itself-river';
 
@@ -932,6 +953,32 @@ describe('the signed-in paths', () => {
   after(async () => {
     await closeSharedPool();
     if (configured) await closeDatabase(1_000);
+  });
+
+  it('stores no verdict for a fold the chip count cannot judge', databaseTest, async () => {
+    database();
+    const sql = getSql();
+    const userId = newUserId();
+    await sql`insert into prl.users (id, kind, display_name) values (${userId}, 'guest', 'Test Learner')`;
+    const app = await contentApp({ userId });
+    try {
+      const csrf = await csrfPair(app);
+      const url = '/api/v1/content/scenarios/rk-when-survival-outweighs-chip-ev/attempt';
+      for (const action of ['fold', 'call']) {
+        const response = await post(app, url, { action }, csrf);
+        assert.equal(response.status, 200);
+        assert.equal(response.body['recorded'], true);
+      }
+      const rows = await sql<{ action: string; matched_expected: boolean | null }[]>`
+        select chosen_action ->> 'type' as action, matched_expected
+          from prl.scenario_attempts where user_id = ${userId}
+      `;
+      const stored = Object.fromEntries(rows.map((row) => [row.action, row.matched_expected]));
+      assert.deepEqual(stored, { fold: null, call: true }, 'the call is the control: it is judged');
+    } finally {
+      await app.close();
+      await sql`delete from prl.users where id = ${userId}`;
+    }
   });
 
   it('records an attempt, reflects it in the lists, and counts it in progress', databaseTest, async () => {

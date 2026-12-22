@@ -89,6 +89,7 @@ const FIELD: { readonly [K in keyof Scenario]-?: Aspect | 'lesson' | 'seats' | '
   wholeRangeContinues: 'opponent response',
   assumedFoldEquity: 'opponent response',
   actionsSetAside: 'actions evaluated',
+  beyondTheCount: 'actions evaluated',
 };
 
 /** A seat field's aspect, which for the label and cards depends on whose seat it is. */

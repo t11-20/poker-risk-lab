@@ -1,24 +1,24 @@
 /**
  * The Verdict panel sets its figures at metric size and every qualifier word at body size, so a tile
- * never sets a phrase like "within the allowance of" at figure size. The words themselves do not change.
+ * never sets a phrase such as "ahead of it" at figure size.
  */
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { it } from 'node:test';
 import { scenarioById } from '@prl/content';
+import type { CoachReport } from '@prl/contracts';
 import { buildCoachReport } from '@prl/poker-math';
 import { formatSignedUnits, formatUnits } from '@prl/ui/format';
 import type { ReactElement } from 'react';
 import { declarationsOf } from '../../../packages/ui/test/support/css-math.ts';
 import { LAB_SCENARIO_ANALYSIS, LAB_SCENARIOS } from '../src/fixtures/scenarios.ts';
 import { type Consistency, judgeConsistency, type ScenarioAction } from '../src/lib/consistency.ts';
-import { fallsShort } from '../src/lib/verdict-rule.ts';
 import { coachInputFor } from './lab-coach-input.ts';
 import { importPage, markup } from './page-render.ts';
 
 const { Verdict } = await importPage<{
-  Verdict(props: { judgement: Consistency; action: ScenarioAction }): ReactElement;
+  Verdict(props: { judgement: Consistency; action: ScenarioAction; report: CoachReport }): ReactElement;
 }>('../src/components/ScenarioStage.tsx');
 
 const lab = readFileSync(new URL('../src/styles/lab.css', import.meta.url), 'utf8').replace(
@@ -50,15 +50,23 @@ function values(html: string): Value[] {
   );
 }
 
-const judgements: { label: string; judgement: Consistency; action: ScenarioAction }[] = [];
+const judgements: {
+  label: string;
+  judgement: Consistency;
+  action: ScenarioAction;
+  report: CoachReport;
+}[] = [];
 for (const scenario of LAB_SCENARIOS) {
   const report = LAB_SCENARIO_ANALYSIS[scenario.id];
   if (report === undefined) continue;
-  for (const action of ACTIONS) {
+  // Every priced size, because no unsized choice in the bundle is close.
+  const priced = report.candidates.map((row) => [row.action, row.to] as const);
+  for (const [action, to] of [...ACTIONS.map((name) => [name, undefined] as const), ...priced]) {
     judgements.push({
-      label: `${scenario.id}/${action}`,
-      judgement: judgeConsistency(report, action, undefined, scenario.bigBlind),
+      label: `${scenario.id}/${action} ${to ?? ''}`,
+      judgement: judgeConsistency(report, action, to, scenario.bigBlind),
       action,
+      report,
     });
   }
 }
@@ -76,12 +84,13 @@ judgements.push({
     setAside.actionsSetAside,
   ),
   action: 'raise',
+  report: setAsideReport,
 });
 
 it('keeps every figure at metric size and sets the words around it at body size', () => {
   const seen = { figureWithWords: 0, foldSentence: 0, notEvaluated: 0, notPriced: 0 };
-  for (const { label, judgement, action } of judgements) {
-    const html = markup(createVerdict(judgement, action));
+  for (const { label, judgement, action, report } of judgements) {
+    const html = markup(createVerdict(judgement, action, report));
     for (const value of values(html)) {
       if (value.whole) continue;
       assert.match(value.figure, FIGURE, `${label}: "${value.figure}" is set at figure size`);
@@ -104,17 +113,11 @@ function row(html: string, term: string): string | undefined {
 }
 
 it('names the chosen action’s worth, reading, benchmark, distance and allowance', () => {
-  const seen = { behind: 0, ahead: 0, level: 0, within: 0, outside: 0, moot: 0 };
+  const seen = { behind: 0, ahead: 0, level: 0, close: 0, notClose: 0 };
   const signed = (ev: number): string => formatSignedUnits(ev, { decimals: 1 });
-  for (const { label, judgement, action } of judgements) {
-    const html = markup(createVerdict(judgement, action));
-    const {
-      chosenEv,
-      reading,
-      benchmarkEv,
-      behindBenchmarkUnits: behind,
-      withinAllowance: within,
-    } = judgement;
+  for (const { label, judgement, action, report } of judgements) {
+    const html = markup(createVerdict(judgement, action, report));
+    const { chosenEv, reading, benchmarkEv, behindBenchmarkUnits: behind } = judgement;
     const worth =
       chosenEv !== null
         ? signed(chosenEv)
@@ -127,7 +130,7 @@ it('names the chosen action’s worth, reading, benchmark, distance and allowanc
       reading === null ? undefined : `${signed(reading.ev)} — ${reading.name}`,
       label,
     );
-    if (behind === null || within === null) {
+    if (behind === null) {
       for (const term of ['Judged against', 'Distance from that', 'Allowance']) {
         assert.equal(row(html, term), undefined, label);
       }
@@ -153,17 +156,11 @@ it('names the chosen action’s worth, reading, benchmark, distance and allowanc
       label,
     );
 
-    // The allowance is for falling short, so a choice level with or ahead of its benchmark has none.
-    if (!fallsShort(judgement)) {
-      assert.equal(kind === 'behind', false, `${label}: behind but no allowance`);
-      assert.equal(row(html, 'Allowance'), undefined, label);
-      seen.moot += 1;
-      continue;
-    }
-    seen[within ? 'within' : 'outside'] += 1;
+    // Every blind in this set is 20.
+    seen[judgement.close ? 'close' : 'notClose'] += 1;
     assert.equal(
       row(html, 'Allowance'),
-      `${within ? 'within' : 'outside'} the allowance of ${formatUnits(judgement.toleranceUnits)}`,
+      judgement.close ? 'Close means within 5 units, a quarter of a big blind.' : undefined,
       label,
     );
   }
@@ -176,6 +173,6 @@ it('sets the words at body size beside a metric-size figure', () => {
   assert.notEqual(declarationsOf(lab, '.prl-stage__ev-value').get('font-size'), 'var(--prl-type-body)');
 });
 
-function createVerdict(judgement: Consistency, action: ScenarioAction): ReactElement {
-  return Verdict({ judgement, action });
+function createVerdict(judgement: Consistency, action: ScenarioAction, report: CoachReport): ReactElement {
+  return Verdict({ judgement, action, report });
 }

@@ -70,6 +70,7 @@ function scenarioChunks(scenario) {
   for (const assumption of scenario.assumptions) chunks.push(assumption);
   for (const mistake of scenario.commonMistakes) chunks.push(mistake);
   for (const seat of scenario.seats) chunks.push(seat.label);
+  if (scenario.beyondTheCount !== undefined) chunks.push(scenario.beyondTheCount.reason);
   if (typeof scenario.opponentRange?.label === 'string') chunks.push(scenario.opponentRange.label);
   return chunks;
 }

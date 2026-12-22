@@ -157,8 +157,9 @@ describe('the Lab reads a bet or raise against what continues', () => {
     const flips = [
       ['fl-big-blind-option-limped-pot', 1000, '-2.5', '-17.3'],
       ['fl-flush-draw-counting-outs', 130, '21.3', '-10.4'],
+      ['fl-open-ended-straight-draw-outs', 68, '24.6', '-2.6'],
+      ['fl-open-ended-straight-draw-outs', 83, '21.5', '-7.3'],
       ['fl-open-ended-straight-draw-outs', 115, '14.9', '-17.4'],
-      ['fl-gutshot-facing-turn-bet', 120, '-4.0', '-89.5'],
       ['fl-overcards-dirty-outs', 80, '0.9', '-49.8'],
       ['fl-overcards-dirty-outs', 85, '-1.5', '-53.4'],
     ];
