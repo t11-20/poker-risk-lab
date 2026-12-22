@@ -524,11 +524,10 @@ function previousDealt(from: number, maxSeats: number, dealt: readonly number[])
 /**
  * The engine opens preflop at `firstToActPreflopFor`, which is invertible, so the first action row
  * names the big blind without reference to a possibly dead button. An ante can take a whole stack and
- * so skip a seat, and the pot check misses some of those hands, so that case is refused here.
+ * so skip that seat. The forced pot then fits neither candidate, and `openReplay` refuses the hand.
  */
 function recoverBigBlindSeat(
   hand: HandRow,
-  seats: readonly ReviewSeat[],
   config: TableConfigFields,
   dealt: readonly number[],
   opener: HandActionRow,
@@ -538,9 +537,7 @@ function recoverBigBlindSeat(
     if (!dealt.includes(hand.button_seat)) return null;
     return dealt.find((seat) => seat !== hand.button_seat) ?? null;
   }
-  const bigBlindSeat = previousDealt(opener.seat, config.maxSeats, dealt);
-  const stack = seats.find((seat) => seat.seat === bigBlindSeat)?.startingStack ?? 0;
-  return stack > config.ante ? bigBlindSeat : null;
+  return previousDealt(opener.seat, config.maxSeats, dealt);
 }
 
 /**
@@ -608,8 +605,7 @@ function potTotal(state: ReplayState): number {
  * Opens the replay with the blinds the hand actually had. The first action names the big blind, and
  * the engine's pot before it decides between a live small blind and a dead one, the only two the
  * dead-button rule allows. Both candidates use the same `openTally`.
- * When neither matches, the first is returned anyway, so the pot cross-check refuses every decision
- * with a precise reason. `null` means there is no anchor at all.
+ * `null` when neither matches or there is no anchor, so no replay ever starts from a wrong pot.
  */
 function openReplay(
   hand: HandRow,
@@ -627,7 +623,7 @@ function openReplay(
   // decisions to analyse.
   const opener = actions[0];
   if (opener === undefined || opener.street !== 'preflop') return null;
-  const bigBlindSeat = recoverBigBlindSeat(hand, seats, config, dealt, opener);
+  const bigBlindSeat = recoverBigBlindSeat(hand, config, dealt, opener);
   if (bigBlindSeat === null) return null;
   const postedByForcedBets = opener.pot_after - opener.amount_paid;
 
@@ -639,7 +635,7 @@ function openReplay(
   const candidates = smallBlindCandidates.map((smallBlindSeat) =>
     openTally(hand, seats, config, dealt, { smallBlindSeat, bigBlindSeat }),
   );
-  return candidates.find((state) => potTotal(state) === postedByForcedBets) ?? candidates[0] ?? null;
+  return candidates.find((state) => potTotal(state) === postedByForcedBets) ?? null;
 }
 
 /** Null unless the blinds explain the first recorded pot exactly. Read before any decision moves the state. */
@@ -1173,7 +1169,8 @@ function viewAtDecision(context: {
 
 function seatViewAt(seat: ReviewSeat, state: ReplayState, buttonSeat: number, actingSeat: number): SeatView {
   const tallied = state.seats.get(seat.seat);
-  const cards = seat.visibleCards;
+  // Other seats' cards were shown only at the end, so no earlier decision may carry them.
+  const cards = seat.seat === actingSeat ? seat.visibleCards : null;
   return {
     seat: seat.seat as SeatIndex,
     playerId: seat.userId ?? `seat-${seat.seat}`,
