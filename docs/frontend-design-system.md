@@ -169,7 +169,7 @@ Panel surfaces are `.prl-panel` and `.prl-panel--inset`. The 4.0 edge and
 veil tokens are gone, with the navy table and the old card tokens, now that the table is flat too.
 
 A panel has one heading, its title. No number and no small label sits beside it. Numbers stay where the
-order matters: lessons, takeaways, the quiz position and the streets of a hand.
+order matters: lessons, the quiz position and the streets of a hand.
 
 **Removed, and why.** The 4.0 system built depth from translucent "glass" panes over a tinted page
 wash, a five-level elevation ladder of double shadows, lit top hairlines, gradient sheens on
@@ -188,7 +188,7 @@ every tint, a halo beside every shadow, the wash composited into every contrast 
 | `.prl-callout` and its four tones, `.prl-suggestion`, `.prl-uncertainty`, `.prl-error`, `.prl-stage__chosen`, `.prl-learn-scenario`, `.prl-term__panel`, `.prl-learn-quiz__explanation`, `.prl-learn-quiz__verdict`, the quiz's numeric error, `.prl-learn-entry[data-start]`, `.prl-lab-card__state`, `.prl-legal-flag`, `.prl-play__join`/`__invite`, `.prl-legend-disclaimers`, `.prl-source-note`, `.prl-gate__caveat` | coloured or grey 2–4px left-edge bar | a full hairline box; the tone is carried by the marker word (semibold, muted and medium on a note), its glyph, and red/amber only for warning and misconception. A note uses the decorative line, not the strong edge |
 | `.prl-legend-decision[data-actor]` | accent bar for yours, grey for the model's | a full accent edge on yours, which the page's own copy describes |
 | `.prl-timeline__street` | accent rail | 1px `--prl-line-strong` rail |
-| `.prl-lab-card`, `.prl-legend-card`, `.prl-learn-entry`, `.prl-timeline__marker` hover | lift (`translateY`) plus a bigger shadow | a surface step and a stronger edge |
+| `.prl-lab-card`, `.prl-legend-card`, `.prl-learn-entry`, `.prl-timeline__marker` hover | lift (`translateY`) plus a bigger shadow | a surface step and a stronger edge; a lesson row has no edge, so the step alone |
 | `Callout` "Insight", `TraitBars` "Signature axis" | `◆` glyph | the word alone |
 | header nav and Play button | coloured suit marks | none (see §2.2) |
 
@@ -910,7 +910,7 @@ on the pixel shown here, and at 200% text a 1440px window takes the 720px layout
 Two narrower ranges exist for large text. Below `20em` (a window under 320px at the default size, under
 640px at 200%):
 
-- **Paired items stack.** A lesson card's number goes above its text, an assumption's index above its
+- **Paired items stack.** A lesson row's number goes above its text, an assumption's index above its
   sentence, a quiz radio above its answer and a Legends sigil above the names. The glossary's related
   terms, the Legends contrast list, the home spot figures and the review summary take one track. The
   equity readout's figures go under the name, on `/play` as in the Coach, and a side pot's seats go
