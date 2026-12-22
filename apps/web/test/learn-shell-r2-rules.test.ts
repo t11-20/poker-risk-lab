@@ -1,5 +1,5 @@
 /**
- * Learn, legal, home, /checks and menu layout from the second screenshot audit, held as the rules that fixed
+ * Learn, legal, /checks and menu layout from the second screenshot audit, held as the rules that fixed
  * it. Nothing here overlaps or clips, so `test:layout` passes the old layouts too.
  */
 
@@ -330,31 +330,6 @@ describe('a disclosure row', () => {
       /^(?:CanvasText|ButtonText)$/u,
     );
     assert.equal(declared(rule(components, marker, FORCED), 'forced-color-adjust'), 'none');
-  });
-});
-
-describe('home’s three ways in from 600 to 899px', () => {
-  const band = '(37.5em <= width < 56.25em)';
-  const home = style('home.css');
-
-  // One column with a 2px rule twice as wide as its text; the title now takes the left track.
-  it('sets the title beside the rest, spanning every row the way has', () => {
-    const way = rule(home, '.prl-home__way', band);
-    assert.equal(declared(way, 'display'), 'grid');
-    assert.match(declared(way, 'grid-template-columns'), /^minmax\(0, \d+rem\) minmax\(0, 1fr\)$/u);
-    assert.equal(rule(home, '.prl-home__way').has('grid-template-columns'), false, 'only in the band');
-    const children = /<li className="prl-home__way"[^>]*>([\s\S]*?)\n {12}<\/li>/u.exec(
-      read('app', 'page.tsx'),
-    )?.[1];
-    assert.ok(children !== undefined, 'no way item in page.tsx');
-    const count = [...children.matchAll(/^ {14}<[a-z]/gmu)].length;
-    const title = rule(home, '.prl-home__way-title', band);
-    assert.equal(declared(title, 'grid-row'), `1 / span ${String(count)}`);
-    assert.equal(declared(title, 'align-self'), 'start');
-    assert.equal(
-      declared(rule(home, '.prl-home__way > :not(.prl-home__way-title)', band), 'grid-column'),
-      '2',
-    );
   });
 });
 

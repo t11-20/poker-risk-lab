@@ -821,26 +821,6 @@ Five destinations, in learning order, with the numbered-system motif:
 * The **units badge** is permanent in the header, always reading `1,000 UNITS` with an
   accessible description that they are free and valueless. Never a currency symbol.
 
-### 9.1 The process spine
-
-The reference tells a process story; ours is the educational loop, and it appears as a
-numbered spine on the home page and as a breadcrumb inside a hand:
-
-```
-01 LEARN → 02 CALCULATE → 03 DECIDE → 04 REVIEW
-```
-
-It is a **loop**, and the copy says so: step 04 leads back to 01. A linear four-step graphic
-implies you are finished at the end, which is exactly the belief the review step exists to
-correct.
-
-The connector is a border on the **list**, not on each step, so it is one continuous hairline
-rather than four segments with gaps. Each step meets it with a short accent tick; the current
-step's tick is longer *and* its label goes accent, so the state is never carried by colour
-alone. There are no arrow glyphs: `content: "→"` in a pseudo-element is announced by some
-screen readers as "right arrow" between every step, and the ordered list plus the numerals
-already carry the ordering.
-
 ### 9.2 The app-shell tokens
 
 §11 rule 1 forbids one-off values, so the numbers §9 states in prose are declared as tokens. They
@@ -912,7 +892,7 @@ Two narrower ranges exist for large text. Below `20em` (a window under 320px at 
 
 - **Paired items stack.** A lesson row's number goes above its text, an assumption's index above its
   sentence, a quiz radio above its answer and a Legends sigil above the names. The glossary's related
-  terms, the Legends contrast list, the home spot figures and the review summary take one track. The
+  terms, the Legends contrast list, the home hand's two buttons and the review summary take one track. The
   equity readout's figures go under the name, on `/play` as in the Coach, and a side pot's seats go
   under its amount.
 - **Each seat at the table takes a row.** The field is one track, and the seats and the board keep the

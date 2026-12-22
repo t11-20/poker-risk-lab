@@ -1,5 +1,5 @@
 /**
- * Tablet-width defects on Learn, home, /checks and the 404, held as the rules that fixed them. Each was
+ * Tablet-width defects on Learn, /checks and the 404, held as the rules that fixed them. Each was
  * measured in Chrome at 600-1280px; `test:layout` sees none of them, since nothing overlaps or clips.
  */
 
@@ -135,10 +135,6 @@ describe('the calculator inputs never leave one alone on a row', () => {
     }
     assert.deepEqual(across.map((step) => `${step.inputs}:${step.columns}`).sort(), ['3:3', '4:2', '4:4']);
   });
-});
-
-it('the home example ends its two figures on one line when only one label wraps', () => {
-  assert.equal(declared(rule(style('home.css'), '.prl-spot__figures'), 'align-items'), 'end');
 });
 
 describe('/checks', () => {

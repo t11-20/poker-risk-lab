@@ -292,7 +292,7 @@ function ActionHelp(props: {
       <ul className="prl-action-help__list">
         <li>
           <strong>Fold</strong>
-          {': give up this hand. Chips you have already put in stay in the pot.'}
+          {': give up this hand. Chips already in the pot stay there.'}
         </li>
         {canCheck ? (
           <li>

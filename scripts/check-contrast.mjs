@@ -591,6 +591,8 @@ export const PAINTED_ROUTES = [
   '/play?state=decision',
   '/play?state=complete',
   '/lab',
+  // A filter is on, so the filter panel is open.
+  '/lab?difficulty=intro',
   '/lab/fl-same-cards-under-the-gun',
   '/lab/spots',
   '/lab/spots/edit?from=fl-same-cards-under-the-gun',

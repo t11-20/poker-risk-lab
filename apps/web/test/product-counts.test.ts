@@ -18,9 +18,7 @@ import { LEARN_QUIZZES } from '../src/fixtures/learn-quizzes.ts';
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const read = (...parts: readonly string[]): string => readFileSync(join(SRC, ...parts), 'utf8');
 
-const HOME = read('app', 'page.tsx');
 const LEARN = read('app', 'learn', 'page.tsx');
-// The evidence list and its counts moved off the home page to `/checks` in the 4.0 re-identity.
 const CHECKS = read('lib', 'checks.ts');
 
 interface StatedCount {
@@ -35,33 +33,6 @@ const stats = contentStats();
 const bundle = content();
 
 const STATED_COUNTS: readonly StatedCount[] = [
-  {
-    where: 'home page — lessons and topics',
-    page: HOME,
-    phrase: (n) => `${n} lessons across`,
-    computed: () => stats.lessons,
-  },
-  {
-    // The topics the lessons span. `topicsCovered` also counts the Lab's scenarios, which gave 11
-    // beside a /learn index showing 10.
-    where: 'home page — topics the lessons cover',
-    page: HOME,
-    phrase: (n) => `lessons across ${n} topics`,
-    computed: () => new Set(bundle.lessons.map((lesson) => lesson.topic)).size,
-  },
-  {
-    where: 'home page — glossary size',
-    page: HOME,
-    phrase: (n) => `A glossary of ${n} terms`,
-    computed: () => stats.glossaryTerms,
-  },
-  {
-    where: 'home page — scenario count',
-    page: HOME,
-    // The home bullet names the count. `/checks` still says every scenario carries a claim.
-    phrase: (n) => `${n} scenarios`,
-    computed: () => stats.scenarios,
-  },
   {
     where: '/checks — every scenario carries a claim',
     page: CHECKS,
@@ -114,7 +85,7 @@ describe('the counts the product prints about itself', () => {
       [],
       `product counts that no longer match the bundle:\n  - ${problems.join('\n  - ')}`,
     );
-    assert.ok(STATED_COUNTS.length >= 6, 'the registry must cover the counts the page actually prints');
+    assert.ok(STATED_COUNTS.length >= 2, 'the registry must cover the counts the page actually prints');
   });
 
   it('match it where the page spells them out in words', () => {

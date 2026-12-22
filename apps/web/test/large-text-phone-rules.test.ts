@@ -142,10 +142,16 @@ describe('the home hand example at 360px with 200% text', () => {
     assert.ok(declares(unconditional(home), '.prl-spot__cards', 'flex-wrap', 'wrap'));
   });
 
-  // Side by side, "25.0%" broke one digit a line.
-  it('stacks the two figures', () => {
+  // Side by side, each button had about 39px inside its padding for "Call 40".
+  it('stacks the two choices', () => {
     const phone = blocks(home, PHONE_AT_200).join('\n');
-    assert.ok(declares(phone, '.prl-spot__figures', 'grid-template-columns', 'minmax(0, 1fr)'));
+    assert.ok(declares(phone, '.prl-spot__options', 'grid-template-columns', 'minmax(0, 1fr)'));
+  });
+
+  it('stacks the two endings on any phone, and draws neither differently', () => {
+    const narrow = blocks(home, '@media (width < 30em)').join('\n');
+    assert.ok(declares(narrow, '.prl-spot__endings', 'grid-template-columns', 'minmax(0, 1fr)'));
+    assert.doesNotMatch(home, /prl-spot__ending(?:--|\[|:nth|:first|:last)/u);
   });
 });
 
