@@ -1,6 +1,6 @@
 # ADR 0015 — A Coach suggestion says what it stands on, and in one plain line
 
-**Status:** Accepted · **Date:** 2026-12-23
+**Status:** Proposed · **Date:** 2026-12-23
 
 ## Context
 

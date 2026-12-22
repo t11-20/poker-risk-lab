@@ -193,6 +193,10 @@ describe('where the units table stays the reading', () => {
 
   it('a call that closes the action, an all-in opponent, a call for the whole stack and the flop', () => {
     unitsAt('closes the action', spotOf(viewAfter([...folds(3), raiseTo(20), fold])));
+    const flop = viewAfter([...Array<Action>(5).fill(call), { type: 'check' }, { type: 'bet', to: 20 }]);
+    assert.equal(flop.street, 'flop');
+    assert.ok(flop.seats.filter((seat) => seat.status === 'active').length > 2, 'somebody acts after hero');
+    unitsAt('a flop bet with players behind', spotOf(flop));
     const shortFirst = [1_000, 1_000, 1_000, 60, 1_000, 1_000];
     unitsAt('an opponent all in', spotOf(viewAfter([raiseTo(60)], shortFirst)));
     const shortHero = [1_000, 1_000, 1_000, 1_000, 60, 1_000];
