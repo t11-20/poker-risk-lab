@@ -94,12 +94,7 @@ describe('"This sitting"', () => {
       /a block called <strong>This sitting<\/strong>/u,
     );
     const row = /prl-footer__sitting-row">([\s\S]*?)role="status"/u.exec(sitting)?.[1] ?? '';
-    const parts = [
-      '>This sitting<',
-      '{`Open for $',
-      'Remind me after',
-      'Hide this',
-    ];
+    const parts = ['>This sitting<', '{`Open for $', 'Remind me after', 'Hide this'];
     const places = parts.map((part) => row.indexOf(part));
     assert.ok(
       places.every((place, index) => place >= 0 && place > (places[index - 1] ?? -1)),
