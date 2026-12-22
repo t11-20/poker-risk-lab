@@ -2819,6 +2819,58 @@ p.prl-seat__status {
   color: var(--prl-text);
 }
 
+/* HandRankings */
+
+.prl-hand-rankings__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: var(--prl-space-3) var(--prl-space-6);
+  margin: 0;
+  padding: var(--prl-space-3) 0 var(--prl-space-5);
+  list-style: none;
+}
+
+.prl-hand-rankings__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--prl-space-3) var(--prl-space-5);
+  padding: var(--prl-space-3) var(--prl-space-4);
+  border: 1px solid var(--prl-line);
+  border-radius: var(--prl-radius-2);
+}
+
+.prl-hand-rankings__row[data-held="true"] {
+  border-color: var(--prl-accent-text);
+  background-color: var(--prl-surface-inset);
+}
+
+.prl-hand-rankings__text {
+  display: grid;
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.prl-hand-rankings__held {
+  color: var(--prl-accent-text);
+  font-weight: var(--prl-weight-semibold);
+}
+
+/* The cards share one row and shrink with it, so enlarged text cannot push the fifth off a phone. */
+.prl-hand-rankings__cards {
+  display: flex;
+  flex: 0 1 calc(5 * var(--prl-space-9) + 4 * var(--prl-space-1));
+  gap: var(--prl-space-1);
+  min-width: 0;
+}
+
+.prl-hand-rankings__cards > * {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+
 /* CoachPanel */
 
 /** Always visible: equity with method, pot odds, the suggestion and the assumptions. */

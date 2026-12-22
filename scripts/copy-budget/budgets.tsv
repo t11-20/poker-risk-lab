@@ -257,6 +257,7 @@ page/packages/ui/src/components/CoachJumpBar.tsx	4	0
 page/packages/ui/src/components/CoachPanel.tsx	976	5
 page/packages/ui/src/components/EquityBar.tsx	4	0
 page/packages/ui/src/components/HandGlance.tsx	4	0
+page/packages/ui/src/components/HandRankings.tsx	6	0
 page/packages/ui/src/components/Metric.tsx	2	0
 page/packages/ui/src/components/PlayingCard.tsx	4	0
 page/packages/ui/src/components/PokerTable.tsx	40	0
@@ -269,6 +270,7 @@ page/packages/ui/src/components/TurnTimer.tsx	4	0
 page/packages/ui/src/components/UncertaintyNote.tsx	98	0
 page/packages/ui/src/components/UnitsBadge.tsx	41	0
 page/packages/ui/src/format.ts	117	0
+page/packages/ui/src/hand-rankings.ts	73	0
 page/packages/ui/src/motion/reduced-motion.ts	2	0
 page/packages/ui/src/narrow-text.ts	2	0
 page/packages/ui/src/net-words.ts	4	0
