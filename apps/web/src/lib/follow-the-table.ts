@@ -180,8 +180,8 @@ export interface WatchGeometry {
 
 /** Viewport tops at a hand's end, as measured. */
 export interface ShowdownMarks {
-  /** The band's list of shown hands, or null where it is not drawn. */
-  readonly glanceTop: number | null;
+  /** The bar with the result and the buttons, or null where no list of shown hands is drawn under it. */
+  readonly barTop: number | null;
   /** Whether that list carries the pot and board itself, as on a narrow column. */
   readonly glanceHasBoard: boolean;
   /** The felt's pot and board, or null where there is no field. */
@@ -192,11 +192,12 @@ export interface ShowdownMarks {
 
 /** What `watchDelta` keeps at a showdown: `top` if it fits with the band, else at least `centreTop`. */
 export function showdownKeep(marks: ShowdownMarks): WatchGeometry['showdown'] {
-  const { glanceTop, glanceHasBoard, centreTop, revealedTops } = marks;
-  if (glanceTop !== null && glanceHasBoard) return { top: glanceTop, centreTop: glanceTop };
+  const { barTop, glanceHasBoard, centreTop, revealedTops } = marks;
+  // The list follows the bar, so keeping the bar's top never scrolls the result off to show the cards.
+  if (barTop !== null && glanceHasBoard) return { top: barTop, centreTop: barTop };
   if (centreTop === null) return undefined;
   // A short wide table lists the hands in the band, so the felt's board is kept only if both fit.
-  if (glanceTop !== null) return { top: Math.min(centreTop, glanceTop), centreTop: glanceTop };
+  if (barTop !== null) return { top: Math.min(centreTop, barTop), centreTop: barTop };
   return { centreTop, top: Math.min(centreTop, ...revealedTops) };
 }
 

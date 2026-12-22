@@ -497,6 +497,13 @@
   flex: 0 1 auto;
 }
 
+/* The hand's result is this screen's one message, so it reads as body text. A win and a loss look alike. */
+.prl-play__stage[data-state="complete"] .prl-action-bar__idle {
+  color: var(--prl-text);
+  font-size: var(--prl-type-body);
+  font-weight: var(--prl-weight-semibold);
+}
+
 .prl-play__held {
   flex: 1 1 10rem;
   align-self: center;
@@ -507,7 +514,6 @@
 
 .prl-play__showdown {
   display: none;
-  flex: 1 1 100%;
   flex-wrap: wrap;
   gap: var(--prl-space-3) var(--prl-space-5);
   min-inline-size: 0;
@@ -1098,6 +1104,7 @@
 
   /* Each is told its column, so an absent plate does not pull it into column one. */
   .prl-play__decision > .prl-action-bar,
+  .prl-play__decision > .prl-play__showdown,
   .prl-play__decision > .prl-play__decision-idle {
     grid-column: 2;
   }
