@@ -25,7 +25,7 @@ describe('"Choose again" forgets the previous verdict (REGRESSION)', () => {
   it('drops a session lookup the reset aborted, which resolves as a failure', () => {
     assert.match(
       STAGE,
-      /await fetchSession\(\{ signal: controller\.signal \}\);\s*if \(controller\.signal\.aborted\) return;/u,
+      /await writeToken\(controller\.signal\);\s*if \(controller\.signal\.aborted\) return;/u,
     );
   });
 });

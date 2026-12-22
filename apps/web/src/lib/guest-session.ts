@@ -1,0 +1,69 @@
+/**
+ * The session a write is made under. The proxy mints a guest only on a full page load, so a reader who
+ * arrived by client navigation has none, and a quiz answer, lesson read or Lab choice mints one here.
+ * Only a press reaches this, never a page view, prefetch or crawl.
+ */
+
+import type { SessionResponse } from '@prl/contracts';
+import { API_PATHS } from '@prl/contracts';
+import { apiGet, apiSend, fetchSession } from './api.ts';
+
+export interface TableSession {
+  readonly user: NonNullable<SessionResponse['user']>;
+  readonly csrfToken: string;
+}
+
+/**
+ * Reads the session, minting a guest if there is none. The anonymous read supplies the CSRF token
+ * that `POST /auth/guest` requires.
+ */
+export async function ensureSession(signal?: AbortSignal): Promise<TableSession> {
+  const options = signal === undefined ? {} : { signal };
+  const current = await apiGet<SessionResponse>(API_PATHS.session(), options);
+  if (current.user !== null && current.csrfToken !== null) {
+    return { user: current.user, csrfToken: current.csrfToken };
+  }
+  if (current.csrfToken === null) {
+    throw new Error('the session endpoint returned no CSRF token, so no mutation can be made');
+  }
+  const created = await apiSend<SessionResponse>(
+    'POST',
+    API_PATHS.guest(),
+    {},
+    {
+      ...options,
+      csrfToken: current.csrfToken,
+    },
+  );
+  if (created.user === null || created.csrfToken === null) {
+    throw new Error('the guest endpoint answered without a user');
+  }
+  return { user: created.user, csrfToken: created.csrfToken };
+}
+
+let minting: Promise<TableSession | null> | null = null;
+
+/**
+ * One mint shared by every caller, so two quick answers make one guest. It takes no signal, because
+ * one caller leaving must not cancel the mint another is waiting on. Null when minting failed.
+ */
+function sharedSession(): Promise<TableSession | null> {
+  minting ??= ensureSession()
+    .catch(() => null)
+    .finally(() => {
+      minting = null;
+    });
+  return minting;
+}
+
+/**
+ * The CSRF token for a learner's write. When no guest can be minted (offline, or rate limited) it
+ * falls back to the anonymous token, so the server still grades and the page says nothing was kept.
+ */
+export async function writeToken(signal?: AbortSignal): Promise<string | null> {
+  const session = await sharedSession();
+  if (session !== null) return session.csrfToken;
+  if (signal?.aborted === true) return null;
+  const anonymous = await fetchSession(signal === undefined ? {} : { signal });
+  return anonymous.ok ? anonymous.data.csrfToken : null;
+}

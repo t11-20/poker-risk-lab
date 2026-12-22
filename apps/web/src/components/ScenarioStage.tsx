@@ -40,7 +40,7 @@ import {
   type TableAction,
 } from '@prl/ui';
 import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
-import { API_PATHS, apiSend, fetchSession, safeFetch } from '../lib/api.ts';
+import { API_PATHS, apiSend, safeFetch } from '../lib/api.ts';
 import {
   type Consistency,
   foldAssumptionSentence,
@@ -49,6 +49,7 @@ import {
   readingSpanWords,
   type ScenarioAction,
 } from '../lib/consistency.ts';
+import { writeToken } from '../lib/guest-session.ts';
 import { decidedView } from '../lib/scenario-view.ts';
 import { verdictRuleSentence } from '../lib/verdict-rule.ts';
 import { FoldEquityControl } from './FoldEquityControl.tsx';
@@ -214,7 +215,7 @@ export function Verdict({
               ? judgement.pricing !== 'priced'
                 ? unpricedNote(judgement)
                 : 'This verdict is the one kept on your record.'
-              : 'Nothing was recorded, because this browser has no guest session to keep it on.'
+              : 'Nothing was recorded, because a guest session could not be started.'
             : server.state === 'pending'
               ? 'Checking your action. The figures below are the same rule, worked out in your browser.'
               : 'Your decision could not be sent, so nothing was recorded. Your browser worked out this verdict by the same rule.'}
@@ -318,10 +319,9 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
     const controller = new AbortController();
     setServer({ state: 'pending' });
     void (async () => {
-      const session = await fetchSession({ signal: controller.signal });
+      const token = await writeToken(controller.signal);
       // An abort resolves as a failure, and a late "unavailable" would outlive "Choose again".
       if (controller.signal.aborted) return;
-      const token = session.ok ? session.data.csrfToken : null;
       if (token === null) {
         setServer({ state: 'unavailable' });
         return;
