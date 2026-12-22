@@ -216,6 +216,21 @@ test('a scenario that says the opponent does not fold must declare that the whol
   assert.equal(mentioning(problemsFor(range), /wholeRangeContinues.*no assumption says/).length, 1);
 });
 
+test('a scenario cannot say the opponent never folds and state a fold rate above 0', () => {
+  const contradicted = (rate: number) => {
+    const draw = scenarioNamed('fl-flush-draw-counting-outs');
+    const stated = `Every raise is priced against an assumed ${rate * 100}% chance that the opponent folds.`;
+    draw['assumptions'] = [...(draw['assumptions'] as string[]), stated];
+    draw['assumedFoldEquity'] = rate;
+    return problemsFor(draw);
+  };
+  assert.deepEqual(contradicted(0.35), [
+    'scenarios[0].assumedFoldEquity: is 0.35, but wholeRangeContinues says the opponent never folds; ' +
+      'keep one of the two',
+  ]);
+  assert.deepEqual(contradicted(0), [], 'control: a rate of 0 says the same thing twice');
+});
+
 test('a scenario that sets actions aside says so in an assumption, in one fixed form', () => {
   const setAsideProblems = (scenario: RawScenario) => mentioning(problemsFor(scenario), /actionsSetAside/);
   const river = scenarioNamed('fl-board-plays-itself-river');
@@ -239,6 +254,16 @@ test('a scenario that sets actions aside says so in an assumption, in one fixed 
   const malformed = structuredClone(river);
   malformed['assumptions'] = 'x';
   assert.deepEqual(setAsideProblems(malformed), [], 'a malformed assumptions list is reported only there');
+});
+
+test('the combo draw, which offers only calling and folding, sets raising aside', () => {
+  const draw = scenarioNamed('fl-combo-draw-already-ahead');
+  const said = draw['assumptions'] as string[];
+  assert.ok(
+    said.some((text) => /You choose between calling and folding\./.test(text)),
+    'the premise: it offers only a call and a fold',
+  );
+  assert.deepEqual(draw['actionsSetAside'], ['raise']);
 });
 
 test('a set-aside sentence in other words is refused, not guessed at', () => {

@@ -40,11 +40,15 @@ export function FoldEquityControl({ report }: { readonly report: CoachReport }):
   // Unreachable, but a refusal is never rendered as figures.
   if (repriced.kind === 'unavailable') return null;
   const equity = report.equity.heroEquity;
+  const opening =
+    repriced.analysedFoldEquity === 0
+      ? 'These rows assume the opponent never folds. Move the slider to see what a fold would change.'
+      : `The bet and raise rows assume the opponent folds ${percentText(repriced.analysedFoldEquity)} of the time. That is a guess, not a measurement. Move the slider and they update.`;
 
   return (
     <Panel title="Change the fold assumption" headingLevel={2}>
       <p className="prl-prose">
-        {`The bet and raise rows assume the opponent folds ${percentText(repriced.analysedFoldEquity)} of the time. That figure is a guess, not a measurement. Move the slider and those rows update. Your equity, roughly your chance of winning, is ${(equity * 100).toFixed(1)}%. It does not move. It depends on the cards and the opponent’s likely hands, not on folds.`}
+        {`${opening} Your equity, roughly your chance of winning, is ${(equity * 100).toFixed(1)}%. It does not depend on folds, so it does not move.`}
       </p>
 
       <div className="prl-fold-input">
@@ -99,7 +103,7 @@ export function FoldEquityControl({ report }: { readonly report: CoachReport }):
       </ul>
 
       <p className="prl-note">
-        {`The verdict above used the analysed ${analysedPercent}%, and moving the slider does not change it. The full analysis below also uses ${analysedPercent}%.`}
+        {`The verdict above and the full analysis below keep the analysed ${analysedPercent}%.`}
       </p>
     </Panel>
   );

@@ -52,7 +52,7 @@ describe('the Verdict panel names the reading, not a row the reading set aside',
   it('choosing the row the reading set aside says why its figure is higher (REGRESSION)', () => {
     for (const [id, to, reading] of [
       ['fl-small-straight-beats-trips', 950, 'Raise to 285 units'],
-      ['fl-flush-draw-counting-outs', 50, 'Call 25 units'],
+      ['fl-same-cards-under-the-gun', 20, 'Fold'],
     ] as const) {
       const { judgement, sentence } = judged(id, 'raise', to);
       assert.ok((judgement.chosenEv ?? 0) > (judgement.reading?.ev ?? 0), `${id}: the premise`);

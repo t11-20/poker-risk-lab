@@ -1,7 +1,7 @@
 /**
  * The fold-frequency summary sits under the Verdict panel, which names the Coach's reading. Naming only
  * the table's highest row puts a second answer beside it, as on `fl-combo-draw-already-ahead`: Raise to
- * 975 at +566.5 next to the reading's 175 at +155.2. Driven with the reports the API builds.
+ * 975 at +820.4 next to the reading's 175 at +187.7. Driven with the reports the API builds.
  */
 
 import assert from 'node:assert/strict';
@@ -38,8 +38,8 @@ describe('the fold-frequency summary names the Coach’s reading', () => {
     assert.ok(report !== undefined, 'fl-combo-draw-already-ahead is no longer in the bundle');
     assert.equal(
       summaryAt(report, Number.NaN),
-      'At the analysed 35%, the Coach’s reading stands on Raise to 175 units, worth +155.2 units. The ' +
-        'highest row, Raise to 975 units, all in, worth +566.5 units, is one the reading sets aside, ' +
+      'At the analysed 0%, the Coach’s reading stands on Raise to 175 units, worth +187.7 units. The ' +
+        'highest row, Raise to 975 units, all in, worth +820.4 units, is one the reading sets aside, ' +
         'and the Coach says why.',
     );
   });
@@ -69,20 +69,17 @@ describe('the fold-frequency summary names the Coach’s reading', () => {
         }
       }
     }
-    // The control is offered where one fold rate prices every size: four preflop scenarios and the five
-    // that say the opponent does not fold. All but the gutshot's fold set a higher row aside.
+    // The control is offered where one fold rate prices every size: three other preflop scenarios and
+    // the six that say the opponent does not fold. Of those six only the combo draw sets a row aside.
     assert.equal(swept, 9, `swept ${swept} scenario(s)`);
-    assert.equal(differs, 8, `${differs} scenario(s) set a higher row aside`);
+    assert.equal(differs, 4, `${differs} scenario(s) set a higher row aside`);
   });
 
   it('control: where the reading is the highest row, the summary says so once', () => {
     const report = reports.find(([id]) => id === 'fl-gutshot-facing-turn-bet')?.[1];
     assert.ok(report !== undefined);
     const sentence = summaryAt(report, Number.NaN);
-    assert.match(
-      sentence,
-      /^At the analysed 35%, the highest row is Fold, worth .* reading stands on it\.$/u,
-    );
+    assert.match(sentence, /^At the analysed 0%, the highest row is Fold, worth .* reading stands on it\.$/u);
     assert.doesNotMatch(sentence, /sets aside/u);
   });
 });

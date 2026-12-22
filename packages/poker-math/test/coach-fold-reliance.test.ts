@@ -15,7 +15,7 @@ function spot(input: Omit<CoachInput, 'contestablePot' | 'heroCommittedThisStree
   return buildCoachReport({
     heroCommittedThisStreet: 0,
     contestablePot: input.pot,
-    wholeRangeContinues: true,
+    assumedFoldEquity: 0.35,
     ...input,
   });
 }

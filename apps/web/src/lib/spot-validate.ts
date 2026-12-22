@@ -454,7 +454,7 @@ export function validateDraft(draft: SpotDraft): Validation {
   const bigBlind = out.take('bigBlind', chips(draft.bigBlind, 'Enter the big blind.'));
   if (bigBlind === 0) out.fail('bigBlind', 'The big blind must be at least 1 chip.');
   const foldRate = out.take('foldRate', percent(draft.foldRate));
-  // The Coach reads a stated rate ahead of "never folds", so the pair would drop one without a word.
+  // The Coach refuses a fold rate beside "never folds", so the reader is told which to clear.
   if (draft.neverFolds && foldRate !== null) {
     out.fail('foldRate', 'The opponent never folds, so leave the fold rate blank.');
   }
