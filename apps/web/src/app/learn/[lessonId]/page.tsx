@@ -38,6 +38,7 @@ import {
   READABLE_LESSON_IDS,
 } from '@/lib/learn-data.ts';
 import { readerCallOptions } from '@/lib/server-session.ts';
+import { FIRST_LESSON_HREF } from '@/lib/tour.ts';
 
 interface LessonPageProps {
   readonly params: Promise<{ readonly lessonId: string }>;
@@ -119,7 +120,10 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
 
   return (
     <div className="prl-learn-lesson">
-      <header className="prl-learn-lesson__head">
+      <header
+        className="prl-learn-lesson__head"
+        data-tour={lessonHref(lesson.id) === FIRST_LESSON_HREF ? 'learn' : undefined}
+      >
         <p className="prl-learn-lesson__eyebrow">
           <Link className="prl-learn-lesson__back" href={LEARN_PATH}>
             Curriculum

@@ -160,7 +160,7 @@ page/apps/web/src/components/EntryNotice.tsx	43	0
 page/apps/web/src/components/FoldEquityControl.tsx	116	0
 page/apps/web/src/components/GlossaryBrowser.tsx	58	0
 page/apps/web/src/components/GlossaryTerm.tsx	12	0
-page/apps/web/src/components/GuidedTour.tsx	20	0
+page/apps/web/src/components/GuidedTour.tsx	14	0
 page/apps/web/src/components/HandReplay.tsx	542	2
 page/apps/web/src/components/HomeSpot.tsx	93	0
 page/apps/web/src/components/LegendCard.tsx	24	0
@@ -239,7 +239,7 @@ page/apps/web/src/lib/table-socket.ts	489	0
 page/apps/web/src/lib/table-switch.ts	16	0
 page/apps/web/src/lib/theme.ts	11	0
 page/apps/web/src/lib/tips.ts	87	0
-page/apps/web/src/lib/tour.ts	115	0
+page/apps/web/src/lib/tour.ts	352	0
 page/apps/web/src/lib/use-live-table.ts	409	1
 page/apps/web/src/lib/verdict-rule.ts	100	0
 page/packages/ui/src/bet-sizing.ts	10	0

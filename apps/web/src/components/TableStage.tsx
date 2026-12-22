@@ -257,7 +257,7 @@ function HeroReadout({ view }: HeroReadoutProps): ReactElement | null {
   if (hero === undefined || hero.holeCards === null) return null;
 
   return (
-    <div className="prl-play__hud">
+    <div className="prl-play__hud" data-tour="hole-cards">
       <CardRow cards={hero.holeCards} label="Your cards" size="md" tight />
       <dl className="prl-play__hud-stats">
         <dt className="prl-label">Stack</dt>
@@ -897,6 +897,7 @@ function CoachSheet({
     <div
       ref={sheetRef}
       className="prl-play__coach"
+      data-tour="coach"
       data-open={open ? 'true' : 'false'}
       style={style}
       onFocus={onFocusWithin}

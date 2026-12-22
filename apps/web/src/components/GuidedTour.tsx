@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * The guided tour: five steps from picking a scenario to reviewing a hand, each with a "Show me" that
- * outlines its `[data-tour]` target, going to its page first if need be. A panel fixed to the bottom of
+ * The guided tour: a few steps for the page it opened on, each with a "Show me" that outlines its
+ * target, going to its page first if need be. A panel fixed to the bottom of
  * the window, so opening it by itself moves nothing on the page, and not modal: it traps nothing, and
  * while it is open the page keeps its height as room below every scroll target and below its own end.
  * A first visit opens on the title with "Show steps" and Skip beside it, or under it when the row is too
@@ -29,8 +29,9 @@ import {
   INITIAL_TOUR_STATE,
   opensByItself,
   readTourDismissal,
+  TOUR_GUIDE_TITLES,
+  TOUR_GUIDES,
   TOUR_INSET_PROPERTY,
-  TOUR_STEPS,
   type TourStep,
   tourStep,
   tourStore,
@@ -102,7 +103,7 @@ export function GuidedTour(): ReactElement | null {
   useEffect(() => {
     if (!open || step === null || awaiting !== null || shown === 0) return;
     const root = document.documentElement;
-    const selector = `[data-tour="${step}"]`;
+    const selector = tourStep(step).target;
     const added: { node: HTMLElement | null } = { node: null };
 
     const reveal = (target: HTMLElement): void => {
@@ -148,7 +149,7 @@ export function GuidedTour(): ReactElement | null {
   };
 
   const showMe = (target: TourStep): void => {
-    if (document.querySelector(`[data-tour="${target.id}"]`) !== null) {
+    if (document.querySelector(target.target) !== null) {
       tourStore.dispatch({ type: 'show', step: target.id, awaiting: null });
       return;
     }
@@ -175,12 +176,13 @@ export function GuidedTour(): ReactElement | null {
         ? `Showing: ${current.title}.`
         : current.missing;
   const skipping = state.opener === 'first-visit';
-  const shownSteps = showSteps ? TOUR_STEPS : [];
+  const steps = TOUR_GUIDES[state.guide];
+  const shownSteps = showSteps ? steps : [];
 
   const stepList = (
     <ol className="prl-tour__steps">
       {shownSteps.map((entry) => {
-        const index = TOUR_STEPS.indexOf(entry);
+        const index = steps.indexOf(entry);
         const showing = state.step === entry.id;
         return (
           <li className="prl-tour__step" data-showing={showing ? 'true' : undefined} key={entry.id}>
@@ -215,7 +217,7 @@ export function GuidedTour(): ReactElement | null {
       tabIndex={-1}
     >
       <div className="prl-tour__head">
-        <p className="prl-tour__title">How to use Poker Risk Lab</p>
+        <p className="prl-tour__title">{TOUR_GUIDE_TITLES[state.guide]}</p>
         <div className="prl-tour__controls">
           {compact ? (
             <button

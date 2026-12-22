@@ -7,22 +7,30 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { lessonsInReadingOrder, scenarios } from '@prl/content';
 import { tipSentenceProblems } from '@prl/ui/tips';
 import { declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
+import { firstLesson } from '../src/lib/learn-curriculum.ts';
 import {
   closeTour,
   createTourStore,
+  FIRST_LESSON_HREF,
   INITIAL_TOUR_STATE,
+  INTRO_SCENARIO_HREF,
   opensByItself,
   readTourDismissal,
   rememberTourDismissal,
+  SPOT_EDITOR_HREF,
   TOUR_DISMISSED_KEY,
   TOUR_FIRST_VISIT_PATH,
+  TOUR_GUIDES,
   TOUR_INSET_PROPERTY,
   TOUR_STEPS,
   type TourAction,
+  type TourGuideId,
   type TourState,
   type TourStorage,
+  tourGuideFor,
   tourReducer,
   watchTourLayout,
 } from '../src/lib/tour.ts';
@@ -111,7 +119,10 @@ describe('it opens by itself on the Lab, at most once a page load', () => {
       { type: 'navigated', pathname: '/play' },
     ]);
     assert.equal(used.open, true);
-    const asked = run([{ type: 'open-from-button' }, { type: 'navigated', pathname: '/play' }]);
+    const asked = run([
+      { type: 'open-from-button', pathname: '/lab' },
+      { type: 'navigated', pathname: '/play' },
+    ]);
     assert.equal(asked.open, true);
   });
 
@@ -131,14 +142,18 @@ describe('it opens by itself on the Lab, at most once a page load', () => {
   it('a first visit is compact at every width, and one opened from "How to use" is not', () => {
     // The full guide covered the first row of scenarios at 834 and 1440, the page it is there to explain.
     assert.equal(run([{ type: 'open-first-visit' }]).compact, true);
-    assert.equal(run([{ type: 'open-from-button' }]).compact, false);
-    const reopened = run([{ type: 'open-first-visit' }, { type: 'close' }, { type: 'open-from-button' }]);
+    assert.equal(run([{ type: 'open-from-button', pathname: '/lab' }]).compact, false);
+    const reopened = run([
+      { type: 'open-first-visit' },
+      { type: 'close' },
+      { type: 'open-from-button', pathname: '/lab' },
+    ]);
     assert.equal(reopened.compact, false);
     assert.equal(reopened.stepsExpanded, false);
   });
 
   it('"How to use" during a compact first visit shows the steps without unmounting the toggle', () => {
-    const asked = run([{ type: 'open-first-visit' }, { type: 'open-from-button' }]);
+    const asked = run([{ type: 'open-first-visit' }, { type: 'open-from-button', pathname: '/lab' }]);
     assert.equal(asked.compact, true);
     assert.equal(asked.stepsExpanded, true);
   });
@@ -164,7 +179,7 @@ describe('it opens by itself on the Lab, at most once a page load', () => {
     // One of every action. `close` is the reset, covered above, so it is not a change while open.
     const samples = {
       'open-first-visit': { type: 'open-first-visit' },
-      'open-from-button': { type: 'open-from-button' },
+      'open-from-button': { type: 'open-from-button', pathname: '/lab' },
       close: { type: 'close' },
       'set-steps-expanded': { type: 'set-steps-expanded', expanded: true },
       show: { type: 'show', step, awaiting: '/review' },
@@ -202,7 +217,7 @@ describe('a storage that throws', () => {
   it('refuses the write quietly, so closing still closes', () => {
     assert.equal(rememberTourDismissal(blocked), false);
     assert.equal(rememberTourDismissal(refusing), false);
-    assert.equal(run([{ type: 'open-from-button' }, { type: 'close' }]).open, false);
+    assert.equal(run([{ type: 'open-from-button', pathname: '/lab' }, { type: 'close' }]).open, false);
   });
 
   it('NEGATIVE CONTROL: a reader without the try lets the exception out', () => {
@@ -213,20 +228,30 @@ describe('a storage that throws', () => {
 
 describe('skip, reopen and show', () => {
   it('reopens from "How to use" after a skip, takes focus, and offers Close rather than Skip', () => {
-    const reopened = run([{ type: 'open-first-visit' }, { type: 'close' }, { type: 'open-from-button' }]);
+    const reopened = run([
+      { type: 'open-first-visit' },
+      { type: 'close' },
+      { type: 'open-from-button', pathname: '/lab' },
+    ]);
     assert.equal(reopened.open, true);
     assert.equal(reopened.opener, 'button');
     assert.equal(reopened.focusRequest, 1);
   });
 
   it('takes focus again when "How to use" is pressed while it is already open', () => {
-    const twice = run([{ type: 'open-from-button' }, { type: 'open-from-button' }]);
+    const twice = run([
+      { type: 'open-from-button', pathname: '/lab' },
+      { type: 'open-from-button', pathname: '/lab' },
+    ]);
     assert.equal(twice.open, true);
     assert.equal(twice.focusRequest, 2);
   });
 
   it('keeps the step through the navigation "Show me" started, and drops it for any other', () => {
-    const going = run([{ type: 'open-from-button' }, { type: 'show', step: 'review', awaiting: '/review' }]);
+    const going = run([
+      { type: 'open-from-button', pathname: '/lab' },
+      { type: 'show', step: 'review', awaiting: '/review' },
+    ]);
     assert.equal(run([{ type: 'navigated', pathname: '/review' }], going).step, 'review');
     assert.equal(run([{ type: 'navigated', pathname: '/review' }], going).awaiting, null);
     assert.equal(run([{ type: 'navigated', pathname: '/learn' }], going).step, null);
@@ -259,12 +284,56 @@ describe('skip, reopen and show', () => {
 });
 
 describe('the steps', () => {
-  it('are three to five, in the order the owner named', () => {
-    assert.ok(TOUR_STEPS.length >= 3 && TOUR_STEPS.length <= 5);
-    assert.deepEqual(
-      TOUR_STEPS.map((step) => step.id),
-      ['pick-scenario', 'hand-board', 'run', 'result', 'review'],
+  it('give each page its own guide, in the order the owner named', () => {
+    const ids = (guide: TourGuideId): string[] => TOUR_GUIDES[guide].map((step) => step.id);
+    assert.deepEqual(ids('path'), ['learn', 'try', 'play', 'review']);
+    assert.deepEqual(ids('table'), ['hole-cards', 'board', 'price', 'actions', 'coach']);
+    assert.deepEqual(ids('lab-index'), ['pick-scenario', 'situation', 'choose', 'why']);
+    assert.deepEqual(ids('lab'), ['situation', 'choose', 'why']);
+    assert.deepEqual(ids('spot-editor'), ['hand-board', 'run', 'result']);
+    for (const steps of Object.values(TOUR_GUIDES)) assert.ok(steps.length >= 3 && steps.length <= 5);
+  });
+
+  it('picks the guide from the page', () => {
+    const cases: Record<string, TourGuideId> = {
+      '/': 'path',
+      '/learn': 'path',
+      '/learn/pot-odds': 'path',
+      '/review': 'path',
+      '/record': 'path',
+      '/play': 'table',
+      '/lab': 'lab-index',
+      '/lab/fl-same-cards-under-the-gun': 'lab',
+      '/lab/spots': 'lab',
+      '/lab/spots/edit': 'spot-editor',
+      '/laboratory': 'path',
+    };
+    for (const [path, guide] of Object.entries(cases)) assert.equal(tourGuideFor(path), guide, path);
+    assert.equal(tourGuideFor(SPOT_EDITOR_HREF), 'spot-editor');
+  });
+
+  it('opens on the guide for its page, keeps it through "Show me", and follows the reader elsewhere', () => {
+    assert.equal(run([{ type: 'open-first-visit' }]).guide, 'lab-index');
+    const home = run([{ type: 'open-from-button', pathname: '/' }]);
+    assert.equal(home.guide, 'path');
+    const going = run([{ type: 'show', step: 'try', awaiting: INTRO_SCENARIO_HREF }], home);
+    const arrived = run([{ type: 'navigated', pathname: INTRO_SCENARIO_HREF }], going);
+    assert.equal(arrived.guide, 'path', 'a "Show me" trip keeps the steps it was shown from');
+    assert.equal(arrived.step, 'try');
+    assert.equal(run([{ type: 'navigated', pathname: '/play' }], arrived).guide, 'table');
+    assert.equal(run([{ type: 'open-from-button', pathname: '/play' }], home).guide, 'path');
+    assert.equal(
+      run([{ type: 'close' }, { type: 'open-from-button', pathname: '/play' }], home).guide,
+      'table',
     );
+  });
+
+  it('send the path to lesson 1 and to an Intro scenario', () => {
+    const first = firstLesson(lessonsInReadingOrder());
+    assert.ok(first !== null);
+    assert.equal(FIRST_LESSON_HREF, `/learn/${first.id}`);
+    const intro = scenarios().find((scenario) => `/lab/${scenario.id}` === INTRO_SCENARIO_HREF);
+    assert.equal(intro?.difficulty, 'intro', `${INTRO_SCENARIO_HREF} is not an Intro scenario`);
   });
 
   for (const step of TOUR_STEPS) {
@@ -274,13 +343,12 @@ describe('the steps', () => {
     });
   }
 
-  it('each has an outline rule, so a shown part is marked', () => {
+  it('each has an outline rule on its own target, so a shown part is marked', () => {
     const css = read('../src/styles/tour.css');
+    assert.ok(TOUR_STEPS.length >= 15, `only ${TOUR_STEPS.length} step(s) read`);
     for (const step of TOUR_STEPS) {
-      assert.ok(
-        css.includes(`:root[data-tour-showing="${step.id}"] [data-tour="${step.id}"]`),
-        `no outline for ${step.id}`,
-      );
+      const rule = `:root[data-tour-showing="${step.id}"] ${step.target}`;
+      assert.ok(css.includes(rule), `no outline for ${step.id}`);
     }
   });
 
@@ -300,9 +368,48 @@ describe('the steps', () => {
     assert.ok(hidden('width < 37\\.5em', ':nth-child(2)'), 'a second card is marked on a phone');
   });
 
-  it('marks the two targets this app owns', () => {
-    assert.match(read('../src/app/lab/page.tsx'), /data-tour="pick-scenario"/u);
-    assert.match(read('../src/app/review/page.tsx'), /data-tour="review"/u);
+  // Each target is a class or a `data-tour` mark that a page draws, so a rename there fails here.
+  it('finds every target in the source of the page that draws it', () => {
+    const where: Record<string, readonly string[]> = {
+      '[data-tour="pick-scenario"]': ['../src/app/lab/page.tsx'],
+      '[data-tour="review"]': ['../src/app/review/page.tsx'],
+      '[data-tour="learn"]': ['../src/app/learn/page.tsx', '../src/app/learn/[lessonId]/page.tsx'],
+      '[data-tour="hole-cards"]': ['../src/components/TableStage.tsx'],
+      '[data-tour="coach"]': ['../src/components/TableStage.tsx'],
+      '[data-tour="hand-board"]': ['../src/components/SpotEditor.tsx'],
+      '[data-tour="run"]': ['../src/components/SpotEditor.tsx'],
+      '[data-tour="result"]': ['../src/components/SpotEditor.tsx'],
+      '.prl-play__controls': ['../src/app/play/LiveTable.tsx'],
+      '.prl-play': ['../src/app/play/page.tsx'],
+      '.prl-table__board': ['../../../packages/ui/src/components/PokerTable.tsx'],
+      '.prl-table': ['../../../packages/ui/src/components/PokerTable.tsx'],
+      '.prl-action-bar__price': ['../../../packages/ui/src/components/ActionBar.tsx'],
+      '.prl-action-bar__actions': ['../../../packages/ui/src/components/ActionBar.tsx'],
+      '.prl-stage__spot': ['../src/components/ScenarioStage.tsx'],
+      '.prl-stage__reveal': ['../src/components/ScenarioStage.tsx'],
+      '.prl-stage__half': ['../src/components/ScenarioStage.tsx'],
+      '.prl-stage': ['../src/components/ScenarioStage.tsx'],
+    };
+    const marks = (selector: string): string[] =>
+      [...selector.matchAll(/\[data-tour="[a-z-]+"\]|\.prl-[a-z_-]+/gu)].map((match) => match[0]);
+    let checked = 0;
+    for (const step of TOUR_STEPS) {
+      for (const mark of marks(step.target)) {
+        const files = where[mark];
+        assert.ok(files !== undefined, `${step.id}: no source listed for ${mark}`);
+        for (const file of files) {
+          const source = read(file);
+          const value = /^\[data-tour="([a-z-]+)"\]$/u.exec(mark)?.[1];
+          const found =
+            value === undefined
+              ? new RegExp(`["'\` ]${mark.slice(1)}["'\` ]`, 'u').test(source)
+              : source.includes(`data-tour="${value}"`) || source.includes(`? '${value}' : undefined`);
+          assert.ok(found, `${step.id}: ${mark} is not in ${file}`);
+          checked += 1;
+        }
+      }
+    }
+    assert.ok(checked >= 20, `only ${checked} target(s) checked`);
   });
 });
 

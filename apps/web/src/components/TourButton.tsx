@@ -7,6 +7,7 @@
  */
 
 import { cx } from '@prl/ui';
+import { usePathname } from 'next/navigation';
 import type { ReactElement } from 'react';
 import { tourStore } from '@/lib/tour.ts';
 
@@ -17,13 +18,14 @@ export interface TourButtonProps {
 }
 
 export function TourButton({ className, beforeOpen }: TourButtonProps): ReactElement {
+  const pathname = usePathname();
   return (
     <button
       className={cx('prl-tour-button', className)}
       data-tour-opener=""
       onClick={() => {
         beforeOpen?.();
-        tourStore.dispatch({ type: 'open-from-button' });
+        tourStore.dispatch({ type: 'open-from-button', pathname });
       }}
       type="button"
     >
