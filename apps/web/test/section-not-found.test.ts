@@ -28,8 +28,8 @@ for (const { name, route, params, query, href, crumb, label, response } of [
     route: 'learn/[lessonId]',
     params: { lessonId: 'missing-lesson' },
     href: '/learn',
-    crumb: 'Curriculum',
-    label: 'Back to the curriculum',
+    crumb: 'Lessons',
+    label: 'Back to the lessons',
   },
   {
     name: 'missing Lab scenario',

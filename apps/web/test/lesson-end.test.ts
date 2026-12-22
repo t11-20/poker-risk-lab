@@ -80,14 +80,14 @@ it('says the words used in one line of glossary links', async () => {
   }
 });
 
-it('leaves out the quiz, the words or Next where the lesson has none', async () => {
+it('leaves out the quiz or the words where there are none, and ends the last lesson in the Lab', async () => {
   const bare = await renderEnd({ ...potOdds, quiz: null, glossary: [] });
   assert.doesNotMatch(bare, /prl-panel|Words used/u);
   assert.match(bare, />Mark as read</u);
 
   const lastId = lessonsInReadingOrder().at(-1)?.id ?? '';
   const last = await renderEnd({ ...potOdds, lesson: { ...potOdds.lesson, id: lastId } }, lastId);
-  assert.doesNotMatch(last, />Next: /u);
+  assert.match(last, /href="\/lab">Next: Practise in the Lab<\/a>/u);
   assert.match(last, />Mark as read</u);
 });
 

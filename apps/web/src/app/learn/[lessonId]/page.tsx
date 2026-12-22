@@ -45,7 +45,7 @@ interface LessonPageProps {
 }
 
 const LESSON_NOT_FOUND = 'Lesson not found';
-const CURRICULUM_BACK = { href: LEARN_PATH, crumb: 'Curriculum', label: 'Back to the curriculum' };
+const LESSONS_BACK = { href: LEARN_PATH, crumb: 'Lessons', label: 'Back to the lessons' };
 
 /** One load per request for the title and the page, so they cannot disagree about what loaded. */
 const loadLessonOnce = cache(loadLesson);
@@ -65,7 +65,7 @@ export async function generateMetadata({ params }: LessonPageProps): Promise<Met
 
 function UnavailableLesson({ lessonId }: { readonly lessonId: string }): ReactElement {
   const summary = lessonSummaryFixture(lessonId);
-  if (summary === null) return <NotFoundBody title={LESSON_NOT_FOUND} back={CURRICULUM_BACK} />;
+  if (summary === null) return <NotFoundBody title={LESSON_NOT_FOUND} back={LESSONS_BACK} />;
   return (
     <div className="prl-learn-lesson">
       <header className="prl-learn-lesson__head">
@@ -80,7 +80,7 @@ function UnavailableLesson({ lessonId }: { readonly lessonId: string }): ReactEl
       </Callout>
       <div className="prl-btn-row">
         <Link className="prl-btn prl-btn--secondary prl-btn--md" href={LEARN_PATH}>
-          Back to the curriculum
+          Back to the lessons
         </Link>
         <Link className="prl-btn prl-btn--ghost prl-btn--md" href={GLOSSARY_PATH}>
           Open the glossary
@@ -110,12 +110,17 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
     title: lessonSummaryFixture(id)?.title ?? id,
   }));
   const takeaways = withKeys(lesson.keyTakeaways, 'takeaway');
-  // Null on the last lesson.
+  // Null on the last lesson, which goes on to the Lab instead of ending nowhere.
   const step = nextLessonStep(
     nextLesson(lessonsInReadingOrder(), lesson.id),
     loaded.source === 'fixture' ? READABLE_LESSON_IDS : null,
   );
-  const nextStep = step?.kind === 'link' ? { href: lessonHref(step.id), title: step.title } : null;
+  const nextStep =
+    step === null
+      ? { href: '/lab', title: 'Practise in the Lab' }
+      : step.kind === 'link'
+        ? { href: lessonHref(step.id), title: step.title }
+        : null;
   const unreadableNext = step?.kind === 'unavailable' ? step.title : null;
 
   return (
@@ -126,7 +131,7 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
       >
         <p className="prl-learn-lesson__eyebrow">
           <Link className="prl-learn-lesson__back" href={LEARN_PATH}>
-            Curriculum
+            Lessons
           </Link>
           <span aria-hidden="true"> / </span>
           <span className="prl-label">{topicLabel(lesson.topic)}</span>
@@ -191,7 +196,7 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
           <div className="prl-learn-lesson__end">
             {unreadableNext === null ? null : (
               <p className="prl-note">
-                {`The next lesson, “${unreadableNext}”, needs the content service, which this page could not reach. It is in the curriculum, and it will open once the service answers.`}
+                {`The next lesson, “${unreadableNext}”, needs the content service, which this page could not reach. It will open once the service answers.`}
               </p>
             )}
             {/* After the quiz on purpose. Marking a lesson read is the learner's statement (PROD-028). */}
