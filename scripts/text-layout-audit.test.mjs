@@ -11,6 +11,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { LEARN_LESSONS } from '../apps/web/src/fixtures/learn-lessons.ts';
 import { LEGEND_PROFILE_FIXTURES } from '../apps/web/src/fixtures/legends.ts';
 import { LAB_SCENARIOS } from '../apps/web/src/fixtures/scenarios.ts';
@@ -39,8 +40,12 @@ import {
   formatFinding,
   frameSides,
   fullRunControlCountFailure,
+  HOME_ANSWER_CELLS,
+  HOME_ANSWER_CONTROL,
   headerCellsFor,
   headerViolations,
+  homeAnswerBoxes,
+  homeAnswerProblem,
   injectSheet,
   intersection,
   isRealOverlap,
@@ -54,6 +59,7 @@ import {
   nearestFrame,
   noticeGeometryProblems,
   Page,
+  PICK_HOME_FOLD,
   parseArgs,
   parseTextIndent,
   passBlocks,
@@ -2596,6 +2602,61 @@ describe('the open entry notice', () => {
     const flat = clean();
     flat.title = { top: 16, bottom: 16, height: 0 };
     assert.deepEqual(noticeGeometryProblems(flat), ['the title is out of view']);
+  });
+});
+
+describe('the answered home hand', () => {
+  const source = (path) => readFileSync(new URL(`../apps/web/src/${path}`, import.meta.url), 'utf8');
+  const pick = (opens, defaultChecked = false) => {
+    const radio = { checked: true, defaultChecked, click: () => (radio.checked = true) };
+    const shown = () => (opens === 'always' || (opens && radio.checked) ? [{}] : []);
+    const document = {
+      querySelector: (selector) => (selector === '.prl-spot__answer' ? { getClientRects: shown } : radio),
+      querySelectorAll: () => [radio],
+    };
+    return homeAnswerProblem(runInNewContext(PICK_HOME_FOLD, { document }));
+  };
+
+  it('is measured in every sweep cell, on the hyphenless phone, and at 300% text', () => {
+    const cells = HOME_ANSWER_CELLS.map(({ theme, width, scale }) => `${theme} ${width} ${scale}`);
+    for (const theme of THEMES) for (const width of WIDTHS) assert.ok(cells.includes(`${theme} ${width} 1`));
+    for (const width of LARGE_TEXT.widths) assert.ok(cells.includes(`light ${width} 2`));
+    assert.deepEqual(
+      HOME_ANSWER_CELLS.filter((cell) => cell.unhyphenated),
+      [{ theme: 'light', width: 360, scale: 2, unhyphenated: true }],
+    );
+    assert.ok(cells.includes('light 360 3') && cells.includes('light 390 3'));
+    assert.equal(cells.length, new Set(cells).size);
+  });
+
+  it('passes only when the pick is what opened the answer', () => {
+    assert.equal(pick(true), null);
+    assert.match(pick(false), /did not open/u);
+    assert.match(pick('always'), /before a choice/u);
+    assert.match(pick(true, true), /before a choice/u, 'a radio the server sent checked');
+    assert.match(homeAnswerProblem(null), /no hand/u);
+  });
+
+  it('counts only the text the answer adds', () => {
+    const boxes = [
+      { sel: 'div.prl-spot > div.prl-spot__picked > p.prl-spot__line.prl-spot__line--fold' },
+      { sel: 'ul.prl-spot__endings > li.prl-spot__ending > p.prl-spot__text' },
+      { sel: 'div.prl-spot__answer > p.prl-spot__text > strong' },
+      { sel: 'div.prl-spot__board > p.prl-spot__who' },
+    ];
+    assert.equal(homeAnswerBoxes(boxes), 2);
+  });
+
+  it('names only classes the home page still has, in its checks and in every control on it', () => {
+    const page = source('app/page.tsx') + source('components/HomeSpot.tsx');
+    const css = [
+      HOME_ANSWER_CONTROL,
+      PICK_HOME_FOLD,
+      ...CONTROLS.filter((control) => control.route === '/').map((control) => control.css),
+    ].join(' ');
+    const names = [...css.matchAll(/\.(prl-[\w-]+)/gu)].map((match) => match[1]);
+    assert.ok(names.length >= 5, 'read no class; a sweep of nothing is not a pass');
+    for (const name of names) assert.match(page, new RegExp(`[" ]${name}[" ]`, 'u'), name);
   });
 });
 

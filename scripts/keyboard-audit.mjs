@@ -645,6 +645,60 @@ export async function auditRoute(page, route) {
   }
 }
 
+/** The home hand as a keyboard reader meets it. */
+export const HOME_HAND = `(() => {
+  const painted = (name) => {
+    const found = document.querySelector('.prl-spot__' + name);
+    return found !== null && found.getClientRects().length > 0;
+  };
+  const el = document.activeElement;
+  return {
+    answer: painted('answer'),
+    fold: painted('line--fold'),
+    call: painted('line--call'),
+    focus: el === null || el === document.body ? 'body' : (el.value ?? el.textContent).trim(),
+  };
+})()`;
+
+// A reload can keep the last pick, so the radios go back to how the server sent them.
+const BEFORE_HOME_HAND = `(() => {
+  for (const radio of document.querySelectorAll('.prl-spot__radio')) radio.checked = radio.defaultChecked;
+  const link = document.querySelector('.prl-home__guardrail a');
+  link?.focus();
+  return link !== null && document.activeElement === link;
+})()`;
+
+/** Each key pressed on the home hand and what must be on screen after it. */
+export const HOME_HAND_STEPS = [
+  { key: 'Tab', want: { answer: false, fold: false, call: false, focus: 'fold' } },
+  { key: 'Space', want: { answer: true, fold: true, call: false, focus: 'fold' } },
+  { key: 'ArrowRight', want: { answer: true, fold: false, call: true, focus: 'call' } },
+  { key: 'Tab', want: { answer: true, fold: false, call: true, focus: 'How to price a call' } },
+];
+
+/** Null when the page is in the state a step wants. */
+export function homeHandVerdict(seen, want) {
+  const wrong = Object.keys(want).filter((name) => seen[name] !== want[name]);
+  if (wrong.length === 0) return null;
+  return wrong.map((name) => `${name} is ${String(seen[name])}, expected ${String(want[name])}`).join('; ');
+}
+
+export async function checkHomeHand(page, route) {
+  if (!(await page.evaluate(BEFORE_HOME_HAND))) {
+    bad(`${route.title}: hand`, 'could not focus the link before the hand');
+    return;
+  }
+  for (const { key, want } of HOME_HAND_STEPS) {
+    await page.press(key);
+    const problem = homeHandVerdict(await page.evaluate(HOME_HAND), want);
+    if (problem !== null) {
+      bad(`${route.title}: hand`, `after ${key}, ${problem}`);
+      return;
+    }
+  }
+  ok(`${route.title}: a choice opens the answer, and the next Tab reaches its link`);
+}
+
 export async function checkDisclosures(page, route) {
   const count = await page.evaluate(`document.querySelectorAll('details > summary').length`);
   if (count === 0) {
@@ -2737,7 +2791,7 @@ export function entryNoticeSkipLine(journey, routes) {
 
 // `keyboard-audit.test.mjs` asserts every route wired to `checkPokerActions` declares `actionControls`.
 export const ROUTES = [
-  { title: 'Onboarding (home)', path: '/' },
+  { title: 'Onboarding (home)', path: '/', extra: checkHomeHand },
   { title: 'Learn index', path: '/learn' },
   {
     title: 'Guided practice (lesson)',

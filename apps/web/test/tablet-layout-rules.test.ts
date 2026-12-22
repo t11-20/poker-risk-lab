@@ -1,5 +1,5 @@
 /**
- * Tablet-width defects on Learn, home, /checks and the 404, held as the rules that fixed them. Each was
+ * Tablet-width defects on Learn, /checks and the 404, held as the rules that fixed them. Each was
  * measured in Chrome at 600-1280px; `test:layout` sees none of them, since nothing overlaps or clips.
  */
 
