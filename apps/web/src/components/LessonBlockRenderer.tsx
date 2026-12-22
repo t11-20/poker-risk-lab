@@ -6,7 +6,7 @@
  */
 
 import type { GlossaryEntry, LessonBlock, LiveCalculation as LessonCalculationSpec } from '@prl/contracts';
-import { Callout, Chip, Formula, formatIndex, withKeys } from '@prl/ui';
+import { Callout, Formula, formatIndex, withKeys } from '@prl/ui';
 import Link from 'next/link';
 import type { ReactElement, ReactNode } from 'react';
 import { GlossaryTerm, type RelatedTerm } from '@/components/GlossaryTerm.tsx';
@@ -244,14 +244,8 @@ export function LessonBlockRenderer(props: LessonBlockRendererProps): ReactEleme
           <div className="prl-learn-scenario" key={key}>
             <span className="prl-label prl-learn-scenario__eyebrow">Try it in the Scenario Lab</span>
             <p className="prl-learn-scenario__prompt">{block.prompt}</p>
-            <p className="prl-learn-scenario__note">
-              Change the spot in the Lab and watch the numbers move. Nothing there is scored.
-            </p>
             <Link className="prl-btn prl-btn--secondary prl-btn--sm" href={`/lab/${block.scenarioId}`}>
               Open the scenario
-              <Chip className="prl-learn-scenario__id" mono>
-                {block.scenarioId}
-              </Chip>
             </Link>
           </div>
         );

@@ -205,22 +205,7 @@ describe('the counts the product prints about itself', () => {
         `${lesson.id}: the fixture's glossary terms are stale`,
       );
       compared += 5;
-      // `counting-outs` ends with an authored `scenarioLink` block, because no content lesson uses
-      // that variant yet. Its other blocks are still joined.
-      if (lesson.id === 'counting-outs') {
-        assert.deepEqual(
-          lesson.blocks.slice(0, real.blocks.length),
-          real.blocks,
-          `${lesson.id}: the fixture's blocks are stale ahead of its authored scenarioLink`,
-        );
-        assert.equal(
-          lesson.blocks.at(-1)?.kind,
-          'scenarioLink',
-          'the documented counting-outs exception is gone; join its blocks like the others',
-        );
-      } else {
-        assert.deepEqual(lesson.blocks, real.blocks, `${lesson.id}: the fixture's blocks are stale`);
-      }
+      assert.deepEqual(lesson.blocks, real.blocks, `${lesson.id}: the fixture's blocks are stale`);
       compared += 1;
     }
     assert.ok(compared >= 47, `only ${compared} field(s) compared; a sweep of nothing is not a pass`);

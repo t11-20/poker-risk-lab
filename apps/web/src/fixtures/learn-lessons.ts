@@ -2,9 +2,6 @@
  * The lessons with a body, chosen so that between them they exercise every `LessonBlock` variant and
  * every `LiveCalculation` kind in the contract, plus `tournament-chips-and-icm`, whose title has the
  * longest word, so `test:layout` measures the finish button at its widest. The rest appear only in the index.
- *
- * ONE BLOCK IS NOT FROM THE CONTENT PACKAGE: the `scenarioLink` at the end of `counting-outs`, pointing
- * at a real scenario id, so `LessonBlockRenderer`'s branch for that variant is reviewable.
  * Copied verbatim from `packages/content/data`, with no computed figure: see `learn-glossary.ts`.
  */
 
@@ -24,7 +21,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: "Every hand of No-Limit Hold'em runs in the same order, and every decision in this lab happens inside it.",
+        text: "Every hand of No-Limit Hold'em runs in the same order.",
       },
       {
         kind: 'prose',
@@ -71,7 +68,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Most pots end before a showdown, because everyone else folds. So winning a pot and holding the best hand are different things. A bet can win the pot without the best hand, if everyone else folds.',
+        text: 'Most pots end before a showdown, because everyone else folds. So winning a pot and holding the best hand are different things.',
       },
       {
         kind: 'heading',
@@ -102,6 +99,11 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       {
         kind: 'prose',
         text: 'If an action you expected is missing on your turn, a rule explains why, and the next lesson covers most of them.',
+      },
+      {
+        kind: 'scenarioLink',
+        scenarioId: 'fl-small-straight-beats-trips',
+        prompt: 'Find your best five cards, then decide whether to call a bet on the river.',
       },
     ],
     keyTakeaways: [
@@ -150,7 +152,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'misconception',
         title: '"Four to a flush, so every card of my suit is an out"',
-        text: 'Only if that card makes you the winner. A card that improves you to a hand that still loses is among the costliest in the deck, because you keep paying with it.',
+        text: 'Only if that card makes you the winner.',
       },
       {
         kind: 'heading',
@@ -274,8 +276,8 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'scenarioLink',
-        scenarioId: 'fl-overcards-dirty-outs',
-        prompt: 'Take the same distinction into a live spot: two overcards, only one of them clean.',
+        scenarioId: 'fl-flush-draw-counting-outs',
+        prompt: 'You have four hearts. Count your outs, then decide whether to call.',
       },
     ],
     keyTakeaways: [
@@ -406,10 +408,6 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           "A flush draw against top pair, a pair made with the board's highest card. Ask the app for the exact equity and set it beside the rule of 4. Your exact chance of winning is a little higher, partly because the turn and river can pair both your cards.",
       },
       {
-        kind: 'prose',
-        text: 'That is how to learn a shortcut: use it, check it, and learn which way it errs.',
-      },
-      {
         kind: 'heading',
         text: 'What a rough number is for',
       },
@@ -420,6 +418,11 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       {
         kind: 'prose',
         text: 'The next topic supplies the other half of the comparison: how often you must win for a call to break even.',
+      },
+      {
+        kind: 'scenarioLink',
+        scenarioId: 'eq-rule-of-four-big-draw-flop',
+        prompt: 'Use the shortcut on a big draw, and see where it reads too high.',
       },
     ],
     keyTakeaways: [
@@ -456,7 +459,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: 'Every bet you face sets a price, called the pot odds. You can work it out from the chips you can see, with no guesswork. That makes it the place to begin.',
+        text: 'Every bet you face sets a price, called the pot odds. You can work it out from the chips you can see, with no guesswork.',
       },
       {
         kind: 'heading',
@@ -513,7 +516,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Across those three, only the size of the bet changed, not your cards or the board. A bigger bet, compared with the pot, asks you to win more often. The bettor picks the size.',
+        text: 'Across those three, only the size of the bet changed, not your cards or the board. A bigger bet, compared with the pot, asks you to win more often.',
       },
       {
         kind: 'callout',
@@ -539,7 +542,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'misconception',
         title: "'I have a draw, so I have to call'",
-        text: "A draw does not oblige you to call. The price can be more than the draw is worth, however much you want the card. The opposite error is common too: folding a hand that clears a cheap price because it 'feels weak'.",
+        text: "A draw does not oblige you to call. The price can be more than the draw is worth. The opposite error is common too: folding a hand that clears a cheap price because it 'feels weak'.",
       },
       {
         kind: 'heading',
@@ -564,6 +567,11 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         tone: 'warning',
         title: 'Exact price, estimated equity',
         text: 'A break-even figure is exact: you can count the chips. An equity figure is an estimate against a range you guessed. Never state the second as precisely as the first.',
+      },
+      {
+        kind: 'scenarioLink',
+        scenarioId: 'eq-break-even-equity-and-bet-size',
+        prompt: 'A bet the size of the pot sets the price. Can your straight draw pay it?',
       },
     ],
     keyTakeaways: [
@@ -612,7 +620,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Every EV is measured against folding, which counts as zero. The chips already in the pot are not yours, so folding neither wins nor loses them. That includes chips you put in on earlier streets.',
+        text: 'Every EV is measured against folding, which counts as zero. The chips already in the pot are not yours, so folding neither wins nor loses them.',
       },
       {
         kind: 'callout',
@@ -658,7 +666,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'insight',
         title: 'EV is per decision, not per hand',
-        text: 'A hand is a chain of decisions, and each one is graded on its own. You can play the flop well and the river badly. Grade each decision on what you knew at the time, not on how the hand finished.',
+        text: 'A hand is a chain of decisions, and each one is graded on its own. Grade each decision on what you knew at the time, not on how the hand finished.',
       },
       {
         kind: 'heading',
@@ -678,6 +686,11 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         tone: 'warning',
         title: 'The units here are counters, nothing more',
         text: 'In this lab chips are free, resettable and worth nothing at all: they cannot be bought, transferred or redeemed. That is precisely why it is a good place to practise a decision rule. You can be wrong at no cost and repeat the same spot until the reasoning is yours, which is not available anywhere the stakes are real.',
+      },
+      {
+        kind: 'scenarioLink',
+        scenarioId: 'eq-flush-draw-turn-small-bet',
+        prompt: 'Your flush draw is behind, but the bet is small. Is a call worth it?',
       },
     ],
     keyTakeaways: [
@@ -785,7 +798,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'A fold rate sums up which of their hands can fold and which cannot, so start from their hands. A bet that folds only hands you already beat gains little. One that folds hands with real equity against you gains a lot, even when it is sometimes called.',
+        text: 'Start from their hands. A bet that folds only hands you already beat gains little. One that folds hands with real equity against you gains a lot, even when it is sometimes called.',
       },
       {
         kind: 'list',
@@ -801,6 +814,11 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         tone: 'warning',
         title: 'Fold equity is not a licence either',
         text: 'The formula trusts whatever fold rate you give it. If every bet you consider looks profitable, your fold guess is doing the work.',
+      },
+      {
+        kind: 'scenarioLink',
+        scenarioId: 'rk-semi-bluff-raise-on-the-turn',
+        prompt: 'Your flush draw cannot afford to call. Could a raise win the pot instead?',
       },
     ],
     keyTakeaways: [
@@ -861,7 +879,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'So top pair, a pair made with the highest card on the board, is enough to continue far more often than with deep stacks. It beats no more hands than usual. With so little left, losing to a better hand costs you only about one more bet.',
+        text: 'So top pair, a pair made with the highest card on the board, is enough to continue far more often than with deep stacks. With so little left, losing to a better hand costs you only about one more bet.',
       },
       {
         kind: 'prose',
@@ -906,7 +924,12 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'misconception',
         title: "'Top pair is a strong hand'",
-        text: 'It is strong at some depths and only fair at others, with the same two cards. Ranking hands without asking what is left ranks them for a game that does not exist.',
+        text: 'It is strong at some depths and only fair at others, with the same two cards.',
+      },
+      {
+        kind: 'scenarioLink',
+        scenarioId: 'rk-low-spr-commit-top-pair',
+        prompt: 'You hold top pair with less than one pot left to bet. Call, fold or go all in?',
       },
     ],
     keyTakeaways: [
@@ -1176,7 +1199,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'So the choice shrinks to two: all-in or fold. That plan is called push/fold, and with only two branches it can be studied far more fully than deep-stack play. Its answers are clearer, but they still depend on how often you assume opponents call.',
+        text: 'So the choice shrinks to two: all-in or fold. That plan is called push/fold. Its answers are clearer, but they still depend on how often you assume opponents call.',
       },
       {
         kind: 'list',
@@ -1199,6 +1222,11 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         tone: 'insight',
         title: 'Two games, one deck',
         text: 'Equity, pot odds and fold equity are computed the same way in and out of tournaments. What changes is that the answer becomes prize value before you compare options, and that is the heart of tournament strategy.',
+      },
+      {
+        kind: 'scenarioLink',
+        scenarioId: 'rk-nine-big-blinds-call-or-fold',
+        prompt: 'The small blind goes all in for nine big blinds. Call or fold?',
       },
     ],
     keyTakeaways: [

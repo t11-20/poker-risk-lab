@@ -11,7 +11,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "Every hand of No-Limit Hold'em runs in the same order, and every decision in this lab happens inside it."
+        "text": "Every hand of No-Limit Hold'em runs in the same order."
       },
       {
         "kind": "prose",
@@ -58,7 +58,7 @@
       },
       {
         "kind": "prose",
-        "text": "Most pots end before a showdown, because everyone else folds. So winning a pot and holding the best hand are different things. A bet can win the pot without the best hand, if everyone else folds."
+        "text": "Most pots end before a showdown, because everyone else folds. So winning a pot and holding the best hand are different things."
       },
       {
         "kind": "heading",
@@ -88,6 +88,11 @@
       {
         "kind": "prose",
         "text": "If an action you expected is missing on your turn, a rule explains why, and the next lesson covers most of them."
+      },
+      {
+        "kind": "scenarioLink",
+        "scenarioId": "fl-small-straight-beats-trips",
+        "prompt": "Find your best five cards, then decide whether to call a bet on the river."
       }
     ],
     "keyTakeaways": [
@@ -412,7 +417,7 @@
       },
       {
         "kind": "prose",
-        "text": "Out of position means you act before your opponent. Check, and you may face a bet you did not want. Bet, and you pay before you learn."
+        "text": "Out of position means you act before your opponent. Check, and you may face a bet you did not want."
       },
       {
         "kind": "prose",
@@ -430,7 +435,7 @@
       },
       {
         "kind": "prose",
-        "text": "Who sits next to you matters too. If the most aggressive player is on your right, you usually see what they do before you act. If they are on your left, you usually commit first and can be raised."
+        "text": "If the most aggressive player is on your right, you usually see what they do before you act. If they are on your left, you usually commit first and can be raised."
       },
       {
         "kind": "heading",
@@ -443,6 +448,11 @@
       {
         "kind": "prose",
         "text": "With exactly two players, called heads-up, the order changes again, which is the next lesson."
+      },
+      {
+        "kind": "scenarioLink",
+        "scenarioId": "fl-same-cards-under-the-gun",
+        "prompt": "You hold ace-jack in the first seat to act. Do you play it?"
       }
     ],
     "keyTakeaways": [
@@ -568,13 +578,18 @@
       },
       {
         "kind": "prose",
-        "text": "The button moves one seat to the left every hand. Over an orbit, one full trip round the table, everyone pays each blind once. A losing stretch in the blinds is the cost of the two hardest seats, not a rigged seat."
+        "text": "The button moves one seat to the left every hand. Over an orbit, one full trip round the table, everyone pays each blind once."
       },
       {
         "kind": "callout",
         "tone": "misconception",
         "title": "\"It's my blind, I have to defend it\"",
         "text": "The sound idea here is minimum defence frequency, later in the syllabus: how often you must continue so a weak bet is not free. Always fold, and a raise with any two cards wins your blind. That assumes the raiser sometimes has a weak hand; against one who raises only strong hands, defending \"your\" blind loses units."
+      },
+      {
+        "kind": "scenarioLink",
+        "scenarioId": "fl-big-blind-option-limped-pot",
+        "prompt": "You are the big blind and nothing is left to call. Check or raise?"
       }
     ],
     "keyTakeaways": [
@@ -725,7 +740,12 @@
       },
       {
         "kind": "prose",
-        "text": "On every street, name the board's own best hand, the best hand anyone could hold, and yours. It prevents the costliest mistake in poker: being sure you are ahead when you are not."
+        "text": "On every street, name the board's own best hand, the best hand anyone could hold, and yours."
+      },
+      {
+        "kind": "scenarioLink",
+        "scenarioId": "fl-board-plays-itself-river",
+        "prompt": "The five shared cards are already a straight. Read the board before your own cards."
       }
     ],
     "keyTakeaways": [
@@ -774,7 +794,7 @@
         "kind": "callout",
         "tone": "misconception",
         "title": "\"Four to a flush, so every card of my suit is an out\"",
-        "text": "Only if that card makes you the winner. A card that improves you to a hand that still loses is among the costliest in the deck, because you keep paying with it."
+        "text": "Only if that card makes you the winner."
       },
       {
         "kind": "heading",
@@ -893,6 +913,11 @@
       {
         "kind": "prose",
         "text": "On the flop two cards are still to come. You may have to pay again on the turn, and your opponent can improve on the same cards. The next lesson is about the shortcut that turns outs into a percentage, and about both of those problems."
+      },
+      {
+        "kind": "scenarioLink",
+        "scenarioId": "fl-flush-draw-counting-outs",
+        "prompt": "You have four hearts. Count your outs, then decide whether to call."
       }
     ],
     "keyTakeaways": [
@@ -1017,10 +1042,6 @@
         "caption": "A flush draw against top pair, a pair made with the board's highest card. Ask the app for the exact equity and set it beside the rule of 4. Your exact chance of winning is a little higher, partly because the turn and river can pair both your cards."
       },
       {
-        "kind": "prose",
-        "text": "That is how to learn a shortcut: use it, check it, and learn which way it errs."
-      },
-      {
         "kind": "heading",
         "text": "What a rough number is for"
       },
@@ -1031,6 +1052,11 @@
       {
         "kind": "prose",
         "text": "The next topic supplies the other half of the comparison: how often you must win for a call to break even."
+      },
+      {
+        "kind": "scenarioLink",
+        "scenarioId": "eq-rule-of-four-big-draw-flop",
+        "prompt": "Use the shortcut on a big draw, and see where it reads too high."
       }
     ],
     "keyTakeaways": [
