@@ -2910,6 +2910,9 @@ export async function auditTurnInView(page) {
       (button) => prlIsAction(prlActionName(button)) && !button.disabled);
   })()`;
   const enabledDeal = tableControlExpression([DEAL_CONTROL], { enabled: true });
+  // The app parks the caret on its status line here. Dropped, the turn takes it, as after "Deal me in".
+  const newMatch = `(${PRESS_IN_PAGE('/^(?:start a new match|close it and start with .*)$/iu')}
+    && (document.activeElement?.blur(), true))`;
   const settled = async () => {
     let last = Number.NaN;
     for (let read = 0, still = 0; read < 40 && still < 4; read += 1) {
@@ -2940,7 +2943,8 @@ export async function auditTurnInView(page) {
       let flopTurns = 0;
       const faults = [];
       for (let step = 0; step < 24 && flopTurns < 3; step += 1) {
-        if (!(await waitFor(`${enabledAction} || ${enabledDeal}`, 60))) break;
+        // A match one player has won offers only a new one, here or at the next size.
+        if (!(await waitFor(`${enabledAction} || ${enabledDeal} || ${newMatch}`, 60))) break;
         if ((await page.evaluate(enabledAction)) !== true) {
           await page.evaluate(PRESS_IN_PAGE(String(DEAL_CONTROL)));
           await waitFor(`!${enabledDeal}`, 10);
