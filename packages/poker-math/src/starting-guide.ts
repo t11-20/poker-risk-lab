@@ -156,10 +156,8 @@ function raisersLine(guide: StartingGuide): string[] {
   if (guide.strong === 0) return [];
   const who = guide.strong === 1 ? 'the player who raised' : 'each player who raised or called a raise';
   const line = `It assumes ${who} ${raisersHold(guide)}`;
-  // At the tightest range a bigger bet changes nothing.
-  const shrinks =
-    guide.raiserPercent < NORMAL_RAISER_PERCENT && guide.raiserPercent > TIGHTEST_RAISER_PERCENT;
-  return shrinks ? [line, `A bigger bet means fewer hands, down to ${TIGHTEST_RAISER_PERCENT}%.`] : [line];
+  const few = Number(guide.raiserPercent.toFixed(0)) < NORMAL_RAISER_PERCENT;
+  return few ? [line, 'That is few, because the bet is big.'] : [line];
 }
 
 /** Who holds what, for the report's assumptions, then which reading the rest of that list belongs to. */

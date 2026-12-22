@@ -1066,7 +1066,7 @@
         "action": "fold",
         "confidence": "low",
         "basis": "starting-guide",
-        "reason": "Starting guide: fold. Your hand is in the top 49%. Against 2 players who raised or called a raise, the guide plays the top 8%. This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the strongest among the players still in. It assumes each player who raised or called a raise holds one of the strongest 27% of hands. A bigger bet means fewer hands, down to 5%.",
+        "reason": "Starting guide: fold. Your hand is in the top 49%. Against 2 players who raised or called a raise, the guide plays the top 8%. This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the strongest among the players still in. It assumes each player who raised or called a raise holds one of the strongest 27% of hands. That is few, because the bet is big.",
         "whatWouldChangeIt": [
           "Fewer players still in means the guide plays more hands.",
           "The ranking is all-in strength against a random hand. It undervalues small pairs and suited connected cards.",
