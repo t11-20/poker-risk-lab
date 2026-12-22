@@ -427,6 +427,20 @@ describe('the follow while its own scroll is still running', () => {
     assert.equal(page.y, y);
   });
 
+  for (const after of [420, 600, 900]) {
+    it(`leaves a reader who dragged the scrollbar ${String(after)}ms after a deal's scroll began`, (t) => {
+      const page = new Page(t);
+      page.frame('');
+      page.wait(after);
+      page.coastTo(page.y - 150);
+      page.wait(2_000);
+      const { y } = page;
+      page.frame('Your turn');
+      page.wait(2_000);
+      assert.equal(page.y, y);
+    });
+  }
+
   it('leaves the page where Tab took it', (t) => {
     const page = new Page(t);
     page.firstTurn();
