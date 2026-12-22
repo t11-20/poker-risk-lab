@@ -1162,6 +1162,17 @@ const PAINT_WALKER = String.raw`
     });
     rows.push(row);
 
+    /* A pane pinned to the window lies over whatever the scroll puts there, so a point under it is
+       the pane's pixel and says nothing about this element's own stack. */
+    const underPinnedPane = (own, x, y) => {
+      let top = document.elementFromPoint(x, y);
+      if (top === null || own.contains(top)) return false;
+      for (; top !== null && !top.contains(own); top = top.parentElement) {
+        if (getComputedStyle(top).position === 'fixed') return true;
+      }
+      return false;
+    };
+
     /* Probe any row whose nominal composite is a SINGLE colour - not only the ones with no
        floating ancestor. A glass pane over a known ancestor has exactly one predicted background
        and the probe is what decides whether that ancestor really was behind it; excluding those
@@ -1207,6 +1218,7 @@ const PAINT_WALKER = String.raw`
             const x = inset.left + ((inset.right - inset.left) * xi) / steps;
             const y = inset.top + ((inset.bottom - inset.top) * yi) / steps;
             if (x < 4 || y < 4 || x > window.innerWidth - 5 || y > window.innerHeight - 5) continue;
+            if (underPinnedPane(el, x, y)) continue;
             let clearance = Math.min(x - inset.left, inset.right - x, y - inset.top, inset.bottom - y);
             /* A rounded corner paints nothing outside its arc, so a point that clears the straight
                edges by 6px can still land on whatever is behind the box. Measured on the home

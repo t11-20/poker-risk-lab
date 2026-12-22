@@ -53,7 +53,7 @@ function stackedDeck(hand: PlayedHand): number[] {
   return [...sequence, ...orderedDeck().filter((card) => !used.has(card))];
 }
 
-function dealAndAct(hand: PlayedHand): HandState {
+export function dealAndAct(hand: PlayedHand): HandState {
   const [smallBlind, bigBlind] = hand.blinds;
   let state = startHand({
     handId: 'hand-engine',

@@ -148,6 +148,25 @@ export interface ReaderPosition {
   readonly viewHeight: number;
 }
 
+/** A smooth scroll the follow started. */
+export interface Glide {
+  readonly from: number;
+  readonly to: number;
+  readonly startedAt: number;
+}
+
+/** Longer than any smooth scroll Chrome runs, so an old glide is never believed. */
+const GLIDE_MS = 1_000;
+
+/** Whether the follow's own scroll is still moving the page, and not the reader the other way. */
+export function stillGliding(glide: Glide, scrollY: number, now: number): boolean {
+  return (
+    now - glide.startedAt <= GLIDE_MS &&
+    scrollY >= Math.min(glide.from, glide.to) &&
+    scrollY <= Math.max(glide.from, glide.to)
+  );
+}
+
 /** The turn region still announces the next turn when the reader has moved away from the band. */
 export function readerScrolledAway({ anchor, scrollY, maxScroll, viewHeight }: ReaderPosition): boolean {
   if (anchor === null) return false;

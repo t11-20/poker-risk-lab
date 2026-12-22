@@ -170,7 +170,7 @@ const tryNow = (live: LiveTableModel): void => {
   live.busySignup.tryNow();
 };
 
-const WAITING = 'A lot of people are joining right now. We will try again in 20 seconds.';
+const WAITING = 'Sign-up is busy right now. We will try again in 20 seconds.';
 
 describe('a busy sign-up at the table', () => {
   it('waits for the time the server gave, then tries again by itself and opens the table', async (t) => {

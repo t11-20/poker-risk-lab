@@ -592,7 +592,7 @@ describe('the live table uses it, on a narrow column only', () => {
     const scroll = /function watchScroll\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
     return (
       /const watchEdge = turnEdge === '' \? handEdge : null;/u.test(source) &&
-      /const edge = holding \? 'held' : watchEdge\.endsWith\(':true'\) \? 'complete' : dealt \? 'dealt' : 'decided';\s*const away = readerScrolledAway\(\{\s*anchor: anchor\.current,\s*scrollY: window\.scrollY,\s*maxScroll: maxScroll\(\),\s*viewHeight: window\.innerHeight,\s*\}\);\s*const by = watchScroll\(element, edge, away\);\s*if \(by !== 0\) scrollFollowing\(anchor, by, reduced\);\s*\}, \[watchEdge, band, reduced\]\);/u.test(
+      /const edge = holding \? 'held' : watchEdge\.endsWith\(':true'\) \? 'complete' : dealt \? 'dealt' : 'decided';\s*const away = readerScrolledAway\(\{\s*anchor: anchor\.current,\s*scrollY: window\.scrollY,\s*maxScroll: maxScroll\(\),\s*viewHeight: window\.innerHeight,\s*\}\);\s*const by = watchScroll\(element, edge, away\);\s*if \(by !== 0\) scrollFollowing\(anchor, glide, by, reduced\);\s*\}, \[watchEdge, band, reduced\]\);/u.test(
         source,
       ) &&
       /readerAway: boolean\): number \{/u.test(scroll) &&
@@ -710,10 +710,10 @@ describe('the live table uses it, on a narrow column only', () => {
         "'decided';\n    const away = false && readerScrolledAway({",
       ],
       ['const by = watchScroll(element, edge, away);', 'const by = watchScroll(element, edge, false);'],
-      ['    if (by !== 0) scrollFollowing(anchor, by, reduced);\n  }, [watchEdge', '  }, [watchEdge'],
+      ['    if (by !== 0) scrollFollowing(anchor, glide, by, reduced);\n  }, [watchEdge', '  }, [watchEdge'],
       [
-        'if (by !== 0) scrollFollowing(anchor, by, reduced);\n  }, [watchEdge',
-        'if (by !== 0) scrollFollowing(anchor, by, false);\n  }, [watchEdge',
+        'if (by !== 0) scrollFollowing(anchor, glide, by, reduced);\n  }, [watchEdge',
+        'if (by !== 0) scrollFollowing(anchor, glide, by, false);\n  }, [watchEdge',
       ],
       ['    readerAway,\n', '    readerAway: false,\n'],
     ];

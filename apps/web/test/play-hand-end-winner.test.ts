@@ -172,7 +172,10 @@ it('keeps a main pot won outright apart from a split side pot (REGRESSION)', () 
     'Opponent split side pot 1',
     'You split side pot 1',
   ]);
-  assert.match(said(html), /^The pot was split\. You got 50 units less than you put in\.$/u);
+  assert.match(
+    said(html),
+    /^Seat 1 had the better hand: a pair of aces\. You split the rest\. You got 50 units less than you put in\.$/u,
+  );
 });
 
 it('marks only the showdown winner, though a loser took a folded rival’s side pot (REGRESSION)', () => {

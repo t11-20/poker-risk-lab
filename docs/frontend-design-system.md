@@ -703,7 +703,7 @@ Deltas always carry an explicit `+`/`−` **and** a word, never colour alone.
 | 2.4.11 Focus not obscured | Sticky nav has `scroll-padding-top` so a focused element is never behind it. No route pins a second surface to the bottom edge above 600px (§10.1) |
 | 2.4.3 Focus order, modal surfaces | A focus trap must cycle the **tabbable** set, not the focusable one — a radio group is ONE tab stop, at the *checked* radio. Cycling `focusable[length - 1]` traps only readers who happen to have selected the last radio. And because arrow keys move focus inside a group natively, with nothing for a `keydown` handler to cancel, Tab handling alone is not a trap: the sheet also pulls focus back from a `focusin` listener while it is open |
 | 2.5.8 Target size | 44×44 minimum |
-| 4.1.2 / 4.1.3 Status | Table updates in `aria-live="polite"`. Focus is never moved by a remote event |
+| 4.1.2 / 4.1.3 Status | Table updates in `aria-live="polite"`. A remote event moves focus in one case only: the reader's turn starts while no control has focus, and the "Your turn" group takes it, so Fold is one Tab away. A focused control always keeps its focus |
 | 1.3.1 Structure | One `h1` per page; `@prl/ui` components never emit `h1` |
 | 2.3.3 Animation | `prefers-reduced-motion` honoured throughout, §5.3 |
 

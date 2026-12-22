@@ -9,7 +9,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { anchorAfterFollow, readerScrolledAway, watchDelta } from '../src/lib/follow-the-table.ts';
+import {
+  anchorAfterFollow,
+  readerScrolledAway,
+  stillGliding,
+  watchDelta,
+} from '../src/lib/follow-the-table.ts';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const live = (): string => readFileSync(join(SRC, 'app', 'play', 'LiveTable.tsx'), 'utf8');
@@ -64,9 +69,9 @@ const keyedOnIntent = (source: string): boolean => {
     /const away = readerScrolledAway\(/u.test(turn) &&
     /if \(sized !== 0 && !away\) follow\(sized\);/u.test(turn) &&
     /if \(by !== 0 && !away\) follow\(by\);/u.test(turn) &&
-    /acted: \(\) => \{\s*anchor\.current = window\.scrollY;\s*\}/u.test(hook) &&
+    /acted: \(\) => \{\s*stopGlide\(anchor, glide\);\s*anchor\.current = window\.scrollY;\s*\}/u.test(hook) &&
     /const act = \(action: TableAction\): void => \{\s*follow\.acted\(\);/u.test(source) &&
-    /function scrollFollowing[^{]*\{\s*anchor\.current = anchorAfterFollow\(window\.scrollY, by,/u.test(
+    /function scrollFollowing[^{]*\{\s*const from = window\.scrollY;\s*const to = anchorAfterFollow\(from, by, [^;]*;\s*anchor\.current = to;/u.test(
       source,
     )
   );
@@ -79,7 +84,7 @@ const keyedOnIntent = (source: string): boolean => {
 const anchorsEachHand = (source: string): boolean => {
   const hook = /function useFollowTheTable\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
   const reset =
-    /useEffect\(\(\) => \{\s*if \(handId === null \|\| handId === anchoredHand\.current\) return;\s*anchoredHand\.current = handId;\s*anchor\.current = window\.scrollY;\s*\}, \[handId\]\);/u.exec(
+    /useEffect\(\(\) => \{\s*if \(handId === null \|\| handId === anchoredHand\.current\) return;\s*anchoredHand\.current = handId;\s*stopGlide\(anchor, glide\);\s*anchor\.current = window\.scrollY;\s*\}, \[handId\]\);/u.exec(
       hook,
     );
   const turn = hook.indexOf('const away = readerScrolledAway(');
@@ -95,6 +100,37 @@ describe('the follow’s own scroll moves the anchor to where it ends', () => {
     );
     assert.equal(anchorAfterFollow(100, -400, 2400), 0);
     assert.equal(anchorAfterFollow(2300, 400, 2400), 2400);
+  });
+});
+
+/** Every effect that measures the page stops the follow's own scroll first. */
+const measuresAtRest = (source: string): boolean => {
+  const hook = /function useFollowTheTable\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
+  const measures = [...hook.matchAll(/const away = readerScrolledAway\(/gu)].map(({ index }) => index);
+  const stops = [...hook.matchAll(/stopGlide\(anchor, glide\);/gu)].map(({ index }) => index);
+  return (
+    measures.length === 2 && measures.every((at) => stops.some((stop) => at - stop > 0 && at - stop < 200))
+  );
+};
+
+describe('a turn that arrives while the follow is still scrolling', () => {
+  // 844x390: the scroll from 1016 to 788 at a hand's end took the next hand's buttons off the screen.
+  const glide = { from: 1016, to: 788, startedAt: 5_000 };
+
+  it('stops that scroll, and no other', () => {
+    assert.equal(stillGliding(glide, 1_013, 5_020), true);
+    assert.equal(stillGliding(glide, 1_100, 5_020), false, 'the reader went the other way');
+    assert.equal(stillGliding(glide, 900, 6_500), false, 'that scroll is long over');
+  });
+
+  it('is measured only after the scroll has stopped', () => {
+    const source = live();
+    assert.ok(measuresAtRest(source));
+    assert.equal(
+      measuresAtRest(source.replaceAll('stopGlide(anchor, glide);', '')),
+      false,
+      'NEGATIVE CONTROL',
+    );
   });
 });
 

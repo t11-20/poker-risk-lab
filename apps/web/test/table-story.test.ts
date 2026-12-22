@@ -8,7 +8,17 @@ import { eachPlayedHand } from '../../../packages/poker-engine/test/properties/g
 import { handStory } from '../src/lib/hand-story.ts';
 import { tableStory } from '../src/lib/table-story.ts';
 import type { TableState } from '../src/lib/use-live-table.ts';
-import { bet, call, check, fold, type PlayedHand, playHand, raise, settledReview } from './engine-review.ts';
+import {
+  bet,
+  call,
+  check,
+  dealAndAct,
+  fold,
+  type PlayedHand,
+  playHand,
+  raise,
+  settledReview,
+} from './engine-review.ts';
 import { importPage, markup } from './page-render.ts';
 
 const { TableStage } = await importPage<{
@@ -114,7 +124,26 @@ describe('what the band says when a hand ends', () => {
     [
       'a split side pot under a lost main pot',
       { ...SHORT, viewerSeat: 2, hole: { 0: 'Ah Ad', 1: 'Ks Qs', 2: 'Kc Qd' } },
-      'The pot was split. You got 50 units less than you put in.',
+      'Bot 0 had the better hand: a pair of aces. You split the rest. You got 50 units less than you put in.',
+    ],
+    [
+      'a profit from a fold, not from the better hand',
+      {
+        ...HAND,
+        stacks: [300, 50, 300],
+        hole: { 0: '7c 7d', 1: 'Ah Ad', 2: 'Qh Jd' },
+        actions: [
+          [0, raise(50)],
+          [1, call],
+          [2, call],
+          [2, bet(60)],
+          [0, call],
+          [2, check],
+          [0, bet(80)],
+          [2, fold],
+        ],
+      },
+      'Bot 1 had the better hand: a pair of aces. You still won 10 units, because another player folded.',
     ],
     [
       'two pots won by two other seats',
@@ -135,6 +164,36 @@ describe('what the band says when a hand ends', () => {
       assert.equal(handStory(review, hand.viewerSeat), sentence, 'the review says it another way');
     });
   }
+
+  it('gives a big blind its units back when everyone folds and no small blind was posted', () => {
+    const { state } = playHand({
+      ...HAND,
+      viewerSeat: 2,
+      actions: [
+        [0, fold],
+        [1, fold],
+      ],
+    });
+    const view = viewOf(state, 2);
+    assert.ok(view?.result != null);
+    const result = { ...view.result, netBySeat: { ...view.result.netBySeat, 2: 0 } };
+    assert.equal(idleLine(render({ ...view, result })), 'Everyone else folded. You got your units back.');
+  });
+
+  it('stops naming the hand of a reader who folded', () => {
+    const flop: PlayedHand = {
+      ...HAND,
+      actions: [
+        [0, call],
+        [1, call],
+        [2, check],
+      ],
+    };
+    const live = (hand: PlayedHand): string => render(viewOf(dealAndAct(hand), 0));
+    assert.match(live(flop), /You have a pair of sevens\./u);
+    const folded = live({ ...flop, actions: [...flop.actions, [1, bet(10)], [2, call], [0, fold]] });
+    assert.doesNotMatch(folded, /You have /u);
+  });
 
   it('is said once, in a live region, and not again on the Coach card', () => {
     const html = render(viewOf(playHand({ ...HAND, actions: CHECKED_DOWN }).state, 0));

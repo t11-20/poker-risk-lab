@@ -2343,10 +2343,11 @@ async function auditLessonReadRecording(page, recorded) {
       `${note}?.textContent.includes('Nothing was recorded')`,
       'the anonymous completion notice',
     );
-    if (await page.evaluate(`Boolean(${note}?.querySelector('a[href="/play"]'))`)) {
-      ok('Lesson read: the anonymous completion notice links to Play');
+    const retry = `document.querySelector('.prl-learn-read button')`;
+    if (await page.evaluate(`${retry}?.textContent.includes('Mark as read') && !${retry}.ariaDisabled`)) {
+      ok('Lesson read: a completion that was not recorded can be pressed again');
     } else {
-      bad('Lesson read', 'the anonymous completion notice has no link to Play');
+      bad('Lesson read', 'nothing was recorded, and the button to try again is gone');
     }
   }
 }

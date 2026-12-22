@@ -38,10 +38,12 @@ import {
 } from '@/lib/deal-next.ts';
 import {
   anchorAfterFollow,
+  type Glide,
   inFlowFollowDelta,
   readerScrolledAway,
   showdownKeep,
   sizerFollowDelta,
+  stillGliding,
   type WatchGeometry,
   watchDelta,
 } from '@/lib/follow-the-table.ts';
@@ -835,9 +837,29 @@ function maxScroll(): number {
   return document.documentElement.scrollHeight - window.innerHeight;
 }
 
+/**
+ * Every follow measures a page at rest. A turn that arrived mid-scroll found its buttons on screen, did
+ * nothing, and the rest of the old scroll took them off (844x390, about one quick deal in three).
+ */
+function stopGlide(anchor: RefObject<number | null>, glide: RefObject<Glide | null>): void {
+  const moving = glide.current;
+  glide.current = null;
+  if (moving === null || !stillGliding(moving, window.scrollY, performance.now())) return;
+  window.scrollTo({ top: window.scrollY, behavior: 'instant' });
+  anchor.current = window.scrollY;
+}
+
 /** Moves the anchor to where this scroll ends, so the follow's own movement is not read as the reader's. */
-function scrollFollowing(anchor: RefObject<number | null>, by: number, reduced: boolean): void {
-  anchor.current = anchorAfterFollow(window.scrollY, by, maxScroll());
+function scrollFollowing(
+  anchor: RefObject<number | null>,
+  glide: RefObject<Glide | null>,
+  by: number,
+  reduced: boolean,
+): void {
+  const from = window.scrollY;
+  const to = anchorAfterFollow(from, by, maxScroll());
+  anchor.current = to;
+  glide.current = { from, to, startedAt: performance.now() };
   window.scrollBy({ top: by, behavior: reduced ? 'auto' : 'smooth' });
 }
 
@@ -870,6 +892,7 @@ function useFollowTheTable(
   /** The hand edge at the reader's last sized decision, while the band keeps that decision's height. */
   const held = useRef<string | null>(null);
   const anchor = useRef<number | null>(null);
+  const glide = useRef<Glide | null>(null);
   const handId = view?.handId ?? null;
   const anchoredHand = useRef<string | null>(null);
 
@@ -878,6 +901,7 @@ function useFollowTheTable(
   useEffect(() => {
     if (handId === null || handId === anchoredHand.current) return;
     anchoredHand.current = handId;
+    stopGlide(anchor, glide);
     anchor.current = window.scrollY;
   }, [handId]);
 
@@ -892,13 +916,14 @@ function useFollowTheTable(
     if (turnEdge === '') return;
     const element = band.current;
     if (element === null || typingElsewhere(element)) return;
+    stopGlide(anchor, glide);
     const away = readerScrolledAway({
       anchor: anchor.current,
       scrollY: window.scrollY,
       maxScroll: maxScroll(),
       viewHeight: window.innerHeight,
     });
-    const follow = (by: number): void => scrollFollowing(anchor, by, reduced);
+    const follow = (by: number): void => scrollFollowing(anchor, glide, by, reduced);
     const sized = stuckRowScroll(element);
     if (sized !== null) {
       // The sizer and the row leave when the decision ends, and the page shrank 718px at 390x844.
@@ -928,6 +953,7 @@ function useFollowTheTable(
       element.style.minBlockSize = '';
     }
     if (typingElsewhere(element)) return;
+    stopGlide(anchor, glide);
     const edge = holding ? 'held' : watchEdge.endsWith(':true') ? 'complete' : dealt ? 'dealt' : 'decided';
     const away = readerScrolledAway({
       anchor: anchor.current,
@@ -936,11 +962,12 @@ function useFollowTheTable(
       viewHeight: window.innerHeight,
     });
     const by = watchScroll(element, edge, away);
-    if (by !== 0) scrollFollowing(anchor, by, reduced);
+    if (by !== 0) scrollFollowing(anchor, glide, by, reduced);
   }, [watchEdge, band, reduced]);
 
   return {
     acted: () => {
+      stopGlide(anchor, glide);
       anchor.current = window.scrollY;
     },
   };

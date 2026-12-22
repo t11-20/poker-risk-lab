@@ -22,7 +22,7 @@ export type SignupRetry =
 
 export function busySentence(seconds: number): string {
   const wait = seconds === 1 ? '1 second' : `${String(seconds)} seconds`;
-  return `A lot of people are joining right now. We will try again in ${wait}.`;
+  return `Sign-up is busy right now. We will try again in ${wait}.`;
 }
 
 /** Each names the button the reader pressed. */

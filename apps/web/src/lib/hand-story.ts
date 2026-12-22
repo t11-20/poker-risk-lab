@@ -42,24 +42,50 @@ function comparison(own: HandScore, other: HandScore, otherName: string): string
   return `You both had ${mine}. ${better}`;
 }
 
+function betterHand(ahead: SettledHand['rivals']): string {
+  const [best] = ahead;
+  return ahead.length !== 1 || best === undefined || best.score === null
+    ? 'Other players had better hands.'
+    : `${best.name} had the better hand: ${plainHandName(best.score)}.`;
+}
+
+const UNITS_BACK = 'You got your units back.';
+
 export function settledStory(hand: SettledHand): string {
-  const { net, foldedOn, winners, own, rivals } = hand;
+  const { net, foldedOn } = hand;
   const units = formatUnits(Math.abs(net));
   if (foldedOn !== null) {
     const when = FOLDED_WHEN[foldedOn];
     const folded = `You folded${when === undefined ? '' : ` ${when}`}`;
     return net === 0 ? `${folded}. It cost you nothing.` : `${folded}. This hand cost you ${units}.`;
   }
-  if (hand.endedByFold) return `Everyone else folded, so you won ${units}.`;
+  // A big blind with no small blind posted wins nothing when everyone folds to it.
+  if (hand.endedByFold) {
+    return net === 0 ? `Everyone else folded. ${UNITS_BACK}` : `Everyone else folded, so you won ${units}.`;
+  }
 
-  const back = 'You got your units back.';
-  const outcome = net > 0 ? `You won ${units}.` : net < 0 ? `You lost ${units}.` : back;
-  if (own === null) return outcome;
-  const wonSome = winners.includes(hand.seat);
+  return hand.own === null ? outcomeOf(net) : showdownStory(hand, hand.own);
+}
+
+function outcomeOf(net: number): string {
+  return net === 0 ? UNITS_BACK : `You ${net > 0 ? 'won' : 'lost'} ${formatUnits(Math.abs(net))}.`;
+}
+
+function showdownStory({ seat, net, winners, rivals }: SettledHand, own: HandScore): string {
+  const units = formatUnits(Math.abs(net));
+  const outcome = outcomeOf(net);
+  const wonSome = winners.includes(seat);
+  const ahead = rivals.filter((entry) => winners.includes(entry.seat) && (entry.score ?? 0) > own);
+  // The profit is a side pot nobody else stayed in, which must not read as beating the winner's cards.
+  if (!wonSome && net >= 0 && ahead.length > 0) {
+    const kept = net === 0 ? 'got your units back' : `won ${units}`;
+    return `${betterHand(ahead)} You still ${kept}, because another player folded.`;
+  }
   // Equal hands that both won shared a pot: the shorter stack's pots are all open to the deeper one.
   if (wonSome && rivals.some((rival) => winners.includes(rival.seat) && rival.score === own)) {
-    const share = net === 0 ? back : `You got ${units} ${net > 0 ? 'more' : 'less'} than you put in.`;
-    return `The pot was split. ${share}`;
+    const share = net === 0 ? UNITS_BACK : `You got ${units} ${net > 0 ? 'more' : 'less'} than you put in.`;
+    const split = ahead.length > 0 ? `${betterHand(ahead)} You split the rest.` : 'The pot was split.';
+    return `${split} ${share}`;
   }
   const rival = wonSome ? rivals[0] : rivals.find((entry) => winners.includes(entry.seat));
   if (rival === undefined || (wonSome ? rivals.length : winners.length) !== 1) {

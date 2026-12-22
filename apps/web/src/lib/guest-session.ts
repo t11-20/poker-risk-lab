@@ -26,6 +26,8 @@ export class SignupBusyError extends Error {
 
 /** The sign-up on its way, shared so that two presses close together never send two. */
 let signingUp: Promise<TableSession> | null = null;
+/** Counts finished sign-ups, so a session read that began before one is not believed after it. */
+let signedUp = 0;
 
 /**
  * Reads the session, minting a guest if there is none. The anonymous read supplies the CSRF token
@@ -39,10 +41,12 @@ export async function ensureSession(signal?: AbortSignal): Promise<TableSession>
 
 async function readOrSignUp(signal: AbortSignal | undefined): Promise<TableSession> {
   const options = signal === undefined ? {} : { signal };
+  const before = signedUp;
   const current = await apiGet<SessionResponse>(API_PATHS.session(), options);
   if (current.user !== null && current.csrfToken !== null) {
     return { user: current.user, csrfToken: current.csrfToken };
   }
+  if (signedUp !== before) return await readOrSignUp(signal);
   if (current.csrfToken === null) {
     throw new Error('the session endpoint returned no CSRF token, so no mutation can be made');
   }
@@ -66,6 +70,7 @@ async function signUp(csrfToken: string): Promise<TableSession> {
   if (created.user === null || created.csrfToken === null) {
     throw new Error('the guest endpoint answered without a user');
   }
+  signedUp += 1;
   return { user: created.user, csrfToken: created.csrfToken };
 }
 

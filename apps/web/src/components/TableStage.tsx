@@ -600,7 +600,8 @@ function DecisionControls({
   if (view === null) {
     return <p className="prl-play__decision-idle">{NO_VIEW_LINE[status === 'error' ? status : 'waiting']}</p>;
   }
-  const hole = view.seats.find((seat) => seat.isSelf)?.holeCards ?? null;
+  const self = view.seats.find((seat) => seat.isSelf);
+  const hole = self?.status === 'folded' ? null : (self?.holeCards ?? null);
   const held = hole === null || view.street === 'complete' ? null : heldHand(hole, view.board);
   const next =
     dealOffer === undefined ? (

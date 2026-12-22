@@ -211,28 +211,28 @@ const MIN_TEXT_BOXES_PER_PAGE = 15;
 
 /**
  * Coverage floors per measurement asked for, about a third of the leanest slice measured: 62 routes,
- * light, 360px, 200% text averaged 141 blocks, 12.6 clip tests, 83 frames and 26.6 pairs. Words break
- * least at 100% text and 768px or wider: 1.05 judged a measurement there, against 10.5 in that slice.
+ * light, 360px, 200% text averaged 141 blocks, 83 frames and 26.6 pairs, and 26 routes 1.46 clip tests.
+ * Words break least at 100% text and 768px or wider: 1.05 judged a measurement there, against 10.5 in that slice.
  */
 const FLOOR_PER_MEASUREMENT = {
   textBoxes: 45,
   ownBox: 45,
-  clipTests: 4,
+  clipTests: 0.45,
   frameTests: 25,
   pairs: 8,
   breakTests: 0.35,
 };
 
 /**
- * About a third of each detector on the default run. Clip tests at 100% stay at 2,000: a third of that
- * pass is lower, and only `/` and two Legends routes produce any.
+ * About a third of each detector on the default run. Only `/` and a Legends profile produce clip tests:
+ * the charts on the `/legends` cards made nine in ten of them, and those cards no longer draw one.
  */
 const DEFAULT_RUN_FLOORS = {
-  main: { textBoxes: 14225, ownBox: 14225, clipTests: 2000, frameTests: 10153, pairs: 12012, breakTests: 78 },
+  main: { textBoxes: 14225, ownBox: 14225, clipTests: 126, frameTests: 10153, pairs: 12012, breakTests: 78 },
   'large-text': {
     textBoxes: 5507,
     ownBox: 5507,
-    clipTests: 570,
+    clipTests: 50,
     frameTests: 3877,
     pairs: 2199,
     breakTests: 76,
