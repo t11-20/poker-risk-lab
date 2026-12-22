@@ -26,10 +26,20 @@ describe('the hand ranking chart', () => {
     for (const [index, score] of scores.slice(1).entries()) assert.ok((scores[index] ?? 0) > score);
   });
 
+  it('says the order in words and numbers every row, so two columns cannot be misread', () => {
+    const html = renderToStaticMarkup(createElement(HandRankings, {}));
+    assert.match(html, /Strongest first\./u);
+    const names = [...html.matchAll(/<strong>([^<]+)<\/strong>/gu)].map((match) => match[1]);
+    assert.deepEqual(
+      names,
+      HAND_RANKINGS.map((row, index) => `${index + 1}. ${row.name}`),
+    );
+  });
+
   it('says which row the reader holds, once, and nothing before there is a hand', () => {
     const held = renderToStaticMarkup(createElement(HandRankings, { current: 1 }));
     assert.equal(held.match(/Your hand now/gu)?.length, 1);
-    assert.match(held, /<strong>One pair<\/strong><span[^>]*>Your hand now/u);
+    assert.match(held, /<strong>8\. One pair<\/strong><span[^>]*>Your hand now/u);
     assert.doesNotMatch(renderToStaticMarkup(createElement(HandRankings, {})), /Your hand now/u);
   });
 

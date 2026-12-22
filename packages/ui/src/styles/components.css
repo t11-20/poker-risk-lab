@@ -2788,6 +2788,11 @@ p.prl-seat__status {
 
 /* HandRankings */
 
+.prl-hand-rankings__order {
+  margin: 0;
+  color: var(--prl-text-secondary);
+}
+
 .prl-hand-rankings__list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
