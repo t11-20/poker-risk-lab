@@ -47,7 +47,7 @@ const MODULES: readonly CapabilityModule[] = [
   {
     area: 'learn',
     title: 'Read the reasoning',
-    summary: 'Lessons that take one idea at a time, each with a quiz.',
+    summary: 'Lessons that take one idea at a time.',
     points: ['17 lessons across 10 topics', 'A glossary of 102 terms'],
     href: FOUNDATIONS_HREF,
     action: 'Start with the foundations',
@@ -91,11 +91,11 @@ export default function HomePage(): ReactElement {
 
           <div className="prl-home__actions">
             {/* A link styled as a button, because `Button` in @prl/ui has no `href` on purpose. */}
-            <Link className="prl-btn prl-btn--primary prl-btn--lg" href="/play">
-              Start a hand
+            <Link className="prl-btn prl-btn--primary prl-btn--lg" href={FOUNDATIONS_HREF}>
+              New to poker? Start here
             </Link>
-            <Link className="prl-btn prl-btn--secondary prl-btn--lg" href="/learn">
-              Read the lessons
+            <Link className="prl-btn prl-btn--secondary prl-btn--lg" href="/play">
+              I know the rules
             </Link>
           </div>
 

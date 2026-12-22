@@ -3,11 +3,6 @@
 glossary/clean-out	49	0	A clean out loses at most 1 time in 10, and its bar counts a split as half
 lesson/all-ins-and-side-pots	725	0	Says layers the same players can win are one pot, as the engine pays them
 lesson/betting-actions	626	0	All-in leaves the action list; its rule moves into the opening prose
-lesson/counting-outs	820	0	Clean and dirty outs now say how often you win after them
-lesson/fold-equity	745	1	Says what checking is worth, so the two fold guesses have a baseline
-lesson/hand-flow	528	0	Betting ends only when nobody still owes a call, not just when one has units
-lesson/position-basics	507	0	Restores that position is why the button can play more hands
-lesson/reading-the-board	666	0	The best flush needs the highest card of the suit not on the board
 page/apps/web/src/app/legends/[profileId]/page.tsx	738	0	The bet-size note says it covers bets and raises after the flop, as measured
 page/apps/web/src/app/play/LiveTable.tsx	550	0	Says why no hand is dealt once nobody else at the table has units
 page/apps/web/src/components/PostHandComparison.tsx	388	0	The rule-of-2-and-4 callout states the estimate its note explains
@@ -15,6 +10,7 @@ page/apps/web/src/lib/deck-proof.ts	211	0	Names the button the shown hands are p
 page/apps/web/src/lib/learn-calculations.ts	838	6	A clean card wins at least 9 in 10, not every time
 page/apps/web/src/lib/learn-data.ts	100	0	A 429 serves the bundled copy, so each notice has a busy twin that says to reload
 page/apps/web/src/lib/legends-data.ts	280	0	A 429 serves the bundled samples, so each notice has a busy twin that says to reload
+page/apps/web/src/lib/tour.ts	352	0	Five guides, one per kind of page, replace one Lab guide; a reader sees one at a time
 page/apps/web/src/lib/verdict-rule.ts	148	0	The Lab's plain result sentence; ScenarioStage and the Lab index fell by 53 words
 page/packages/ui/src/components/CoachPanel.tsx	976	5	A dirty card after which you lead says a hand can beat or tie you, not that the river takes the pot
 page/packages/ui/src/tips.ts	307	0	The tip names the figure by its label, not as break-even equity

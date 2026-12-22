@@ -229,7 +229,7 @@ body:has(.prl-tour):not(:has(.prl-play)) {
 }
 
 /**
- * Five across only when all five fit at 12rem, and one column until then: an auto-fit grid left a
+ * All across only when five would fit at 12rem, and one column until then: an auto-fit grid left a
  * step alone, 4+1 at 1024 and 3+2 at 768. 64rem is five 12rem tracks and four 1rem gaps.
  */
 .prl-tour__steps {
@@ -241,9 +241,12 @@ body:has(.prl-tour):not(:has(.prl-play)) {
   list-style: none;
 }
 
+/* One equal track per step, since the guides have three to five. */
 @container prl-tour (width >= 64rem) {
   .prl-tour__steps {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
   }
 }
 
@@ -358,10 +361,21 @@ body:has(.prl-tour):not(:has(.prl-play)) {
    list runs thousands of pixels, so its first row of cards is marked instead of its edge. */
 
 :root[data-tour-showing="pick-scenario"] [data-tour="pick-scenario"] > :nth-child(-n + 3),
+:root[data-tour-showing="learn"] [data-tour="learn"],
+:root[data-tour-showing="try"] .prl-stage__spot .prl-table,
+:root[data-tour-showing="play"] .prl-play__controls,
+:root[data-tour-showing="review"] [data-tour="review"],
+:root[data-tour-showing="hole-cards"] [data-tour="hole-cards"],
+:root[data-tour-showing="board"] .prl-play .prl-table__board,
+:root[data-tour-showing="price"] .prl-play .prl-action-bar__price,
+:root[data-tour-showing="actions"] .prl-play .prl-action-bar__actions,
+:root[data-tour-showing="coach"] [data-tour="coach"],
+:root[data-tour-showing="situation"] .prl-stage__spot .prl-table,
+:root[data-tour-showing="choose"] .prl-stage .prl-action-bar__actions,
+:root[data-tour-showing="why"] .prl-stage__reveal > .prl-stage__half:not(.prl-stage__half ~ .prl-stage__half),
 :root[data-tour-showing="hand-board"] [data-tour="hand-board"],
 :root[data-tour-showing="run"] [data-tour="run"],
-:root[data-tour-showing="result"] [data-tour="result"],
-:root[data-tour-showing="review"] [data-tour="review"] {
+:root[data-tour-showing="result"] [data-tour="result"] {
   outline: 2px solid var(--prl-accent-edge);
   outline-offset: var(--prl-space-3);
   border-radius: var(--prl-radius-2);

@@ -780,29 +780,6 @@
   line-height: var(--prl-leading-snug);
 }
 
-.prl-learn-scenario__note {
-  margin: 0;
-  max-width: var(--prl-measure);
-  color: var(--prl-text-secondary);
-  font-size: var(--prl-type-body-sm);
-}
-
-/* The id wraps under the label and breaks inside itself: the longest is wider than the card at 360px.
-   Below 20em it takes its own row instead, because anywhere tore "overcards" in a 115px gap. */
-.prl-learn-scenario .prl-btn {
-  flex-wrap: wrap;
-  row-gap: var(--prl-space-2);
-  max-width: 100%;
-  padding-block: var(--prl-space-3);
-}
-
-.prl-learn-scenario__id {
-  margin-inline-start: var(--prl-space-4);
-  min-width: 0;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-
 /* Live calculation. Only the derivation, EV term table and card notes sit behind a `<details>`,
    the set design system 6.2 permits to collapse. */
 
@@ -1677,24 +1654,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* In a row the 360px id was squeezed to 115px and "overcards" tore; in a column with a 16px inset
-     "overcards-" (157px) fits its 176px box. `nowrap` stops the column wrapping into a second one. */
   .prl-learn-scenario {
     padding-inline: var(--prl-space-3);
-  }
-
-  .prl-learn-scenario .prl-btn {
-    flex-direction: column;
-    flex-wrap: nowrap;
-    align-items: stretch;
-    width: 100%;
-    padding-inline: var(--prl-space-4);
-  }
-
-  .prl-learn-scenario__id {
-    margin-inline-start: 0;
-    min-width: 0;
-    overflow-wrap: normal;
   }
 
   /* A title's longest word and 48px of padding a side set the button's narrowest width: "“Tournaments:"

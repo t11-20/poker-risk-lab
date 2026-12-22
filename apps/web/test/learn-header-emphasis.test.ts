@@ -52,7 +52,10 @@ for (const selector of ['.prl-learn-group__entries', '.prl-learn-glossary__entri
 it('keeps the start panel as the one action, at md size', async () => {
   const html = await renderIndex();
   assert.equal(html.match(/>Read lesson 01<\/a>/gu)?.length, 1);
-  assert.match(html, /class="prl-btn prl-btn--primary prl-btn--md" href="\/learn\/[^"]+">Read lesson 01/u);
+  assert.match(
+    html,
+    /class="prl-btn prl-btn--primary prl-btn--md"(?: data-tour="learn")? href="\/learn\/[^"]+">Read lesson 01/u,
+  );
 });
 
 it('does not mark the first card again under the start panel', async () => {

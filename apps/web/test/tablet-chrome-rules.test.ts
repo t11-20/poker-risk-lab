@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { TOUR_STEPS } from '../src/lib/tour.ts';
+import { TOUR_GUIDES } from '../src/lib/tour.ts';
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
 const css = (path: string): string => read(path).replace(/\/\*[\s\S]*?\*\//gu, '');
@@ -101,9 +101,12 @@ describe('the guided tour', () => {
     assert.doesNotMatch(steps, /auto-fit|auto-fill/u);
     assert.match(steps, /grid-template-columns: minmax\(0, 1fr\);/u);
     const across = rule(blocks(TOUR, '@container prl-tour (width >= 64rem)').join('\n'), '.prl-tour__steps');
-    const count = /repeat\((\d+), minmax\(0, 1fr\)\)/u.exec(across);
-    assert.ok(count !== null, 'no all-across track list');
-    assert.equal(Number(count[1]), TOUR_STEPS.length, 'one track per step, or the last row is short');
+    // One track per step whatever the guide's length, so no row is short.
+    assert.match(across, /grid-template-columns: none;/u);
+    assert.match(across, /grid-auto-flow: column;/u);
+    assert.match(across, /grid-auto-columns: minmax\(0, 1fr\);/u);
+    assert.doesNotMatch(across, /repeat\(/u);
+    assert.ok(Object.values(TOUR_GUIDES).every((steps) => steps.length >= 3 && steps.length <= 5));
   });
 
   it('queries the panel it sits in', () => {

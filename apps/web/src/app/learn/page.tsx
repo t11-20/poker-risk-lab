@@ -1,5 +1,5 @@
 /**
- * The curriculum index, numbered in reading order so the numbers are the route "Next" takes
+ * The lessons index, numbered in reading order so the numbers are the route "Next" takes
  * (`test/learn-index-reading-order.test.ts`). Nothing is locked and nothing is scored: no progress
  * bar, no "3 of 17", no streak. The top figures describe the curriculum, never the reader.
  */
@@ -28,7 +28,7 @@ import { readerCallOptions } from '@/lib/server-session.ts';
 export const metadata: Metadata = {
   title: 'Learn',
   description:
-    'The curriculum: numbered lessons on probability, outs, pot odds, expected value, bet sizing, ' +
+    'Numbered lessons on probability, outs, pot odds, expected value, bet sizing, ' +
     'ranges, variance and bankroll. Every figure is computed, never stored.',
 };
 
@@ -124,7 +124,41 @@ export default async function LearnPage(): Promise<ReactElement> {
           <SuitMark area="learn" />
           Learn
         </span>
-        <h1 className="prl-display-2">The curriculum</h1>
+        <h1 className="prl-display-2">Lessons</h1>
+        {start === null ? (
+          <Panel className="prl-learn-start" eyebrow="Where to go next" title="Every lesson is marked read">
+            <p>
+              There is nothing left in the index to suggest. The Scenario Lab is where the same maths gets
+              applied to spots you can change one input at a time.
+            </p>
+          </Panel>
+        ) : (
+          <Panel
+            className="prl-learn-start"
+            eyebrow={curriculum.completionKnown ? 'Start here' : 'Where the syllabus starts'}
+            title={start.summary.title}
+            index={start.position}
+            actions={<DifficultyChip difficulty={start.summary.difficulty} />}
+          >
+            {/* Unknown, the second lead below says this page cannot know what you have read. */}
+            {curriculum.completionKnown ? (
+              <>
+                {/* Lesson 01's own card is in the list below, so its summary would print twice. */}
+                {start.position > 1 ? (
+                  <p className="prl-learn-start__summary">{start.summary.summary}</p>
+                ) : null}
+                <p className="prl-note">{startHereNote(start)}</p>
+              </>
+            ) : null}
+            <Link
+              className="prl-btn prl-btn--primary prl-btn--md"
+              data-tour={start.position === 1 ? 'learn' : undefined}
+              href={lessonHref(start.summary.id)}
+            >
+              {`Read lesson ${formatIndex(start.position)}`}
+            </Link>
+          </Panel>
+        )}
         <p className="prl-learn-page__lead">
           Seventeen lessons, in order. Prerequisites are suggestions. Every lesson is open.
         </p>
@@ -161,39 +195,6 @@ export default async function LearnPage(): Promise<ReactElement> {
         </Callout>
       ) : null}
 
-      <Onboarding />
-
-      {start === null ? (
-        <Panel className="prl-learn-start" eyebrow="Where to go next" title="Every lesson is marked read">
-          <p>
-            There is nothing left in the index to suggest. The Scenario Lab is where the same maths gets
-            applied to spots you can change one input at a time.
-          </p>
-        </Panel>
-      ) : (
-        <Panel
-          className="prl-learn-start"
-          eyebrow={curriculum.completionKnown ? 'Start here' : 'Where the syllabus starts'}
-          title={start.summary.title}
-          index={start.position}
-          actions={<DifficultyChip difficulty={start.summary.difficulty} />}
-        >
-          {/* Unknown, the third lead already says this page cannot know what you have read. */}
-          {curriculum.completionKnown ? (
-            <>
-              {/* Lesson 01's own card sits directly below, so its summary would print twice. */}
-              {start.position > 1 ? (
-                <p className="prl-learn-start__summary">{start.summary.summary}</p>
-              ) : null}
-              <p className="prl-note">{startHereNote(start)}</p>
-            </>
-          ) : null}
-          <Link className="prl-btn prl-btn--primary prl-btn--md" href={lessonHref(start.summary.id)}>
-            {`Read lesson ${formatIndex(start.position)}`}
-          </Link>
-        </Panel>
-      )}
-
       {curriculum.groups.map((group) => (
         <section className="prl-learn-group" key={group.key}>
           <header className="prl-learn-group__head">
@@ -209,6 +210,8 @@ export default async function LearnPage(): Promise<ReactElement> {
           </div>
         </section>
       ))}
+
+      <Onboarding />
 
       <Panel className="prl-learn-glossary-cta" eyebrow="Reference" title="The glossary">
         <p>A hundred and two terms in plain words.</p>
