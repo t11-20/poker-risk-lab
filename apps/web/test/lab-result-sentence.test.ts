@@ -50,6 +50,7 @@ describe('the result sentence', () => {
   });
 
   it('names the figure, its direction and the benchmark, in short sentences', () => {
+    let seenUnqualified = 0;
     for (const { id, scenario, report, action, judgement } of SWEPT) {
       const sentence = resultSentence(judgement, action, report, scenario.actionsSetAside);
       if (judgement.chosenEv === null || judgement.behindBenchmarkUnits === null) {
@@ -73,6 +74,14 @@ describe('the result sentence', () => {
         const qualified =
           foldAssumingActions(report).length > 0 || (scenario.actionsSetAside ?? []).length > 0;
         assert.equal(/compared with/u.test(sentence), qualified, `${id}: ${sentence}`);
+        // Read off the table itself: an unqualified "other choice" must not hide a higher row.
+        if (!qualified) {
+          const higher = report.candidates.filter(
+            (row) => row.action !== 'fold' && row.ev - judgement.benchmarkEv >= 0.05,
+          );
+          assert.deepEqual(higher, [], `${id}: "${sentence}" beside a higher row`);
+          seenUnqualified += 1;
+        }
         continue;
       }
       const ev = judgement.chosenEv;
@@ -86,6 +95,7 @@ describe('the result sentence', () => {
         assert.doesNotMatch(sentence, /of the pot/u, `${id}: equity is not the whole story here`);
       }
     }
+    assert.ok(seenUnqualified > 0, 'no unqualified fold sentence was checked against its table');
   });
 
   it('gives the share of the pot only where a single price decides the call', () => {

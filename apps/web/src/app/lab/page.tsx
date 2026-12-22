@@ -30,7 +30,7 @@ import '../../styles/lab.css';
 import { SuitMark } from '@/components/SuitMark.tsx';
 
 const DESCRIPTION =
-  'Decision situations with the maths worked out: pot odds, outs, expected value and stack depth, each with its assumptions stated before you decide.';
+  'Decision situations with the maths worked out: pot odds, outs, expected value and stack depth, each with its assumptions stated on the page.';
 
 const ROUTE = '/lab';
 

@@ -71,7 +71,7 @@ export interface ScenarioStageProps {
   /** Absent when the comparison could not price this spot as the Lab shows it. */
   readonly compareHref?: string | undefined;
   /** The lesson on this scenario's topic, or null when no lesson teaches it. */
-  readonly lesson?: { readonly href: string; readonly title: string } | null;
+  readonly lesson?: { readonly href: string; readonly title: string } | null | undefined;
 }
 
 interface Committed {
@@ -188,40 +188,49 @@ function VerdictRule(props: {
 /** The chip and what was recorded, under the result sentence. */
 function VerdictChip({
   judgement,
+  action,
   server,
 }: {
   readonly judgement: Consistency;
+  readonly action: ScenarioAction;
   readonly server: ServerVerdict;
 }): ReactElement {
   // The server's answer wins when there is one, because it is the verdict that was recorded.
   const consistent = server.state === 'live' ? server.consistent : judgement.consistent;
   return (
-    <div className="prl-stage__verdict">
-      {/*
+    <>
+      <div className="prl-stage__verdict">
+        {/*
         Three states. An unpriced size or action gets an `info` chip, because the Coach prices
         discrete rungs and had no opinion about it. Not a caution, because the learner made no mistake.
       */}
-      {judgement.pricing !== 'priced' ? (
-        <Chip tone="info" glyph="?">
-          {unpricedChip(judgement)}
-        </Chip>
-      ) : (
-        <Chip tone={consistent ? 'accent' : 'caution'} glyph={consistent ? '=' : '≠'}>
-          {consistent ? 'Consistent with the analysis' : 'Not the line the analysis leans towards'}
-        </Chip>
+        {judgement.pricing !== 'priced' ? (
+          <Chip tone="info" glyph="?">
+            {unpricedChip(judgement)}
+          </Chip>
+        ) : (
+          <Chip tone={consistent ? 'accent' : 'caution'} glyph={consistent ? '=' : '≠'}>
+            {consistent ? 'Consistent with the analysis' : 'Not the line the analysis leans towards'}
+          </Chip>
+        )}
+        <span className="prl-note">
+          {server.state === 'live'
+            ? server.recorded
+              ? judgement.pricing !== 'priced'
+                ? unpricedNote(judgement)
+                : 'This verdict is the one kept on your record.'
+              : 'Nothing was recorded, because this browser has no guest session to keep it on.'
+            : server.state === 'pending'
+              ? 'Checking your action. The figures below are the same rule, worked out in your browser.'
+              : 'Your decision could not be sent, so nothing was recorded. Your browser worked out this verdict by the same rule.'}
+        </span>
+      </div>
+
+      {/* Beside the "did not price that size" chip, the next step. Only a typed or dragged total reaches this. */}
+      {judgement.nearestPriced === null ? null : (
+        <p className="prl-note">{nearestPricedSentence(action, judgement.nearestPriced, formatUnits)}</p>
       )}
-      <span className="prl-note">
-        {server.state === 'live'
-          ? server.recorded
-            ? judgement.pricing !== 'priced'
-              ? unpricedNote(judgement)
-              : 'This verdict is the one kept on your record.'
-            : 'Nothing was recorded, because this browser has no guest session to keep it on.'
-          : server.state === 'pending'
-            ? 'Checking your action. The figures below are the same rule, worked out in your browser.'
-            : 'Your decision could not be sent, so nothing was recorded. Your browser worked out this verdict by the same rule.'}
-      </span>
-    </div>
+    </>
   );
 }
 
@@ -235,11 +244,6 @@ export function Verdict({
 }): ReactElement {
   return (
     <>
-      {/* Points at the priced sizes. Only a typed or dragged total reaches this. */}
-      {judgement.nearestPriced === null ? null : (
-        <p className="prl-note">{nearestPricedSentence(action, judgement.nearestPriced, formatUnits)}</p>
-      )}
-
       <dl className="prl-stage__ev">
         <div className="prl-stage__ev-row">
           <dt className="prl-label">Your action is worth</dt>
@@ -286,6 +290,33 @@ function GlossaryRow({ entry }: { readonly entry: GlossaryEntry }): ReactElement
           <span className="prl-mono prl-stage__glossary-formula">{entry.formula}</span>
         )}
       </dd>
+    </div>
+  );
+}
+
+/** One line each: the lesson behind the spot, the comparison, then the next scenario. */
+function Onward({
+  lesson,
+  compareHref,
+  nextHref,
+}: Pick<ScenarioStageProps, 'lesson' | 'compareHref' | 'nextHref'>): ReactElement {
+  return (
+    <div className="prl-stage__onward">
+      {lesson === undefined || lesson === null ? null : (
+        <a className="prl-btn prl-btn--secondary" href={lesson.href}>
+          {`Lesson: ${lesson.title}`}
+        </a>
+      )}
+      {compareHref === undefined ? null : (
+        <a className="prl-btn prl-btn--secondary" href={compareHref}>
+          Compare this spot against the AI profiles
+        </a>
+      )}
+      {nextHref === null ? null : (
+        <a className="prl-btn prl-btn--primary" href={nextHref}>
+          Next scenario
+        </a>
+      )}
     </div>
   );
 }
@@ -483,7 +514,7 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
 
           <Panel title="What your choice was worth" eyebrow="Result" index={4} headingLevel={2}>
             {result === null ? null : <p className="prl-prose prl-stage__result">{result}</p>}
-            <VerdictChip judgement={judgement} server={server} />
+            <VerdictChip judgement={judgement} action={committed.action} server={server} />
           </Panel>
 
           <Panel title="The reasoning" eyebrow="Why" index={5} className="prl-stage__half" headingLevel={2}>
@@ -545,23 +576,7 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
             </Panel>
           )}
 
-          <div className="prl-stage__onward">
-            {lesson === undefined || lesson === null ? null : (
-              <a className="prl-btn prl-btn--secondary" href={lesson.href}>
-                {`Lesson: ${lesson.title}`}
-              </a>
-            )}
-            {compareHref === undefined ? null : (
-              <a className="prl-btn prl-btn--secondary" href={compareHref}>
-                Compare this spot against the AI profiles
-              </a>
-            )}
-            {nextHref === null ? null : (
-              <a className="prl-btn prl-btn--primary" href={nextHref}>
-                Next scenario
-              </a>
-            )}
-          </div>
+          <Onward lesson={lesson} compareHref={compareHref} nextHref={nextHref} />
         </section>
       )}
     </div>

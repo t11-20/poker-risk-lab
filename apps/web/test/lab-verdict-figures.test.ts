@@ -18,11 +18,7 @@ import { coachInputFor } from './lab-coach-input.ts';
 import { importPage, markup } from './page-render.ts';
 
 const { Verdict } = await importPage<{
-  Verdict(props: {
-    judgement: Consistency;
-    action: ScenarioAction;
-    server: { state: 'pending' };
-  }): ReactElement;
+  Verdict(props: { judgement: Consistency; action: ScenarioAction }): ReactElement;
 }>('../src/components/ScenarioStage.tsx');
 
 const lab = readFileSync(new URL('../src/styles/lab.css', import.meta.url), 'utf8').replace(
@@ -181,5 +177,5 @@ it('sets the words at body size beside a metric-size figure', () => {
 });
 
 function createVerdict(judgement: Consistency, action: ScenarioAction): ReactElement {
-  return Verdict({ judgement, action, server: { state: 'pending' } });
+  return Verdict({ judgement, action });
 }
