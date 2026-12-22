@@ -1082,7 +1082,7 @@
       },
       "assumptions": [
         "The starting guide assumes each of the 2 players who raised or called a raise holds one of the strongest 27% of hands.",
-        "The lines below are for your share and the units figures. The starting guide does not use them.",
+        "The rest of this list is for your share and the units figures.",
         "Your share assumes no more betting before the showdown.",
         "You hold exactly Qc5h.",
         "Seat 1 and Seat 4 each hold one of 494 two-card combinations from the strongest 40%, each equally likely.",

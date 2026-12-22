@@ -361,7 +361,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
         },
         assumptions: [
           'The starting guide assumes each of the 2 other players holds any two cards.',
-          'The lines below are for your share and the units figures. The starting guide does not use them.',
+          'The rest of this list is for your share and the units figures.',
           'Your share assumes no more betting before the showdown.',
           'You hold exactly 9h8h.',
           'Ledger and Quartile each hold one of 500 two-card combinations from the strongest 40%, each equally likely.',
@@ -1225,7 +1225,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
         },
         assumptions: [
           'The starting guide assumes each of the 2 other players holds any two cards.',
-          'The lines below are for your share and the units figures. The starting guide does not use them.',
+          'The rest of this list is for your share and the units figures.',
           'Your share assumes no more betting before the showdown.',
           'You hold exactly 9h8h.',
           'Ledger and Quartile each hold one of 500 two-card combinations from the strongest 40%, each equally likely.',

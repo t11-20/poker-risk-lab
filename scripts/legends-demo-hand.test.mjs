@@ -35,7 +35,7 @@ it('rejects an empty named category even if the rest of its range has combinatio
       namedDemoRange(
         [parseCards('7c 7d')],
         { pairs: () => true, gutshots: () => false },
-        'the top 35% of hands',
+        'the top 40% of hands',
       ),
     /demo range category "gutshots" is empty/u,
   );

@@ -41,7 +41,7 @@ const BANNED = /\b(?:correct|optimal|best play|GTO)\b/i;
 const RANGE_LINE = /^(.+?) (?:holds|each hold) one of \d+ two-card combinations\b/u;
 
 const GUIDE_NOTE =
-  /^Price: .+\nThe reading below is the starting guide's\. It does not use the equity or the price above\.\n\n/m;
+  /^Price: .+\nThe reading below is the starting guide's\. It does not compare your equity with the price above\.\n\n/m;
 
 /** Every Coach reading and every message of a few real hands, with the real Coach. */
 function playWithCoach(): { readings: CoachReading[]; texts: string[]; whys: string[]; tables: string[] } {

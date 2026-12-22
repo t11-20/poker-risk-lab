@@ -160,19 +160,25 @@ describe('what a guide reading carries', () => {
     );
   });
 
+  it('does not say a raise can win at once where a player is all in', () => {
+    const enter = 'The guide raises when it enters.';
+    const reason = (stacks?: readonly number[]) => readHand('A9o', folds(3), stacks).suggestion.reason;
+    assert.ok(reason().endsWith(`${enter} A raise can win the pot at once, and a call cannot.`), reason());
+    const allIn = reason([1_000, 1_000, 10, 1_000, 1_000, 1_000]);
+    assert.ok(allIn.endsWith(enter), allIn);
+  });
+
   it('says what a raiser holds in the reason, and who holds what in the assumptions', () => {
     const words = (label: string, actions: readonly Action[]) => {
       const { suggestion, assumptions } = readHand(label, actions);
       const [, holds] = suggestion.reason.split(
         ' more likely than not the strongest among the players still in. ',
       );
-      const ends = assumptions.indexOf(
-        'The lines below are for your share and the units figures. The starting guide does not use them.',
-      );
+      const ends = assumptions.indexOf('The rest of this list is for your share and the units figures.');
       return [holds, assumptions.slice(0, ends).join(' ')];
     };
     assert.deepEqual(words('ATo', [raiseTo(900)]), [
-      'It assumes the player who raised holds one of the strongest 5% of hands. A bigger bet means fewer hands.',
+      'It assumes the player who raised holds one of the strongest 5% of hands.',
       'The starting guide assumes the player who raised holds one of the strongest 5% of hands. It assumes ' +
         'each of the 4 other players holds any two cards.',
     ]);

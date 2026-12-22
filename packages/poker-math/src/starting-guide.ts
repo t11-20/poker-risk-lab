@@ -144,9 +144,10 @@ function raisersLine(guide: StartingGuide): string[] {
   if (guide.strong === 0) return [];
   const who = guide.strong === 1 ? 'the player who raised' : 'each player who raised or called a raise';
   const line = `It assumes ${who} ${raisersHold(guide)}`;
-  if (guide.raiserPercent === NORMAL_RAISER_PERCENT) return [line];
-  const limit = guide.raiserPercent > TIGHTEST_RAISER_PERCENT ? `, down to ${TIGHTEST_RAISER_PERCENT}%` : '';
-  return [line, `A bigger bet means fewer hands${limit}.`];
+  // At the tightest range a bigger bet changes nothing.
+  const shrinks =
+    guide.raiserPercent < NORMAL_RAISER_PERCENT && guide.raiserPercent > TIGHTEST_RAISER_PERCENT;
+  return shrinks ? [line, `A bigger bet means fewer hands, down to ${TIGHTEST_RAISER_PERCENT}%.`] : [line];
 }
 
 /** Who holds what, for the report's assumptions, then which reading the rest of that list belongs to. */
@@ -163,10 +164,7 @@ export function guideAssumptions(guide: StartingGuide): string[] {
     const who = guide.others === 1 ? 'the other player' : `each of the ${guide.others} other players`;
     lines.push(`${guide.strong > 0 ? 'It' : 'The starting guide'} assumes ${who} holds any two cards.`);
   }
-  return [
-    ...lines,
-    'The lines below are for your share and the units figures. The starting guide does not use them.',
-  ];
+  return [...lines, 'The rest of this list is for your share and the units figures.'];
 }
 
 /** Why the guide leaves the price beside it alone: the share there is not the guide's. */
@@ -180,6 +178,8 @@ export function guideSuggestion(
   spot: {
     readonly callTo: number;
     readonly raiseSizes: NonNullable<CoachSuggestion['sizeRange']> | null;
+    /** False where an opponent is all in, because that player cannot fold. */
+    readonly canWinAtOnce: boolean;
   },
 ): CoachSuggestion {
   const raised = guide.strong > 0;
@@ -195,7 +195,9 @@ export function guideSuggestion(
     reason.push(
       raised
         ? "By the guide's count your hand is the strongest at least 9 times in 10, so it raises again."
-        : 'The guide raises when it enters. A raise can win the pot at once, and a call cannot.',
+        : spot.canWinAtOnce
+          ? 'The guide raises when it enters. A raise can win the pot at once, and a call cannot.'
+          : 'The guide raises when it enters.',
     );
   } else if (guide.plays && guide.chance < 0.5) {
     reason.push('The guide plays aces and kings against any bet.');

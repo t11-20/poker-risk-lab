@@ -1989,6 +1989,7 @@ function guideReading(
   return guideSuggestion(guide, {
     callTo: betLevelOf(input),
     raiseSizes: canRaise ? { min: sizeOf('half'), max: sizeOf('pot') } : null,
+    canWinAtOnce: input.opponentStacks.every((opponent) => opponent.behind > 0),
   });
 }
 
