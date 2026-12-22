@@ -969,9 +969,11 @@ export function LiveTable({
     statusRef.current?.focus({ preventScroll: true });
     live.startFreshTable();
   };
+  const lostMatch =
+    legendMatch === undefined ? {} : { match: { ready: live.phase !== 'preparing', onStartNew: startFresh } };
   const bandNotice = (
     <>
-      <UnitsReset key={episode.serial} table={{ outOfUnits: showBust }} />
+      <UnitsReset key={episode.serial} table={{ outOfUnits: showBust, ...lostMatch }} />
       <TableOverNotice
         over={live.tableOver}
         inLegendMatch={legendMatch !== undefined}
