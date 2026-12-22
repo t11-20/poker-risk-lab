@@ -2707,6 +2707,7 @@ export const TURN_VIEWPORTS = [
   [1280, 720],
   [1440, 900],
   [844, 390],
+  [667, 375],
   [390, 844],
 ];
 
@@ -2749,6 +2750,10 @@ export const TURN_IN_VIEW = `(() => {
       ...buttons.filter((button) => !seen(button)).map((button) => prlActionName(button).split(',')[0]),
     ],
     headerBottom: Math.round(top),
+    scrollY: Math.round(scrollY),
+    rowTop: Math.round(document.querySelector('.prl-action-bar__actions')?.getBoundingClientRect().top ?? -1),
+    pageHeight: document.documentElement.scrollHeight,
+    focused: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName ?? null,
   };
 })()`;
 
@@ -2819,7 +2824,31 @@ export async function auditTurnInView(page) {
           continue;
         }
         await settled();
-        const seen = await page.evaluate(TURN_IN_VIEW);
+        const first = await page.evaluate(TURN_IN_VIEW);
+        let seen = first;
+        // Measured again so a late follow is told apart from no follow; a recovered miss still warns.
+        if (first.hidden.length > 0) {
+          await delay(1000);
+          await settled();
+          seen = await page.evaluate(TURN_IN_VIEW);
+          if (seen.hidden.length === 0) {
+            warn(
+              `Turn in view: ${cell}`,
+              `${first.hidden.join(', ')} hidden until the page moved from scrollY ${first.scrollY} to ` +
+                `${seen.scrollY} (row top ${first.rowTop}, page ${first.pageHeight}px, step ${step})`,
+            );
+          }
+        }
+        // The turn's start moves a dropped caret to the row, so Fold is the next stop. A caret the bar
+        // handed back to the reader's own button stays there.
+        const kept = /^(fold|check|call|bet|raise)/iu.test(seen.focused ?? '');
+        if (!kept && seen.focused !== 'Your turn') {
+          faults.push(`the turn started with focus on ${seen.focused}, not the "Your turn" group`);
+        } else if (!kept) {
+          await page.press('Tab');
+          const next = await page.evaluate(DESCRIBE_ACTIVE);
+          if (!/^fold/iu.test(next.name)) faults.push(`one Tab from the turn's group reached "${next.name}"`);
+        }
         if (seen.hole === 0 || seen.buttons === 0) {
           faults.push(
             `a turn drew ${seen.hole} hole card(s) and ${seen.buttons} button(s), so nothing was measured`,
@@ -2830,7 +2859,8 @@ export async function auditTurnInView(page) {
         if (seen.hidden.length > 0) {
           faults.push(
             `${seen.board} board card(s): ${seen.hidden.join(', ')} off screen or under the header ` +
-              `(header bottom ${seen.headerBottom})`,
+              `(header bottom ${seen.headerBottom}, scrollY ${first.scrollY} then ${seen.scrollY}, ` +
+              `row top ${seen.rowTop}, page ${seen.pageHeight}px, step ${step})`,
           );
         }
         const pressed =

@@ -576,6 +576,7 @@ interface DecisionControlsProps {
   readonly idleAction: ReactNode;
   readonly reviewHref: string | undefined;
   readonly warning: string | null;
+  readonly isLive: boolean;
   readonly onAct: (action: TableAction) => void;
 }
 
@@ -591,6 +592,7 @@ function DecisionControls({
   idleAction,
   reviewHref,
   warning,
+  isLive,
   onAct,
 }: DecisionControlsProps): ReactElement | null {
   if (status === 'undealt' || status === 'idle') return null;
@@ -622,6 +624,7 @@ function DecisionControls({
       toCall={view.amountToCall}
       committedThisStreet={view.seats.find((seat) => seat.isSelf)?.committedThisStreet ?? 0}
       disabled={pending}
+      focusFirstTurn={isLive}
       notice={warning === null ? null : <p className="prl-play__clock-warning">{warning}</p>}
       context={
         view.street === 'complete' ? (
@@ -757,6 +760,7 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
         idleAction={props.idleAction}
         reviewHref={props.reviewHref}
         warning={warning}
+        isLive={isLive}
         onAct={(action) => {
           focus.claim();
           onAct(action);
