@@ -203,13 +203,6 @@
   margin-block-start: var(--prl-space-2);
 }
 
-/** A full `--prl-target-min` target. Unpadded, the link is 271x17. */
-.prl-lab-start-link {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: var(--prl-target-min);
-}
-
 .prl-lab-shortcuts__link {
   display: inline-flex;
   align-items: center;

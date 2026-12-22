@@ -24,6 +24,15 @@ const STREET_LABELS: Readonly<Record<string, string>> = {
 export const DIFFICULTY_ORDER: readonly string[] = Object.keys(DIFFICULTY_LABELS);
 export const STREET_ORDER: readonly string[] = Object.keys(STREET_LABELS);
 
+/** Intro, Core, then Advanced, authored order kept inside each level. An unknown level goes last. */
+export function inLevelOrder<T extends { readonly difficulty: string }>(list: readonly T[]): T[] {
+  const rank = (item: T): number => {
+    const at = DIFFICULTY_ORDER.indexOf(item.difficulty);
+    return at < 0 ? DIFFICULTY_ORDER.length : at;
+  };
+  return [...list].sort((a, b) => rank(a) - rank(b));
+}
+
 function fallback(id: string): string {
   const spaced = id.replace(/-/g, ' ');
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);

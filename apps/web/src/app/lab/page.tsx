@@ -18,12 +18,11 @@ import { API_PATHS, apiGet } from '../../lib/api.ts';
 import {
   anyCountFor,
   FILTER_ANY,
-  LAB_RESULTS_ID,
   type LabSelection,
   matchesSelection,
   optionsFor,
 } from '../../lib/lab-filters.ts';
-import { difficultyLabel, streetLabel, topicLabel } from '../../lib/lab-labels.ts';
+import { difficultyLabel, inLevelOrder, streetLabel, topicLabel } from '../../lib/lab-labels.ts';
 import { type FallbackCause, fallbackCause, listFallsBackToBundle } from '../../lib/lab-scenario-titles.ts';
 import { readerCallOptions } from '../../lib/server-session.ts';
 import '../../styles/page.css';
@@ -163,10 +162,10 @@ function ScenarioCard({
 
 export default async function LabIndexPage({ searchParams }: LabIndexProps): Promise<ReactElement> {
   const { response, fromFixture, cause } = await loadScenarios();
-  const all = response.scenarios;
+  // "Next scenario" walks the same order (`nextScenarioHref`), so the two cannot disagree.
+  const all = inLevelOrder(response.scenarios);
   const selection = readSelection(await searchParams, all);
   const shown = all.filter((scenario) => matchesSelection(scenario, selection));
-  const introCount = all.filter((scenario) => scenario.difficulty === 'intro').length;
 
   return (
     <div className="prl-container prl-lab-page">
@@ -177,19 +176,9 @@ export default async function LabIndexPage({ searchParams }: LabIndexProps): Pro
         </p>
         <h1 className="prl-display-2 prl-page-head__title">Scenario Lab</h1>
         <p className="prl-page-head__standfirst">
-          Practice hands with the maths done. Read the assumptions, choose an action, then see what each
-          action is worth.
+          Practice hands with the maths done. Read the situation, choose, then see why. Easiest first.
         </p>
-        {/*
-          A link rather than a re-sort, because the first Intro card is #14 (4,574px down at 360x640) and
-          a re-sort would renumber every card and change "Next scenario". Unfiltered views only.
-        */}
         <nav aria-label="Lab navigation" className="prl-lab-shortcuts">
-          {isFilteredSelection(selection) || introCount === 0 ? null : (
-            <a className="prl-lab-start-link" href={`${ROUTE}?difficulty=intro#${LAB_RESULTS_ID}`}>
-              {`Start with the ${introCount} Intro scenarios`}
-            </a>
-          )}
           <a className="prl-lab-shortcuts__link" href="/lab/spots/edit">
             Set up your own spot
           </a>
