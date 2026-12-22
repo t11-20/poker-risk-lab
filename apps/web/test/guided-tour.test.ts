@@ -304,7 +304,7 @@ describe('the steps', () => {
       '/play': 'table',
       '/lab': 'lab-index',
       '/lab/fl-same-cards-under-the-gun': 'lab',
-      '/lab/spots': 'lab',
+      '/lab/spots': 'lab-index',
       '/lab/spots/edit': 'spot-editor',
       '/laboratory': 'path',
     };
@@ -326,6 +326,15 @@ describe('the steps', () => {
       run([{ type: 'close' }, { type: 'open-from-button', pathname: '/play' }], home).guide,
       'table',
     );
+  });
+
+  // Every scenario step pointed at the Intro scenario, so "Read why" before choosing left the page.
+  it('never leave a scenario page, and send the Lab list to the Intro scenario', () => {
+    for (const step of TOUR_GUIDES.lab) assert.equal(step.href, null, step.id);
+    for (const step of TOUR_GUIDES['lab-index'].slice(1))
+      assert.equal(step.href, INTRO_SCENARIO_HREF, step.id);
+    const ids = TOUR_STEPS.map((step) => step.id);
+    assert.equal(new Set(ids).size, ids.length, 'a step id is listed twice');
   });
 
   it('send the path to lesson 1 and to an Intro scenario', () => {

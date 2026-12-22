@@ -111,12 +111,13 @@ const ON_YOUR_TURN = 'This part appears when it is your turn to act.';
 const LOADING = 'This part has not finished loading yet.';
 const tagged = (id: TourStepId): string => `[data-tour="${id}"]`;
 
+/** On a scenario page these stay put, so "Show me" never swaps the reader's scenario for another. */
 const SITUATION: TourStep = {
   id: 'situation',
   title: 'Read the situation',
   text: 'See your cards, the shared cards and the bet you face.',
   target: '.prl-stage__spot .prl-table',
-  href: INTRO_SCENARIO_HREF,
+  href: null,
   missing: LOADING,
 };
 
@@ -125,7 +126,7 @@ const CHOOSE: TourStep = {
   title: 'Choose',
   text: 'Pick Fold, Call or Raise, as you would at a table.',
   target: '.prl-stage .prl-action-bar__actions',
-  href: INTRO_SCENARIO_HREF,
+  href: null,
   missing: 'You have chosen already, so use Choose again to bring the buttons back.',
 };
 
@@ -134,9 +135,12 @@ const WHY: TourStep = {
   title: 'Read why',
   text: 'After you choose, the reasoning explains what each choice is worth.',
   target: '.prl-stage__reveal > .prl-stage__half:not(.prl-stage__half ~ .prl-stage__half)',
-  href: INTRO_SCENARIO_HREF,
+  href: null,
   missing: 'The reasoning appears once you choose.',
 };
+
+/** Off a scenario page the same steps open the Intro scenario. */
+const toIntro = (step: TourStep): TourStep => ({ ...step, href: INTRO_SCENARIO_HREF });
 
 const REVIEW: TourStep = {
   id: 'review',
@@ -226,9 +230,9 @@ export const TOUR_GUIDES: Readonly<Record<TourGuideId, readonly TourStep[]>> = {
       href: '/lab',
       missing: 'The scenario list is not showing here, so clear the filters to bring it back.',
     },
-    SITUATION,
-    CHOOSE,
-    WHY,
+    toIntro(SITUATION),
+    toIntro(CHOOSE),
+    toIntro(WHY),
   ],
   lab: [SITUATION, CHOOSE, WHY],
   'spot-editor': [
@@ -271,13 +275,18 @@ export const TOUR_GUIDE_TITLES: Readonly<Record<TourGuideId, string>> = {
 export function tourGuideFor(pathname: string): TourGuideId {
   if (pathname === '/play' || pathname.startsWith('/play/')) return 'table';
   if (pathname === SPOT_EDITOR_HREF) return 'spot-editor';
-  if (pathname === TOUR_FIRST_VISIT_PATH) return 'lab-index';
+  // The saved spots list holds no scenario, so it gets the list's guide, which goes to one.
+  if (pathname === TOUR_FIRST_VISIT_PATH || pathname === '/lab/spots') return 'lab-index';
   if (pathname.startsWith(`${TOUR_FIRST_VISIT_PATH}/`)) return 'lab';
   return 'path';
 }
 
-/** Every step once, though `situation` serves two guides. */
-export const TOUR_STEPS: readonly TourStep[] = [...new Set(Object.values(TOUR_GUIDES).flat())];
+/** Every step id once. A step two guides share differs only in where "Show me" goes. */
+export const TOUR_STEPS: readonly TourStep[] = [
+  ...new Map(
+    Object.values(TOUR_GUIDES).flatMap((steps) => steps.map((step) => [step.id, step] as const)),
+  ).values(),
+];
 
 export function tourStep(id: TourStepId): TourStep {
   const step = TOUR_STEPS.find((candidate) => candidate.id === id);
