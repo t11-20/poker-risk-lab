@@ -24,8 +24,8 @@ import {
   CardRow,
   CoachPanel,
   formatChips,
-  formatUnits,
   HandGlance,
+  HandRankings,
   latestAction,
   type NetBySeat,
   type PlayerView,
@@ -35,6 +35,7 @@ import {
   type TableAction,
   type TableRoster,
   type TurnClock,
+  TurnTimer,
   UndealtTable,
   useFocusRescue,
 } from '@prl/ui';
@@ -52,6 +53,9 @@ import {
 } from 'react';
 import { coachBodyFor, handleWord } from '@/lib/coach-body.ts';
 import { coachOpenDelta } from '@/lib/follow-the-table.ts';
+import { heldHand } from '@/lib/held-hand.ts';
+import { seatName, tableStory } from '@/lib/table-story.ts';
+import { turnWarningDelay, turnWarningText } from '@/lib/turn-warning.ts';
 // A value import, not a cycle: `use-live-table.ts` imports this file's types with `import type`.
 import { spokenDecision } from '@/lib/use-live-table.ts';
 
@@ -222,17 +226,10 @@ function CoachUnavailable({
 }
 
 /** What the panel says once the hand is over, in place of any analysis. See `lib/coach-body.ts`. */
-function CoachHandOver({
-  reviewHref,
-  outcome,
-}: {
-  readonly reviewHref: string | undefined;
-  readonly outcome: string | null;
-}): ReactElement {
+function CoachHandOver({ reviewHref }: { readonly reviewHref: string | undefined }): ReactElement {
   return (
     <div className="prl-empty">
       <p className="prl-label">Hand over</p>
-      {outcome === null ? null : <p>{outcome}</p>}
       {reviewHref === undefined ? (
         <p>Nothing left to decide.</p>
       ) : (
@@ -249,15 +246,22 @@ function CoachHandOver({
 
 interface HeroReadoutProps {
   readonly view: PlayerView;
+  readonly turn: TurnClock | null;
 }
 
 /** The figures a decision is made from, beside the buttons, since the seat plate can scroll away. */
-function HeroReadout({ view }: HeroReadoutProps): ReactElement | null {
+function HeroReadout({ view, turn }: HeroReadoutProps): ReactElement | null {
   const hero = view.seats.find((seat) => seat.isSelf);
   if (hero === undefined || hero.holeCards === null) return null;
 
   return (
     <div className="prl-play__hud" data-tour="hole-cards">
+      {/* The seat's own clock clips its digits, and is the one in the tree. */}
+      {hero.isToAct && turn !== null ? (
+        <span aria-hidden="true" className="prl-play__hud-clock">
+          <TurnTimer clock={turn} />
+        </span>
+      ) : null}
       <CardRow cards={hero.holeCards} label="Your cards" size="md" tight />
       <dl className="prl-play__hud-stats">
         <dt className="prl-label">Stack</dt>
@@ -390,7 +394,20 @@ function TableRegion(props: TableRegionProps): ReactElement {
   );
 }
 
-function HandSummary({ summary }: { readonly summary: readonly string[] }): ReactElement {
+/** Pot by pot only when the bar's one sentence cannot tell it all: several pots, or no sentence. */
+function HandSummary({
+  summary,
+  told,
+}: {
+  readonly summary: readonly string[];
+  readonly told: boolean;
+}): ReactElement {
+  const note = (
+    <p className="prl-play__summary-note">
+      One result says little about how well you chose. The hand’s review checks each decision.
+    </p>
+  );
+  if (told) return note;
   return (
     <Callout tone="note" title="How the hand ended">
       <ul className="prl-play__summary">
@@ -398,11 +415,13 @@ function HandSummary({ summary }: { readonly summary: readonly string[] }): Reac
           <li key={line}>{line}</li>
         ))}
       </ul>
-      <p className="prl-play__summary-note">
-        One result says little about how well you chose. The hand’s review checks each decision.
-      </p>
+      {note}
     </Callout>
   );
+}
+
+function contestedPots(result: NonNullable<PlayerView['result']>): PlayerView['pots'] {
+  return result.pots.filter((pot) => pot.eligibleSeats.length >= 2);
 }
 
 /** No idle line: the lobby says how to start once, above the table. */
@@ -472,46 +491,39 @@ function handGlanceFor(
   );
 }
 
-function seatName(
-  view: PlayerView,
-  seat: number,
-  seatNames: DecisionBandProps['seatNames'],
-  selfName = 'You',
-): string {
-  const player = view.seats.find((entry) => entry.seat === seat);
-  return player?.isSelf ? selfName : (player?.displayName ?? seatNames?.[seat] ?? `Seat ${seat + 1}`);
-}
-
 /** "A", "A and B", "A, B and C". */
-function nameList(names: readonly string[]): string {
-  if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] ?? ''}`;
+function listed(names: readonly string[]): string {
+  const last = names.at(-1) ?? '';
+  return names.length < 2 ? last : `${names.slice(0, -1).join(', ')} and ${last}`;
 }
 
 /**
- * Who won, for the Coach card, since a short laptop can hold the winning plate under the header. Pot by
- * pot as the server narrates it: a seat's own unmatched bet going back is not a win.
+ * What each showdown winner won or split, by seat. Pots are named only when several were contested,
+ * because two seats both marked "won" did not say who won what. A pot only one seat could win is no win.
  */
-function handOutcome(view: PlayerView | null, seatNames: DecisionBandProps['seatNames']): string | null {
-  if (view === null || view.street !== 'complete' || view.result === null) return null;
-  const { pots, total } = potPayout(view.result);
-  const clause = (pot: (typeof pots)[number], where: string): string => {
-    const names = nameList(
-      pot.seats.map((seat, index) => seatName(view, seat, seatNames, index === 0 ? 'You' : 'you')),
-    );
-    return `${names} ${pot.seats.length === 1 ? 'won' : 'split'} ${where}`;
+function winsBySeat(result: NonNullable<PlayerView['result']>): ReadonlyMap<number, string> {
+  const contested = contestedPots(result);
+  const potName = (index: number): string => {
+    if (contested.length === 1) return 'the pot';
+    return index === 0 ? 'the main pot' : `side pot ${String(index)}`;
   };
-  const [only] = pots;
-  if (pots.length === 1 && only !== undefined) {
-    return `${clause(only, 'the pot')} — ${formatUnits(total)} paid out.`;
-  }
-  return (
-    pots
-      .map((pot) => {
-        const where = pot.potIndex === 0 ? 'the main pot' : `side pot ${pot.potIndex}`;
-        return `${clause(pot, where)} — ${formatUnits(pot.amount)}.`;
-      })
-      .join(' ') || null
+  return new Map(
+    showdownWinners(result).map((seat) => {
+      const alone: string[] = [];
+      const shared: string[] = [];
+      for (const { index } of contested) {
+        const paid = new Set(
+          result.awards.filter((award) => award.potIndex === index).map((award) => award.seat),
+        );
+        if (paid.has(seat)) (paid.size === 1 ? alone : shared).push(potName(index));
+      }
+      if (contested.length === 1 && alone.length > 0) return [seat, 'won'];
+      const wins = [
+        ...(alone.length === 0 ? [] : [`won ${listed(alone)}`]),
+        ...(shared.length === 0 ? [] : [`split ${listed(shared)}`]),
+      ];
+      return [seat, wins.join(' and ')];
+    }),
   );
 }
 
@@ -524,7 +536,7 @@ function ShowdownGlance({
   readonly view: PlayerView;
 }): ReactElement {
   const paidOut = view.result === null ? view.potTotal : potPayout(view.result).total;
-  const winners = new Set(view.result === null ? [] : showdownWinners(view.result));
+  const wins = view.result === null ? null : winsBySeat(view.result);
   const highlights = {
     ...(highlightedCards === undefined ? {} : { highlightedCards }),
     ...(highlightLabel === undefined ? {} : { highlightLabel }),
@@ -546,8 +558,8 @@ function ShowdownGlance({
       )}
       {view.result?.showdowns.map(({ seat, holeCards }) => {
         // The ring's rule in words, because colour alone does not say who won.
-        const name = `${seatName(view, seat, seatNames)}${winners.has(seat) ? ' — won' : ''}`;
-        return <CardRow key={seat} cards={holeCards} label={name} size="sm" tight {...highlights} />;
+        const label = [seatName(view, seat, seatNames), wins?.get(seat)].join(' ').trim();
+        return <CardRow key={seat} cards={holeCards} label={label} size="sm" tight {...highlights} />;
       })}
     </div>
   );
@@ -564,6 +576,8 @@ interface DecisionControlsProps {
   readonly dealOffer: NonNullable<TableStageProps['dealNext']> | undefined;
   readonly idleAction: ReactNode;
   readonly reviewHref: string | undefined;
+  readonly warning: string | null;
+  readonly isLive: boolean;
   readonly onAct: (action: TableAction) => void;
 }
 
@@ -578,12 +592,17 @@ function DecisionControls({
   dealOffer,
   idleAction,
   reviewHref,
+  warning,
+  isLive,
   onAct,
 }: DecisionControlsProps): ReactElement | null {
   if (status === 'undealt' || status === 'idle') return null;
   if (view === null) {
     return <p className="prl-play__decision-idle">{NO_VIEW_LINE[status === 'error' ? status : 'waiting']}</p>;
   }
+  const self = view.seats.find((seat) => seat.isSelf);
+  const hole = self?.status === 'folded' ? null : (self?.holeCards ?? null);
+  const held = hole === null || view.street === 'complete' ? null : heldHand(hole, view.board);
   const next =
     dealOffer === undefined ? (
       idleAction
@@ -600,38 +619,73 @@ function DecisionControls({
       </Link>
     ) : null;
   return (
-    <ActionBar
-      legalActions={view.legalActions}
-      onAct={onAct}
-      pot={view.potTotal}
-      toCall={view.amountToCall}
-      committedThisStreet={view.seats.find((seat) => seat.isSelf)?.committedThisStreet ?? 0}
-      disabled={pending}
-      context={
-        view.street === 'complete' ? (
-          <ShowdownGlance
-            view={view}
-            seatNames={seatNames}
-            highlightedCards={highlightedCards}
-            highlightLabel={highlightLabel}
-          />
-        ) : (
-          handGlanceFor(view, turn, seatNames)
-        )
-      }
-      idleText={status === 'complete' ? 'Hand over.' : 'Waiting for another player to act.'}
-      idleAction={
-        review === null ? (
-          next
-        ) : (
-          <div className="prl-btn-row">
-            {review}
-            {next}
-          </div>
-        )
-      }
-    />
+    <>
+      <ActionBar
+        legalActions={view.legalActions}
+        onAct={onAct}
+        pot={view.potTotal}
+        toCall={view.amountToCall}
+        committedThisStreet={view.seats.find((seat) => seat.isSelf)?.committedThisStreet ?? 0}
+        disabled={pending}
+        focusFirstTurn={isLive}
+        notice={warning === null ? null : <p className="prl-play__clock-warning">{warning}</p>}
+        context={
+          <>
+            {held === null ? null : <p className="prl-play__held">{`You have ${held.name}.`}</p>}
+            {handGlanceFor(view, turn, seatNames)}
+          </>
+        }
+        help={<HandRankings current={held?.category ?? null} />}
+        idleText={
+          status === 'complete'
+            ? (tableStory(view, seatNames) ?? 'Hand over.')
+            : 'Waiting for another player to act.'
+        }
+        idleAction={
+          review === null ? (
+            next
+          ) : (
+            <div className="prl-btn-row">
+              {review}
+              {next}
+            </div>
+          )
+        }
+      />
+      {/* After the sentence and the buttons: what happened and what next come before the cards. */}
+      {view.street === 'complete' ? (
+        <ShowdownGlance
+          view={view}
+          seatNames={seatNames}
+          highlightedCards={highlightedCards}
+          highlightLabel={highlightLabel}
+        />
+      ) : null}
+    </>
   );
+}
+
+/** The warning for the reader's own turn, set once when 30 seconds are left and cleared with the turn. */
+function useTurnWarning(view: PlayerView | null, turn: TurnClock | null): string | null {
+  const acting =
+    view !== null && view.legalActions.length > 0 && view.seats.some((s) => s.isSelf && s.isToAct);
+  const clock = acting ? turn : null;
+  const deadline = clock?.deadlineMs ?? null;
+  // Timed from the turn's first frame, so a later frame cannot cancel a warning still to come.
+  const first = useRef<{ readonly deadline: number | null; readonly delay: number | null }>({
+    deadline: null,
+    delay: null,
+  });
+  if (first.current.deadline !== deadline) first.current = { deadline, delay: turnWarningDelay(clock) };
+  const [warnedFor, setWarnedFor] = useState<number | null>(null);
+  useEffect(() => {
+    const { delay } = first.current;
+    if (delay === null || deadline === null) return;
+    const handle = window.setTimeout(() => setWarnedFor(deadline), delay);
+    return () => window.clearTimeout(handle);
+  }, [deadline]);
+  if (deadline === null || warnedFor !== deadline) return null;
+  return turnWarningText(view?.legalActions.some((action) => action.type === 'check') ?? false);
 }
 
 /** Never pinned, see the module comment. */
@@ -648,6 +702,7 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
    */
   const acknowledgementRef = useRef<HTMLDivElement | null>(null);
   const focus = useFocusRescue();
+  const warning = useTurnWarning(view, turn);
 
   useEffect(() => {
     if (submission !== null) focus.rescue(acknowledgementRef.current);
@@ -666,7 +721,7 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
     if (!dealt) return;
     focus.rescue(
       band.current?.querySelector<HTMLElement>('.prl-action-bar__idle') ??
-        band.current?.querySelector<HTMLElement>('.prl-sizer button'),
+        band.current?.querySelector<HTMLElement>('.prl-action-bar__actions'),
     );
   }, [offeringDeal, focus]);
 
@@ -686,11 +741,17 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
       <div aria-atomic="true" aria-live="polite" className="prl-live-region" role="status">
         {turnAnnouncement}
       </div>
+      {/* Its own parent, because each region must be the first child of an element that always mounts. */}
+      <div className="prl-visually-hidden">
+        <div aria-atomic="true" aria-live="polite" className="prl-live-region" role="status">
+          {warning}
+        </div>
+      </div>
 
       {/* Before the plate, so from 46rem it spans the grid and the controls stay on row two. */}
       {status === 'complete' ? null : <StreetLine view={view} seatNames={seatNames} />}
 
-      {view === null || status === 'complete' ? null : <HeroReadout view={view} />}
+      {view === null || status === 'complete' ? null : <HeroReadout view={view} turn={turn} />}
 
       {/* A restack can add Deal. Keep it below the reset so it cannot push the focused control down. */}
       {props.notice}
@@ -706,6 +767,8 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
         dealOffer={offeringDeal ? dealNext : undefined}
         idleAction={props.idleAction}
         reviewHref={props.reviewHref}
+        warning={warning}
+        isLive={isLive}
         onAct={(action) => {
           focus.claim();
           onAct(action);
@@ -757,7 +820,6 @@ interface CoachSheetProps {
   readonly coachUnavailableReason: string | undefined;
   readonly onRetryCoach: (() => void) | undefined;
   readonly reviewHref: string | undefined;
-  readonly outcome: string | null;
 }
 
 function CoachSheet({
@@ -766,7 +828,6 @@ function CoachSheet({
   coachUnavailableReason,
   onRetryCoach,
   reviewHref,
-  outcome,
 }: CoachSheetProps): ReactElement {
   const [open, setOpen] = useState(false);
   const [dragPx, setDragPx] = useState<number | null>(null);
@@ -925,7 +986,7 @@ function CoachSheet({
 
       <div className="prl-play__coach-body" ref={bodyRef} tabIndex={-1} onBlurCapture={focus.onBlurCapture}>
         {body === 'hand-over' ? (
-          <CoachHandOver reviewHref={reviewHref} outcome={outcome} />
+          <CoachHandOver reviewHref={reviewHref} />
         ) : body === 'report' && report !== null ? (
           <CoachPanel report={report} readingFirst />
         ) : body === 'skeleton' ? (
@@ -1020,7 +1081,14 @@ export function TableStage(props: TableStageProps): ReactElement {
           reviewHref={props.reviewHref}
         />
         {status === 'complete' && summary !== undefined && summary.length > 0 ? (
-          <HandSummary summary={summary} />
+          <HandSummary
+            summary={summary}
+            told={
+              view?.result != null &&
+              contestedPots(view.result).length < 2 &&
+              tableStory(view, seatNames) !== null
+            }
+          />
         ) : null}
       </div>
 
@@ -1030,7 +1098,6 @@ export function TableStage(props: TableStageProps): ReactElement {
         coachUnavailableReason={props.coachUnavailableReason}
         onRetryCoach={props.onRetryCoach}
         reviewHref={props.reviewHref}
-        outcome={handOutcome(view, seatNames)}
       />
     </div>
   );

@@ -19,6 +19,7 @@ import {
   cardElementVerdict,
   centreMarkerSource,
   checkDisclosures,
+  checkHomeHand,
   clashingPorts,
   computedOnVerdict,
   DESCRIBE_ACTIVE,
@@ -26,6 +27,8 @@ import {
   entryNoticeSkipLine,
   FOCUS_STYLE,
   FOCUSABLE_SET,
+  HOME_HAND_STEPS,
+  homeHandVerdict,
   insideClosedDetails,
   isPokerActionName,
   journeysSkippedFor,
@@ -360,6 +363,44 @@ describe('a wired route with no disclosure', () => {
     const entry = auditLog.record.findLast((item) => item.label === 'Disclosure fixture: disclosure');
     assert.equal(entry?.level, 'fail');
     assert.match(entry?.detail ?? '', /no <details>/u);
+  });
+});
+
+describe('the hand on the home page', () => {
+  const run = async (states) => {
+    const answers = [true, ...states];
+    const pressed = [];
+    const page = { press: async (key) => pressed.push(key), evaluate: async () => answers.shift() };
+    const from = auditLog.record.length;
+    await checkHomeHand(page, { title: 'home' });
+    return { pressed, log: auditLog.record.slice(from) };
+  };
+  const wanted = HOME_HAND_STEPS.map(({ want }) => want);
+
+  it('is wired to the home route', () => {
+    assert.equal(ROUTES.find((route) => route.path === '/')?.extra, checkHomeHand);
+  });
+
+  it('passes when nothing shows before a choice and the next Tab after one reaches the link', async () => {
+    const { pressed, log } = await run(wanted);
+    assert.deepEqual(pressed, ['Tab', 'Space', 'ArrowRight', 'Tab']);
+    assert.equal(log.length, 1);
+    assert.equal(log[0].level, 'pass');
+  });
+
+  it('NEGATIVE CONTROL: fails when the answer shows early, stays shut, or its link is not next', async () => {
+    const early = await run([{ ...wanted[0], answer: true }]);
+    assert.match(JSON.stringify(early.log), /after Tab, answer is true, expected false/u);
+    const shut = await run([wanted[0], { ...wanted[1], answer: false }]);
+    assert.match(JSON.stringify(shut.log), /after Space, answer is false, expected true/u);
+    const past = await run([...wanted.slice(0, 3), { ...wanted[3], focus: 'Every number' }]);
+    assert.match(JSON.stringify(past.log), /focus is Every number, expected How to price a call/u);
+    for (const { log } of [early, shut, past]) assert.equal(log[0].level, 'fail');
+  });
+
+  it('names every field that differs, and nothing when none do', () => {
+    assert.equal(homeHandVerdict(wanted[1], wanted[1]), null);
+    assert.match(homeHandVerdict(wanted[0], wanted[1]), /answer is false.*; fold is false/u);
   });
 });
 

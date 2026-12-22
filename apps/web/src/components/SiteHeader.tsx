@@ -9,9 +9,8 @@
  * exactly one copy is ever rendered. The bar carries no suit marks: the words name each place, and the
  * marks' width is what the switch needed to fit one row at 860px.
  *
- * The `/lab` count is fetched, never typed, and renders nothing when the request fails. The floating
- * state comes from an `IntersectionObserver` on a sentinel, never a `scroll` listener (design system
- * §5.4).
+ * The floating state comes from an `IntersectionObserver` on a sentinel, never a `scroll` listener
+ * (design system §5.4).
  *
  * The units badge is never hidden at any width (a product guardrail) and links to `/record`. It
  * tracks a `UnitsReadout`, so a failed session read shows no figure instead of the starting balance.
@@ -19,12 +18,11 @@
  * The active link carries a heavier weight as well as a fill, for WCAG 1.4.1.
  */
 
-import type { ScenarioListResponse } from '@prl/contracts';
 import { UnitsBadge } from '@prl/ui';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
-import { API_PATHS, apiGet, fetchSession, safeFetch, subscribeToAcceptedMutations } from '@/lib/api.ts';
+import { fetchSession, subscribeToAcceptedMutations } from '@/lib/api.ts';
 import { isCurrentDestination, NAV_DESTINATIONS, RECORD_DESTINATION } from '@/lib/nav.ts';
 import { MobileNav } from './MobileNav.tsx';
 import { NavigationPending } from './NavigationPending.tsx';
@@ -34,9 +32,6 @@ import { TourButton } from './TourButton.tsx';
 /** The destination promoted out of the link list and into the accent pill. */
 const CTA_HREF = '/play';
 
-/** The destination that carries a count badge, and the only one that does. */
-const COUNTED_HREF = '/lab';
-
 const PILL_DESTINATIONS = NAV_DESTINATIONS.filter((destination) => destination.href !== CTA_HREF);
 
 /** The fallback keeps the root layout rendering if `/play` is ever renamed in `NAV_DESTINATIONS`. */
@@ -45,9 +40,6 @@ const CTA_DESTINATION = NAV_DESTINATIONS.find((destination) => destination.href 
   label: 'Play',
   summary: '',
 };
-
-/** Shared by every mount of the header, so a remount never re-asks for a count already shown. */
-let cachedScenarioCount: number | null = null;
 
 /**
  * What the bar may say about the reader's units. `assumed` is the starting balance nothing has
@@ -91,7 +83,6 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
   const [units, setUnits] = useState<UnitsReadout>({ state: 'assumed', units: fallbackUnits });
   // Busy from the first render, so the pre-fetch readout never looks settled before the read starts.
   const [reading, setReading] = useState(true);
-  const [scenarioCount, setScenarioCount] = useState<number | null>(cachedScenarioCount);
 
   useEffect(() => {
     const node = sentinelRef.current;
@@ -144,20 +135,6 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
     };
   }, [fallbackUnits]);
 
-  useEffect(() => {
-    if (cachedScenarioCount !== null) return;
-    const controller = new AbortController();
-    void safeFetch(() =>
-      apiGet<ScenarioListResponse>(API_PATHS.scenarios(), { signal: controller.signal }),
-    ).then((result) => {
-      // Not answering is a fine answer, so the badge stays absent rather than inventing a number.
-      if (!result.ok) return;
-      cachedScenarioCount = result.data.scenarios.length;
-      setScenarioCount(cachedScenarioCount);
-    });
-    return () => controller.abort();
-  }, []);
-
   const ctaCurrent = isCurrentDestination(CTA_DESTINATION.href, pathname);
 
   return (
@@ -198,7 +175,6 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
             <ul className="prl-nav--pill prl-pill-group">
               {PILL_DESTINATIONS.map((destination) => {
                 const current = isCurrentDestination(destination.href, pathname);
-                const counted = destination.href === COUNTED_HREF && scenarioCount !== null;
                 return (
                   <li key={destination.href}>
                     <Link
@@ -207,11 +183,6 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
                       href={destination.href}
                     >
                       <span className="prl-nav__label">{destination.label}</span>
-                      {/* Always rendered. `:empty` collapses it when there is no count. */}
-                      <span className="prl-nav__count">
-                        {counted ? scenarioCount : null}
-                        {counted ? <span className="prl-visually-hidden"> scenarios</span> : null}
-                      </span>
                     </Link>
                   </li>
                 );

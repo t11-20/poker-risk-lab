@@ -163,35 +163,30 @@ function emRange(prelude: string): readonly [number, number] {
 
 describe('prerequisite rows', () => {
   const learnCss = style('learn.css');
-  const pages = [
-    ['app', 'learn', 'page.tsx'],
-    ['app', 'learn', '[lessonId]', 'page.tsx'],
-  ];
+  const page = ['app', 'learn', '[lessonId]', 'page.tsx'];
 
   it('hangs the label in its own column, so a wrapped link starts under the first link', () => {
-    const row = rule(learnCss, '.prl-learn-entry__prereq,\n.prl-learn-lesson__prereq');
+    const row = rule(learnCss, '.prl-learn-lesson__prereq');
     assert.match(row, /display: grid;/u);
     assert.match(row, /grid-template-columns: max-content minmax\(0, 1fr\);/u);
     assert.match(
-      rule(learnCss, '.prl-learn-entry__prereq > .prl-label,\n.prl-learn-lesson__prereq > .prl-label'),
+      rule(learnCss, '.prl-learn-lesson__prereq > .prl-label'),
       /min-block-size: var\(--prl-target-min\);/u,
     );
     assert.match(rule(learnCss, '.prl-learn-prereq__links'), /flex-wrap: wrap;/u);
   });
 
   it('puts the links in one wrapper with nothing between them, so only its gap separates two titles', async () => {
-    for (const page of pages) {
-      const wrappers = elementsWithClass(await parseTsx(...page), 'prl-learn-prereq__links');
-      assert.equal(wrappers.length, 1);
-      const wrapperChildren = (at(wrappers, 0).children as AstNode[]).filter(
-        (child) => child.type !== 'JSXText' || String(child.value).trim() !== '',
-      );
-      assert.equal(wrapperChildren.length, 1, 'only the mapped links belong in the wrapper');
-      const mapped = nodes(at(wrapperChildren, 0)).find(
-        (node) => node.type === 'JSXElement' || node.type === 'JSXFragment',
-      );
-      assert.equal(((mapped?.opening as AstNode | undefined)?.name as AstNode | undefined)?.value, 'Link');
-    }
+    const wrappers = elementsWithClass(await parseTsx(...page), 'prl-learn-prereq__links');
+    assert.equal(wrappers.length, 1);
+    const wrapperChildren = (at(wrappers, 0).children as AstNode[]).filter(
+      (child) => child.type !== 'JSXText' || String(child.value).trim() !== '',
+    );
+    assert.equal(wrapperChildren.length, 1, 'only the mapped links belong in the wrapper');
+    const mapped = nodes(at(wrapperChildren, 0)).find(
+      (node) => node.type === 'JSXElement' || node.type === 'JSXFragment',
+    );
+    assert.equal(((mapped?.opening as AstNode | undefined)?.name as AstNode | undefined)?.value, 'Link');
     const gap = /gap: var\(--prl-space-\d+\) (var\(--prl-space-\d+\));/u.exec(
       rule(learnCss, '.prl-learn-prereq__links'),
     )?.[1];
@@ -199,17 +194,14 @@ describe('prerequisite rows', () => {
   });
 
   it('uses the two prerequisite columns for the label and links', async () => {
-    const rows = elementsWithClass(await parseTsx('app', 'learn', 'page.tsx'), 'prl-learn-entry__prereq');
+    const rows = elementsWithClass(await parseTsx(...page), 'prl-learn-lesson__prereq');
     assert.equal(rows.length, 1, 'a sweep of nothing is not a pass');
     assert.deepEqual(childClasses(at(rows, 0)), ['prl-label', 'prl-learn-prereq__links']);
   });
 
   it('stacks the links under the label where the label left a title 83px (360px, 200% text)', () => {
     const phone = blocks(learnCss, '@media (width < 20em)').join('\n');
-    assert.match(
-      rule(phone, '.prl-learn-entry__prereq,\n  .prl-learn-lesson__prereq'),
-      /grid-template-columns: minmax\(0, 1fr\);/u,
-    );
+    assert.match(rule(phone, '.prl-learn-lesson__prereq'), /grid-template-columns: minmax\(0, 1fr\);/u);
   });
 });
 
@@ -489,17 +481,6 @@ describe('a checked quiz answer', () => {
     const next = cascade(forced, at(pending, 2));
     assert.equal(next['border-color'], 'Highlight');
     assert.equal(next['border-width'], 'var(--prl-focus-width)');
-  });
-});
-
-describe('home: the "Three ways in" titles', () => {
-  it('sets each card title a step below the section heading, not at its size and heavier', () => {
-    const homeCss = style('home.css');
-    const title = rule(homeCss, '.prl-home__way-title');
-    const section = rule(homeCss, '.prl-home__section-title');
-    assert.match(title, /font-size: var\(--prl-type-heading\);/u);
-    assert.match(title, /font-weight: var\(--prl-weight-bold\);/u);
-    assert.match(section, /font-size: var\(--prl-type-display-3\);/u);
   });
 });
 

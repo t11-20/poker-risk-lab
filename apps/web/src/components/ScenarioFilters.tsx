@@ -5,10 +5,9 @@
  * Each option's count is computed against the other two filters, so an empty combination shows first.
  */
 
-import { SelectWithValue, Tip, type TipCopy } from '@prl/ui';
+import { SelectWithValue } from '@prl/ui';
 import type { ReactElement } from 'react';
 import { FILTER_ANY, type FilterOption, LAB_RESULTS_ID } from '../lib/lab-filters.ts';
-import { WEB_TIPS } from '../lib/tips.ts';
 
 export interface ScenarioFilterSelection {
   readonly topic: string;
@@ -54,10 +53,9 @@ interface FilterFieldProps {
   readonly anyCount: number;
   readonly options: readonly FilterOption[];
   readonly value: string;
-  readonly tip: TipCopy;
 }
 
-function FilterField({ id, name, label, anyCount, options, value, tip }: FilterFieldProps): ReactElement {
+function FilterField({ id, name, label, anyCount, options, value }: FilterFieldProps): ReactElement {
   const items = (
     <>
       <option value={FILTER_ANY}>{`All (${anyCount})`}</option>
@@ -69,14 +67,10 @@ function FilterField({ id, name, label, anyCount, options, value, tip }: FilterF
     </>
   );
   return (
-    <p className="prl-field prl-lab-filters__field" data-tip-subject="">
-      {/* Beside the label, not in it, so the select's name stays one word. The bubble keeps off it all. */}
-      <span className="prl-tip-row">
-        <label className="prl-field__label" htmlFor={id}>
-          {label}
-        </label>
-        <Tip tip={tip} />
-      </span>
+    <p className="prl-field prl-lab-filters__field">
+      <label className="prl-field__label" htmlFor={id}>
+        {label}
+      </label>
       <SelectWithValue id={id} name={name} defaultValue={value}>
         {items}
       </SelectWithValue>
@@ -93,58 +87,61 @@ export function ScenarioFilters(props: ScenarioFiltersProps): ReactElement {
     // A GET submit keeps the action's fragment, so the new page opens at the count. Without it, at
     // 360x640 the first result loaded below the fold.
     <form className="prl-lab-filters" method="get" action={`${action}#${LAB_RESULTS_ID}`}>
-      <fieldset className="prl-lab-filters__set">
-        <legend className="prl-lab-filters__legend">Filters</legend>
+      {/* Closed until a filter is on, so the hands come first and a filtered list shows why it is short. */}
+      <details className="prl-disclose" open={isFiltered}>
+        <summary className="prl-disclose__summary">Filter scenarios</summary>
+        <div className="prl-disclose__body">
+          <fieldset className="prl-lab-filters__set">
+            <legend className="prl-visually-hidden">Filters</legend>
 
-        <div className="prl-lab-filters__row">
-          <FilterField
-            id="prl-filter-topic"
-            name="topic"
-            label="Topic"
-            anyCount={anyCounts.topic}
-            options={topics}
-            value={selected.topic}
-            tip={WEB_TIPS.labTopic}
-          />
-          <FilterField
-            id="prl-filter-difficulty"
-            name="difficulty"
-            label="Difficulty"
-            anyCount={anyCounts.difficulty}
-            options={difficulties}
-            value={selected.difficulty}
-            tip={WEB_TIPS.labDifficulty}
-          />
-          <FilterField
-            id="prl-filter-street"
-            name="street"
-            label="Street"
-            anyCount={anyCounts.street}
-            options={streets}
-            value={selected.street}
-            tip={WEB_TIPS.labStreet}
-          />
+            <div className="prl-lab-filters__row">
+              <FilterField
+                id="prl-filter-topic"
+                name="topic"
+                label="Topic"
+                anyCount={anyCounts.topic}
+                options={topics}
+                value={selected.topic}
+              />
+              <FilterField
+                id="prl-filter-difficulty"
+                name="difficulty"
+                label="Difficulty"
+                anyCount={anyCounts.difficulty}
+                options={difficulties}
+                value={selected.difficulty}
+              />
+              <FilterField
+                id="prl-filter-street"
+                name="street"
+                label="Street"
+                anyCount={anyCounts.street}
+                options={streets}
+                value={selected.street}
+              />
+            </div>
+
+            <div className="prl-lab-filters__actions">
+              <button className="prl-btn prl-btn--primary" type="submit">
+                Apply
+              </button>
+              {/* A link, because a reset button restores defaults without navigating. */}
+              {isFiltered && matching > 0 ? (
+                <a className="prl-btn prl-btn--ghost" href={action}>
+                  Clear filters
+                </a>
+              ) : null}
+            </div>
+          </fieldset>
         </div>
+      </details>
 
-        <div className="prl-lab-filters__actions">
-          <button className="prl-btn prl-btn--primary" type="submit">
-            Apply filters
-          </button>
-          {/* A link, because a reset button restores defaults without navigating. */}
-          {isFiltered && matching > 0 ? (
-            <a className="prl-btn prl-btn--ghost" href={action}>
-              Clear all filters
-            </a>
-          ) : null}
-
-          {/* No live region. One that loads holding its text announces nothing (certification 4.2). */}
-          <p className="prl-lab-filters__summary" id={LAB_RESULTS_ID}>
-            Showing{' '}
-            <span className="prl-lab-filters__count">{scenarioCountPhrase(matching, totalAvailable)}</span>{' '}
-            scenarios{attempted == null ? '.' : ` · ${attempted} attempted.`}
-          </p>
-        </div>
-      </fieldset>
+      {/* No live region. One that loads holding its text announces nothing (certification 4.2). */}
+      <p className="prl-lab-filters__summary" id={LAB_RESULTS_ID}>
+        Showing{' '}
+        <span className="prl-lab-filters__count">{scenarioCountPhrase(matching, totalAvailable)}</span>{' '}
+        scenarios{attempted == null ? '.' : ` · ${attempted} attempted.`}
+      </p>
     </form>
   );
 }

@@ -492,9 +492,28 @@
   display: none;
 }
 
+/* On the pot's row, so naming the hand costs the buttons no height. */
+.prl-play .prl-action-bar__price {
+  flex: 0 1 auto;
+}
+
+/* The hand's result is this screen's one message, so it reads as body text. A win and a loss look alike. */
+.prl-play__stage[data-state="complete"] .prl-action-bar__idle {
+  color: var(--prl-text);
+  font-size: var(--prl-type-body);
+  font-weight: var(--prl-weight-semibold);
+}
+
+.prl-play__held {
+  flex: 1 1 10rem;
+  align-self: center;
+  margin: 0;
+  color: var(--prl-text);
+  font-size: var(--prl-type-body-sm);
+}
+
 .prl-play__showdown {
   display: none;
-  flex: 1 1 100%;
   flex-wrap: wrap;
   gap: var(--prl-space-3) var(--prl-space-5);
   min-inline-size: 0;
@@ -610,6 +629,55 @@
       scroll-margin-block-end: calc(var(--prl-space-12) * 2 + var(--prl-space-4) * 5 + var(--prl-space-6));
     }
   }
+}
+
+/* 3.2  WHERE THE FELT CAN LEAVE THE SCREEN, THE CARDS RIDE IN THE BAR
+   Under 800px tall the follow keeps the buttons and the board went under the header (1366x650). Under
+   900px wide there is no plate column. The glance then draws the cards, board and clock, and the plate
+   draws neither, so nothing is drawn twice in the band. */
+@media (width < 56.25em), (height < 50em) {
+  .prl-play .prl-hand-glance {
+    display: flex;
+  }
+
+  .prl-play__hud > .prl-card-row,
+  .prl-play__hud-clock {
+    display: none;
+  }
+
+  .prl-play__decision:has(.prl-hand-glance__latest) > .prl-play__street {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
+    white-space: nowrap;
+  }
+}
+
+/* Short, the pot sits beside the cards and the buttons beside them where the bar is wide enough, so a
+   phone on its side (844x390) shows all three under the header. */
+@media (height < 50em) {
+  .prl-play .prl-action-bar__price {
+    flex: 0 0 auto;
+  }
+
+  .prl-play .prl-hand-glance {
+    flex: 1 1 auto;
+  }
+
+  .prl-play .prl-action-bar__actions {
+    flex: 1 1 22rem;
+  }
+}
+
+.prl-play__clock-warning {
+  flex: 1 1 100%;
+  margin: 0;
+  font-weight: var(--prl-weight-semibold);
 }
 
 /* 4. THE COACH: A BOTTOM SHEET BY DEFAULT
@@ -1036,6 +1104,7 @@
 
   /* Each is told its column, so an absent plate does not pull it into column one. */
   .prl-play__decision > .prl-action-bar,
+  .prl-play__decision > .prl-play__showdown,
   .prl-play__decision > .prl-play__decision-idle {
     grid-column: 2;
   }
@@ -1144,8 +1213,8 @@
 /* 12.1 to 12.4  THE FELT, THE POT, THE SEATS AND THE CARDS are the shared components' own
    (components.css, PokerTable and Seat), flat and the same on every screen. */
 
-/* 12.5  THE ACTION BAR IS THE HERO. A raised surface with a hairline; size and the one filled
-   button make it the hero, not a shadow. */
+/* 12.5  THE ACTION BAR IS THE HERO. A raised surface with a hairline and its size make it the hero,
+   not a shadow. Its three buttons share one weight, because a filled Raise read as advice. */
 
 .prl-play__decision > .prl-action-bar {
   gap: var(--prl-space-5) var(--prl-space-8);
@@ -1162,12 +1231,6 @@
 
 .prl-play .prl-action-bar__price-value {
   font-variant-numeric: var(--prl-numeric);
-}
-
-/** Wider as well as filled, so the primary action is not told by hue alone. The fill, corners and
-    sizer tray are in components.css, shared with the Lab; this width is Play's only. */
-.prl-play .prl-action-btn--primary {
-  flex-grow: 1.6;
 }
 
 /* 12.7  THE COACH IN THE RAIL

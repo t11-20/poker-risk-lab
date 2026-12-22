@@ -32,23 +32,7 @@ export const LESSON_READ_BODY: LessonReadRequest = Object.freeze({ completed: tr
 export const LESSON_READ_GUEST_NOTE =
   'Nothing was recorded, because a guest session could not be started. Pressing the button again is safe.';
 
-export const LESSON_READ_CONFIRMATION = 'This lesson is marked read';
-
-// Pin en-GB for day-first dates without seconds. Only a browser-side press supplies a timestamp,
-// so the reader's local time zone cannot cause a hydration mismatch.
-const READ_AT = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
-export function formatLessonReadTime(iso: string | null): string | null {
-  if (iso === null) return null;
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? null : READ_AT.format(date);
-}
+export const LESSON_READ_CONFIRMATION = 'Read.';
 
 /** This client only posts `completed: true`, so a null completion means no user to write a row for. */
 export function outcomeFor(response: LessonReadResponse): LessonReadOutcome {

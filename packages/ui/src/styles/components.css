@@ -2392,6 +2392,11 @@ p.prl-seat__status {
   max-inline-size: 100%;
 }
 
+/* Buttons that wrap on a phone fill their lines, so the pair stays level. */
+.prl-action-bar__idle-action > .prl-btn-row > * {
+  flex: 1 1 auto;
+}
+
 /*
  * `tabindex="-1"` so focus can land here when the controls are removed (`ActionBar.tsx`).
  * The ring is inset because the line is flush with the bar's edge.
@@ -2400,6 +2405,13 @@ p.prl-seat__status {
   outline: var(--prl-focus-width) solid var(--prl-focus-color);
   outline-offset: calc(-1 * var(--prl-focus-offset));
   border-radius: var(--prl-radius-2);
+}
+
+/* Focused when a turn starts (`ActionBar.tsx`). Outset, because an inset ring would cross the buttons. */
+.prl-action-bar__actions:focus-visible {
+  outline: var(--prl-focus-width) solid var(--prl-focus-color);
+  outline-offset: var(--prl-focus-offset);
+  border-radius: var(--prl-radius-3);
 }
 
 /** The pot, beside the Call button's amount, so the price needs one place on screen. */
@@ -2472,13 +2484,18 @@ p.prl-seat__status {
   border-inline-start: var(--prl-hairline);
 }
 
+/* A fieldset, so the reset is explicit: its default `min-inline-size` stopped the row wrapping. */
 .prl-action-bar__actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--prl-space-4);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
-/** `--primary` is a visual anchor for the aggressive action, never "recommended". */
+/** One weight for every action, because a filled Raise read as the one to press. */
 .prl-action-btn {
   position: relative;
   isolation: isolate;
@@ -2528,36 +2545,6 @@ p.prl-seat__status {
   font-size: var(--prl-type-label);
   font-variant-numeric: var(--prl-numeric);
   letter-spacing: var(--prl-tracking-label);
-}
-
-.prl-action-btn--primary {
-  border-color: var(--prl-accent-fill);
-  color: var(--prl-text-on-accent);
-}
-
-/** Same fill plate as `.prl-btn--primary`, so the focus ring is never clipped. */
-.prl-action-btn--primary::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: var(--prl-radius-3);
-  background-color: var(--prl-accent-fill);
-  transition: background-color var(--prl-dur-instant) var(--prl-ease-hover);
-}
-
-.prl-action-btn--primary:hover:not(:disabled),
-.prl-action-btn--primary:active:not(:disabled) {
-  border-color: var(--prl-accent-fill-hover);
-}
-
-.prl-action-btn--primary:hover:not(:disabled)::before,
-.prl-action-btn--primary:active:not(:disabled)::before {
-  background-color: var(--prl-accent-fill-hover);
-}
-
-.prl-action-btn--primary .prl-action-btn__cost {
-  color: var(--prl-text-on-accent);
 }
 
 /* ActionBar: the bet sizer */
@@ -2805,6 +2792,11 @@ p.prl-seat__status {
 }
 
 /* HandRankings */
+
+.prl-hand-rankings__order {
+  margin: 0;
+  color: var(--prl-text-secondary);
+}
 
 .prl-hand-rankings__list {
   display: grid;
@@ -3548,6 +3540,11 @@ td.prl-candidates__ev,
   margin-block-end: 0;
 }
 
+/** The stack's gap already spaces these, and an empty status line kept its margin too. */
+.prl-callout__body > .prl-stack > p {
+  margin-block-end: 0;
+}
+
 /** Caution and adverse only where the callout is about a risk or a mistake. */
 .prl-callout--warning .prl-callout__marker {
   color: var(--prl-caution);
@@ -4031,17 +4028,14 @@ td.prl-candidates__ev,
     border-color: ButtonBorder;
   }
 
-  .prl-btn--primary,
-  .prl-action-btn--primary {
+  .prl-btn--primary {
     border-color: Highlight;
     color: ButtonText;
   }
 
   /* The state rules above out-rank the one before, so each restates the Highlight edge. */
   .prl-btn--primary:hover:not(:disabled, [aria-disabled="true"]),
-  .prl-btn--primary:active:not(:disabled, [aria-disabled="true"]),
-  .prl-action-btn--primary:hover:not(:disabled),
-  .prl-action-btn--primary:active:not(:disabled) {
+  .prl-btn--primary:active:not(:disabled, [aria-disabled="true"]) {
     border-color: Highlight;
   }
 
@@ -4066,8 +4060,7 @@ td.prl-candidates__ev,
   }
 
   /* The fill plate and busy bar are decoration here. The border does the work. */
-  .prl-btn--primary::before,
-  .prl-action-btn--primary::before {
+  .prl-btn--primary::before {
     display: none;
   }
 

@@ -5,7 +5,7 @@
  */
 
 import type { ScenarioListResponse, ScenarioSummary } from '@prl/contracts';
-import { Chip, formatIndex, Reveal } from '@prl/ui';
+import { formatIndex, Reveal } from '@prl/ui';
 import type { Metadata } from 'next';
 import { cache, type ReactElement } from 'react';
 import {
@@ -128,27 +128,17 @@ function ScenarioCard({
           <p className="prl-lab-card__index prl-index" aria-hidden="true">
             {formatIndex(position)}
           </p>
-          <h2 className="prl-lab-card__title">
+          <h3 className="prl-lab-card__title">
             <a className="prl-lab-card__link" href={`${ROUTE}/${scenario.id}`}>
               {/* Announced here, because the number above is decorative. */}
               <span className="prl-visually-hidden">{`Scenario ${position}: `}</span>
               {scenario.title}
             </a>
-          </h2>
+          </h3>
           <p className="prl-lab-card__question">{scenario.question}</p>
-          <ul className="prl-lab-card__chips">
-            <li>
-              <Chip tone="neutral">{topicLabel(scenario.topic)}</Chip>
-            </li>
-            <li>
-              <Chip tone="accent">{difficultyLabel(scenario.difficulty)}</Chip>
-            </li>
-            <li>
-              <Chip tone="info" glyph="▸">
-                {streetLabel(scenario.street)}
-              </Chip>
-            </li>
-          </ul>
+          <p className="prl-lab-card__chips">
+            {`${topicLabel(scenario.topic)} · ${streetLabel(scenario.street)}`}
+          </p>
           {scenario.attempted ? (
             <p className="prl-lab-card__state">
               <span aria-hidden="true">◍ </span>Attempted
@@ -166,6 +156,8 @@ export default async function LabIndexPage({ searchParams }: LabIndexProps): Pro
   const all = inLevelOrder(response.scenarios);
   const selection = readSelection(await searchParams, all);
   const shown = all.filter((scenario) => matchesSelection(scenario, selection));
+  // `shown` is in level order, so the levels are too, and one with no match has no heading.
+  const levels = [...new Set(shown.map((scenario) => scenario.difficulty))];
 
   return (
     <div className="prl-container prl-lab-page">
@@ -217,23 +209,31 @@ export default async function LabIndexPage({ searchParams }: LabIndexProps): Pro
 
       {shown.length === 0 ? (
         <div className="prl-empty">
-          <p>No scenarios match those filters. Widen a filter with a zero beside it or clear all filters.</p>
+          <p>No scenarios match those filters. Widen a filter with a zero beside it or clear the filters.</p>
           <a className="prl-btn prl-btn--secondary" href={ROUTE}>
-            Clear all filters
+            Clear filters
           </a>
         </div>
       ) : (
-        <ul className="prl-grid prl-lab-grid" data-tour="pick-scenario">
-          {shown.map((scenario, position) => (
-            <ScenarioCard
-              key={scenario.id}
-              scenario={scenario}
-              // The place in the full list, so a filter does not renumber cards.
-              position={all.findIndex((candidate) => candidate.id === scenario.id) + 1}
-              stagger={position}
-            />
-          ))}
-        </ul>
+        levels.map((level, group) => (
+          <section className="prl-lab-group" key={level}>
+            <h2 className="prl-lab-group__title">{difficultyLabel(level)}</h2>
+            {/* The guided tour outlines the first row of one list, so only the first is marked. */}
+            <ul className="prl-grid prl-lab-grid" data-tour={group === 0 ? 'pick-scenario' : undefined}>
+              {shown
+                .filter((scenario) => scenario.difficulty === level)
+                .map((scenario, place) => (
+                  <ScenarioCard
+                    key={scenario.id}
+                    scenario={scenario}
+                    // The place in the full list, so a filter does not renumber cards.
+                    position={all.findIndex((candidate) => candidate.id === scenario.id) + 1}
+                    stagger={place}
+                  />
+                ))}
+            </ul>
+          </section>
+        ))
       )}
     </div>
   );

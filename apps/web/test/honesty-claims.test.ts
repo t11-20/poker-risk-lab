@@ -19,7 +19,6 @@ const read = (...parts: readonly string[]): string => readFileSync(join(SRC, ...
 /** Every file that states, in prose a reader sees, where the numbers come from. */
 const CLAIM_FILES: readonly (readonly string[])[] = [
   ['components', 'SiteFooter.tsx'],
-  ['components', 'MetricsBand.tsx'],
   ['app', 'page.tsx'],
   ['app', 'checks', 'page.tsx'],
   ['lib', 'checks.ts'],
@@ -120,6 +119,13 @@ describe('nothing on screen claims an absence the fixtures contradict', () => {
       }
     });
   }
+
+  it('the home page makes the honest version and links to where the fallback is named', () => {
+    assert.match(
+      read('app', 'page.tsx'),
+      /<Link href=\{CHECKS_PATH\}>Every number is worked out from the cards\.<\/Link>/u,
+    );
+  });
 
   it('the footer still makes the honest version of the claim rather than saying nothing', () => {
     // Deleting the claim would also pass this file. The full statement is on `/checks` and the
@@ -262,7 +268,7 @@ describe('the legal-claim detectors catch a real violation', () => {
     for (const parts of [...CLAIM_FILES, ...LEGAL_FILES]) {
       assert.ok(read(...parts).length > 500, `${parts.join('/')} must be a real file`);
     }
-    assert.ok(CLAIM_FILES.length + LEGAL_FILES.length > 12);
+    assert.ok(CLAIM_FILES.length + LEGAL_FILES.length >= 12);
   });
 });
 
@@ -324,12 +330,6 @@ describe('what the table, the footer and the verifier say matches the code', () 
     assert.match(socket, /title: 'The table is not available'/u);
     assert.match(socket, /If the table restarted or moved, the hand in progress was ' \+\s+'cancelled/u);
     assert.doesNotMatch(socket, /The table is restarting|Any hand in progress is cancelled/u);
-  });
-
-  it('scenarios are said to be re-checked by the tests, and the build does not check them', () => {
-    assert.match(read('components', 'MetricsBand.tsx'), /re-checked by the tests that run before a release/u);
-    const scripts = JSON.parse(fromRepo('packages/content/package.json')).scripts as Record<string, string>;
-    assert.equal(scripts.build, 'tsc -p tsconfig.json');
   });
 
   it('the verifier lead describes the check and where the root came from, true on any outcome', () => {

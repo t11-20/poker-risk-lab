@@ -587,7 +587,7 @@ function AssumptionsPanel(props: {
           type="checkbox"
           checked={draft.neverFolds}
           onChange={(event) =>
-            // A stated rate is read ahead of "never folds", so ticking the box clears the rate.
+            // A fold rate cannot stand beside "never folds", so ticking the box clears the rate.
             change({
               ...draft,
               neverFolds: event.target.checked,

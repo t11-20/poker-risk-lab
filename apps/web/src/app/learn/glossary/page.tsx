@@ -27,7 +27,7 @@ export default async function GlossaryPage(): Promise<ReactElement> {
       <header className="prl-learn-page__head">
         <p className="prl-learn-page__eyebrow">
           <Link className="prl-learn-lesson__back" href={LEARN_PATH}>
-            Curriculum
+            Lessons
           </Link>
           <span aria-hidden="true"> / </span>
           <span className="prl-label">Reference</span>

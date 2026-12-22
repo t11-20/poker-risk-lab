@@ -12,7 +12,7 @@ import type { CoachReport } from '@prl/contracts';
 import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { tipSubjectOf } from '../src/tip-state.ts';
-import { SPLIT_POTS, UI_LABELS } from '../src/tips.ts';
+import { SPLIT_POTS, UI_LABELS, UI_TIPS } from '../src/tips.ts';
 import { findAll, hasClass, type MarkupElement, markupTree } from './support/markup-tree.ts';
 import { loadComponent } from './support/render-component.ts';
 
@@ -935,7 +935,7 @@ test('the chips past a short hero are a side pot only when a second opponent can
   assert.match(await render(short('side-pot')), /270 units is a side pot you are not in\./u);
 });
 
-test('a tip opens beside what it explains, so neither equity tip covers the share it is about', async () => {
+test('a tip opens beside what it explains, so the method tip does not cover the share it is about', async () => {
   const tree = markupTree(await render(NINE_OUT_DRAW));
   const tips = findAll(tree, (element) => hasClass(element, 'prl-tip'));
   assert.ok(tips.length >= 6, `only ${tips.length} tips rendered`);
@@ -944,12 +944,15 @@ test('a tip opens beside what it explains, so neither equity tip covers the shar
     assert.ok(tip !== undefined, `no tip about ${term}`);
     return tipSubjectOf(tip);
   };
-  const equity = subjectOf('equity');
-  assert.ok(equity.inner.includes(UI_LABELS.heroShare), 'the share is inside what the equity tip avoids');
-  assert.ok(equity.inner.includes('prl-metric__value'), 'and so is its figure');
   // The method says how the share was found, and at 390px a bubble under its own row sat on the share.
   const method = subjectOf('exact count and estimate');
   assert.ok(method.inner.includes(UI_LABELS.heroShare), 'the share is inside what the method tip avoids');
+  assert.ok(method.inner.includes('prl-metric__value'), 'and so is its figure');
+  // The share under the heading has its own tip, so a second on the heading said the same thing.
+  const heading = findAll(tree, (element) => element.tag === 'h3' && element.inner === 'Equity')[0];
+  assert.ok(heading !== undefined, 'the equity section keeps its heading');
+  assert.ok(!tips.some((tip) => tip.inner.includes('About equity<')), 'the heading carries no tip');
+  assert.ok(tips.some((tip) => tip.inner.includes(`About ${UI_TIPS.heroShare.term}<`)));
 });
 
 /** Inside a `<details>` that is not open, so a reader has to open it to see the element. */
@@ -1181,4 +1184,17 @@ test('the Coach explains expected value, the assumed hands and the margin of err
     ),
   );
   assert.doesNotMatch(bare, /<button/u);
+});
+
+test('a row nobody folds to says so, instead of a rate of 0%', async () => {
+  const at = (foldEquityAssumed: number): CoachReport => ({
+    ...NINE_OUT_DRAW,
+    candidates: NINE_OUT_DRAW.candidates.map((row) =>
+      row.action === 'raise' ? { ...row, foldEquityAssumed } : row,
+    ),
+  });
+  const never = await render(at(0));
+  assert.match(never, /assumes opponents never fold/u);
+  assert.doesNotMatch(never, /assumes opponents fold/u);
+  assert.match(await render(at(0.35)), /assumes opponents fold 35/u);
 });

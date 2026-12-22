@@ -19,6 +19,7 @@ export {
   type SizedAction,
   type SizingContext,
   type SizingPreset,
+  startingBetTo,
 } from './bet-sizing.ts';
 export {
   cardOwners,

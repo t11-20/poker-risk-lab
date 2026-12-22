@@ -27,14 +27,15 @@ import { formatUnits } from '@prl/ui/format';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { TableSubmission } from '@/components/TableStage.tsx';
 import { notifySessionChanged } from './api.ts';
+import { ensureSessionWhenBusy, type SignupRetry, STILL_BUSY } from './busy-signup.ts';
 import { unreadableCoachReason } from './coach-body.ts';
 import { type TableOver, tableOverOf } from './deal-next.ts';
+import { SignupBusyError } from './guest-session.ts';
 import {
   BOT_TABLE_REQUEST,
   chooseRoom,
   createLegendMatch,
   createRoom,
-  ensureSession,
   FRIENDS_TABLE_REQUEST,
   firstFreeSeat,
   isRunningMatch,
@@ -43,6 +44,7 @@ import {
   listRooms,
   normaliseInviteCode,
   READER_SEAT,
+  type TableSession,
   tableOnPageLoad,
 } from './table-rooms.ts';
 import {
@@ -52,6 +54,7 @@ import {
   type RawSocketFactory,
   type Scheduler,
   type SendOutcome,
+  systemScheduler,
   type TableSocketHandle,
   type TableSocketStatus,
   tableSocketUrl,
@@ -811,8 +814,12 @@ export type CoachOff =
    */
   | { readonly kind: 'refusedByServer'; readonly serverReason: string };
 
+/** A busy sign-up while `phase` is `preparing`, or its end after the last try, with `phase` back at `idle`. */
+export type BusySignup = SignupRetry | { readonly state: 'stillBusy'; readonly message: string };
+
 export interface LiveTable {
   readonly phase: SetupPhase;
+  readonly busySignup: BusySignup | null;
   readonly waitingTable: boolean;
   /** Reconnecting on load to this tab's table, while `phase` stays `idle`. See `resumeRememberedTable`. */
   readonly resuming: boolean;
@@ -906,6 +913,31 @@ export function refusalSentence(cause: unknown): string {
   return 'the table could not be prepared';
 }
 
+/** Busy ends at `idle`, not `failed`, whose button is "Try again" and whose alert says the table broke. */
+function setupFailure(
+  cause: unknown,
+  request: CreateRoomRequest,
+): Pick<LiveTable, 'phase' | 'busySignup' | 'setupError'> {
+  if (!(cause instanceof SignupBusyError)) {
+    return { phase: 'failed', busySignup: null, setupError: refusalSentence(cause) };
+  }
+  const message = request === FRIENDS_TABLE_REQUEST ? STILL_BUSY.private : STILL_BUSY.dealIn;
+  return { phase: 'idle', busySignup: { state: 'stillBusy', message }, setupError: null };
+}
+
+/**
+ * Not `failed`. A wrong code must not throw away a table the reader may be sitting at. There the status
+ * line is about that table, so a busy sign-up is said by the field instead.
+ */
+function joinFailure(cause: unknown, atTable: boolean): Pick<LiveTable, 'phase' | 'busySignup' | 'join'> {
+  const busy = cause instanceof SignupBusyError;
+  const message = busy ? STILL_BUSY.join : refusalSentence(cause);
+  if (atTable) return { phase: 'ready', busySignup: null, join: { state: 'refused', message } };
+  return busy
+    ? { phase: 'idle', busySignup: { state: 'stillBusy', message }, join: { state: 'idle' } }
+    : { phase: 'idle', busySignup: null, join: { state: 'refused', message } };
+}
+
 /** Test seams for `openPracticeRoom`. The browser uses the real requests. */
 export interface PracticeRoomDependencies {
   readonly listRooms: typeof listRooms;
@@ -990,6 +1022,7 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
   const [table, dispatch] = useReducer(tableReducer, EMPTY_TABLE_STATE);
   const [phase, setPhase] = useState<SetupPhase>('idle');
   const [setupError, setSetupError] = useState<string | null>(null);
+  const [busySignup, setBusySignup] = useState<BusySignup | null>(null);
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [roomId, setRoomId] = useState<string | null>(null);
   const [status, setStatus] = useState<TableSocketStatus | null>(null);
@@ -1018,6 +1051,16 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
 
   const { socketFactory, scheduler, url, legendMatch } = options;
 
+  const signIn = useCallback(
+    async (signal: AbortSignal): Promise<TableSession> => {
+      const session = await ensureSessionWhenBusy(signal, scheduler ?? systemScheduler, setBusySignup);
+      setBusySignup(null);
+      setDisplayName(session.user.displayName);
+      return session;
+    },
+    [scheduler],
+  );
+
   /**
    * One abortable pass. Unmount aborts it, or a `POST /rooms` left in flight creates an orphan table.
    */
@@ -1029,12 +1072,12 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
       setSwitchWarning(null);
       setPhase('preparing');
       setSetupError(null);
+      setBusySignup(null);
       const controller = new AbortController();
       setupRef.current = controller;
       void (async (): Promise<void> => {
         try {
-          const session = await ensureSession(controller.signal);
-          setDisplayName(session.user.displayName);
+          const session = await signIn(controller.signal);
           const opened = await openPracticeRoom(session, request, legendMatch, press, controller.signal);
           if (controller.signal.aborted) return;
           if (opened.kind === 'confirm') {
@@ -1055,13 +1098,15 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
           setPhase('ready');
         } catch (cause) {
           if (controller.signal.aborted) return;
-          setSetupError(refusalSentence(cause));
           setDealIn('off');
-          setPhase('failed');
+          const failure = setupFailure(cause, request);
+          setBusySignup(failure.busySignup);
+          setSetupError(failure.setupError);
+          setPhase(failure.phase);
         }
       })();
     },
-    [legendMatch],
+    [legendMatch, signIn],
   );
 
   useEffect(() => () => setupRef.current?.abort(), []);
@@ -1171,55 +1216,59 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
    * later of a join and a fresh table wins. A refusal shows the server's own words, and the open
    * socket is untouched until the join succeeds.
    */
-  const joinByInviteCode = useCallback((code: string): void => {
-    const normalised = normaliseInviteCode(code);
-    if (normalised === null) {
-      // Below eight characters nothing could match, so spend no rate-limit token.
-      setJoin({
-        state: 'refused',
-        message:
-          'That is not a complete invite code. They are nineteen characters in four groups, like ' +
-          'ABCD-EFGH-JKMN-PQRS — spaces and lower case are fine, and are tidied up for you.',
-      });
-      return;
-    }
-
-    setupRef.current?.abort();
-    setResuming(false);
-    const controller = new AbortController();
-    setupRef.current = controller;
-    setDealIn('off');
-    setSwitchWarning(null);
-    setJoin({ state: 'joining' });
-    setSetupError(null);
-    setPhase('preparing');
-    void (async (): Promise<void> => {
-      try {
-        const session = await ensureSession(controller.signal);
-        setDisplayName(session.user.displayName);
-        const room = await joinRoomByInviteCode(session.csrfToken, normalised, controller.signal);
-        if (controller.signal.aborted) return;
-        if (joinMovesTables(roomIdRef.current, room.id)) {
-          socketRef.current?.dispose();
-          socketRef.current = null;
-          setStatus(null);
-          setClosed(null);
-          // Not this session's code; it was issued to the room's creator.
-          setInviteCode(null);
-          rememberRoom(room.id);
-          dispatch({ kind: 'reset' });
-          setRoomId(room.id);
-        }
-        setJoin({ state: 'joined', roomName: room.name });
-        setPhase('ready');
-      } catch (cause) {
-        if (controller.signal.aborted) return;
-        // Not `failed`. A wrong code must not throw away a table the reader may be sitting at.
-        setPhase(socketRef.current === null ? 'idle' : 'ready');
-        setJoin({ state: 'refused', message: refusalSentence(cause) });
+  const joinByInviteCode = useCallback(
+    (code: string): void => {
+      const normalised = normaliseInviteCode(code);
+      if (normalised === null) {
+        // Below eight characters nothing could match, so spend no rate-limit token.
+        setJoin({
+          state: 'refused',
+          message:
+            'That is not a complete invite code. They are nineteen characters in four groups, like ' +
+            'ABCD-EFGH-JKMN-PQRS — spaces and lower case are fine, and are tidied up for you.',
+        });
+        return;
       }
-    })();
-  }, []);
+
+      setupRef.current?.abort();
+      setResuming(false);
+      const controller = new AbortController();
+      setupRef.current = controller;
+      setDealIn('off');
+      setSwitchWarning(null);
+      setJoin({ state: 'joining' });
+      setSetupError(null);
+      setBusySignup(null);
+      setPhase('preparing');
+      void (async (): Promise<void> => {
+        try {
+          const session = await signIn(controller.signal);
+          const room = await joinRoomByInviteCode(session.csrfToken, normalised, controller.signal);
+          if (controller.signal.aborted) return;
+          if (joinMovesTables(roomIdRef.current, room.id)) {
+            socketRef.current?.dispose();
+            socketRef.current = null;
+            setStatus(null);
+            setClosed(null);
+            // Not this session's code; it was issued to the room's creator.
+            setInviteCode(null);
+            rememberRoom(room.id);
+            dispatch({ kind: 'reset' });
+            setRoomId(room.id);
+          }
+          setJoin({ state: 'joined', roomName: room.name });
+          setPhase('ready');
+        } catch (cause) {
+          if (controller.signal.aborted) return;
+          const failure = joinFailure(cause, socketRef.current !== null);
+          setPhase(failure.phase);
+          setBusySignup(failure.busySignup);
+          setJoin(failure.join);
+        }
+      })();
+    },
+    [signIn],
+  );
 
   /**
    * The socket's lifetime, tied to one room id. Strict mode's double run in development is what
@@ -1434,6 +1483,7 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
 
   return {
     phase,
+    busySignup,
     waitingTable,
     resuming,
     status,

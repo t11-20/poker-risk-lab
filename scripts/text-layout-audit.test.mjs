@@ -11,6 +11,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { LEARN_LESSONS } from '../apps/web/src/fixtures/learn-lessons.ts';
 import { LEGEND_PROFILE_FIXTURES } from '../apps/web/src/fixtures/legends.ts';
 import { LAB_SCENARIOS } from '../apps/web/src/fixtures/scenarios.ts';
@@ -39,8 +40,12 @@ import {
   formatFinding,
   frameSides,
   fullRunControlCountFailure,
+  HOME_ANSWER_CELLS,
+  HOME_ANSWER_CONTROL,
   headerCellsFor,
   headerViolations,
+  homeAnswerBoxes,
+  homeAnswerProblem,
   injectSheet,
   intersection,
   isRealOverlap,
@@ -54,6 +59,7 @@ import {
   nearestFrame,
   noticeGeometryProblems,
   Page,
+  PICK_HOME_FOLD,
   parseArgs,
   parseTextIndent,
   passBlocks,
@@ -1465,25 +1471,25 @@ describe('an exemption above a text size, held to the clipper it names', () => {
   });
 });
 
-/** The 100% text pass of the 2026-12-09 sweep. */
+/** The 100% text pass of the 2026-12-09 sweep, with the clip tests of 2026-12-23. */
 const FULL_RUN = {
   measurements: 250,
   measurementsWanted: 250,
   textBoxes: 45504,
-  detector: { ownBox: 45504, clipTests: 4280, frameTests: 32930, pairs: 38032, breakTests: 218 },
+  detector: { ownBox: 45504, clipTests: 380, frameTests: 32930, pairs: 38032, breakTests: 218 },
   routesLoaded: 50,
   routesWanted: 50,
   usedExemptions: new Set(),
 };
 
-/** 62 routes, light only, 360px only, 200% text: the shape of a small CI pass, measured the same day. */
+/** 26 routes, light only, 360px only, 200% text: the shape of a small CI pass, measured 2026-12-23. */
 const ONE_WIDTH_ONE_THEME = {
-  measurements: 62,
-  measurementsWanted: 62,
-  textBoxes: 8761,
-  detector: { ownBox: 8761, clipTests: 780, frameTests: 5166, pairs: 1648, breakTests: 648 },
-  routesLoaded: 62,
-  routesWanted: 62,
+  measurements: 26,
+  measurementsWanted: 26,
+  textBoxes: 3626,
+  detector: { ownBox: 3626, clipTests: 38, frameTests: 2496, pairs: 305, breakTests: 59 },
+  routesLoaded: 26,
+  routesWanted: 26,
   usedExemptions: new Set(),
 };
 
@@ -1510,10 +1516,10 @@ describe('a sweep of nothing is not a pass', () => {
     });
     const problems = passCoverageFailures(passes, [thinned(FULL_RUN, 0.2), thinned(LARGE_TEXT_RUN, 0.2)]);
     assert.equal(problems.length, 6, problems.join('\n'));
-    assert.match(problems[0], /^100% text pass: only 856 text blocks .*clipping ancestor \(floor 2000 /u);
+    assert.match(problems[0], /^100% text pass: only 76 text blocks .*clipping ancestor \(floor 126 /u);
     assert.match(problems.join('\n'), /100% text pass: only 1901 pairs .*\(floor 12012 /u);
-    // main's fixed floors for the full 100% sweep, before they were scaled.
-    const main = { textBoxes: 5000, ownBox: 8000, clipTests: 2000, frameTests: 8000, pairs: 8000 };
+    // main's fixed floors for the full 100% sweep, before they were scaled. Clip tests have fallen since.
+    const main = { textBoxes: 5000, ownBox: 8000, frameTests: 8000, pairs: 8000 };
     for (const [key, floor] of Object.entries(main)) {
       const held = coverageChecks(FULL_RUN, passes[0].floors).find((c) => c.key === key);
       assert.ok(
@@ -1605,7 +1611,7 @@ describe('a sweep of nothing is not a pass', () => {
     };
     const problems = coverageFailures(learn);
     assert.equal(problems.length, 2);
-    assert.match(problems[0], /only 0 text blocks measured against a clipping ancestor \(floor 4 for 1 /u);
+    assert.match(problems[0], /only 0 text blocks measured against a clipping ancestor \(floor 1 for 1 /u);
     assert.match(problems[1], /only 0 words on two lines or more judged .*\(floor 1 for 1 /u);
   });
 
@@ -1779,7 +1785,7 @@ describe('the default run floors', () => {
       assert.deepEqual(passes[0].floors, {
         textBoxes: 14225,
         ownBox: 14225,
-        clipTests: 2000,
+        clipTests: 126,
         frameTests: 10153,
         pairs: 12012,
         breakTests: 78,
@@ -1787,7 +1793,7 @@ describe('the default run floors', () => {
       assert.deepEqual(passes[1].floors, {
         textBoxes: 5507,
         ownBox: 5507,
-        clipTests: 570,
+        clipTests: 50,
         frameTests: 3877,
         pairs: 2199,
         breakTests: 76,
@@ -1797,12 +1803,12 @@ describe('the default run floors', () => {
   });
 });
 
-// The 200% text pass of the 2026-12-09 sweep.
+// The 200% text pass of the 2026-12-09 sweep, with the clip tests of 2026-12-23.
 const LARGE_TEXT_RUN = {
   measurements: 100,
   measurementsWanted: 100,
   textBoxes: 17559,
-  detector: { ownBox: 17559, clipTests: 1712, frameTests: 12609, pairs: 7438, breakTests: 202 },
+  detector: { ownBox: 17559, clipTests: 152, frameTests: 12609, pairs: 7438, breakTests: 202 },
   routesLoaded: 50,
   routesWanted: 50,
 };
@@ -1933,11 +1939,8 @@ describe('the large-text pass', () => {
     const passes = sweepPasses(parseArgs(['--start'], {}));
     const unclipped = { ...LARGE_TEXT_RUN, detector: { ...LARGE_TEXT_RUN.detector, clipTests: 0 } };
     const problems = passCoverageFailures(passes, [FULL_RUN, unclipped]);
-    assert.equal(problems.length, 1, '4,280 clip tests at 100% must not cover a pass with none');
-    assert.match(
-      problems[0],
-      /^200% text pass: only 0 text blocks .*clipping ancestor \(floor 570 for 100 /u,
-    );
+    assert.equal(problems.length, 1, '380 clip tests at 100% must not cover a pass with none');
+    assert.match(problems[0], /^200% text pass: only 0 text blocks .*clipping ancestor \(floor 50 for 100 /u);
     assert.deepEqual(passCoverageFailures(passes, [FULL_RUN, LARGE_TEXT_RUN]), []);
   });
 
@@ -1951,12 +1954,13 @@ describe('the large-text pass', () => {
   it('holds its own cells to the coverage floors, as its first run measured them', () => {
     const { floors } = sweepPasses(parseArgs(['--start'], {}))[1];
     assert.deepEqual(coverageFailures(LARGE_TEXT_RUN, floors), []);
-    const unclipped = { ...LARGE_TEXT_RUN, detector: { ...LARGE_TEXT_RUN.detector, clipTests: 100 } };
+    const unclipped = { ...LARGE_TEXT_RUN, detector: { ...LARGE_TEXT_RUN.detector, clipTests: 40 } };
     assert.match(
       coverageFailures(unclipped, floors)[0],
-      /only 100 text blocks .*clipping ancestor \(floor 570 for 100 /u,
+      /only 40 text blocks .*clipping ancestor \(floor 50 for 100 /u,
     );
-    assert.match(coverageFailures(unclipped)[0], /\(floor 400 for 100 /u, 'the same cells, narrowed');
+    const fewer = { ...unclipped, detector: { ...unclipped.detector, clipTests: 44 } };
+    assert.match(coverageFailures(fewer)[0], /\(floor 45 for 100 /u, 'the same cells, narrowed');
   });
 });
 
@@ -2596,6 +2600,61 @@ describe('the open entry notice', () => {
     const flat = clean();
     flat.title = { top: 16, bottom: 16, height: 0 };
     assert.deepEqual(noticeGeometryProblems(flat), ['the title is out of view']);
+  });
+});
+
+describe('the answered home hand', () => {
+  const source = (path) => readFileSync(new URL(`../apps/web/src/${path}`, import.meta.url), 'utf8');
+  const pick = (opens, defaultChecked = false) => {
+    const radio = { checked: true, defaultChecked, click: () => (radio.checked = true) };
+    const shown = () => (opens === 'always' || (opens && radio.checked) ? [{}] : []);
+    const document = {
+      querySelector: (selector) => (selector === '.prl-spot__answer' ? { getClientRects: shown } : radio),
+      querySelectorAll: () => [radio],
+    };
+    return homeAnswerProblem(runInNewContext(PICK_HOME_FOLD, { document }));
+  };
+
+  it('is measured in every sweep cell, on the hyphenless phone, and at 300% text', () => {
+    const cells = HOME_ANSWER_CELLS.map(({ theme, width, scale }) => `${theme} ${width} ${scale}`);
+    for (const theme of THEMES) for (const width of WIDTHS) assert.ok(cells.includes(`${theme} ${width} 1`));
+    for (const width of LARGE_TEXT.widths) assert.ok(cells.includes(`light ${width} 2`));
+    assert.deepEqual(
+      HOME_ANSWER_CELLS.filter((cell) => cell.unhyphenated),
+      [{ theme: 'light', width: 360, scale: 2, unhyphenated: true }],
+    );
+    assert.ok(cells.includes('light 360 3') && cells.includes('light 390 3'));
+    assert.equal(cells.length, new Set(cells).size);
+  });
+
+  it('passes only when the pick is what opened the answer', () => {
+    assert.equal(pick(true), null);
+    assert.match(pick(false), /did not open/u);
+    assert.match(pick('always'), /before a choice/u);
+    assert.match(pick(true, true), /before a choice/u, 'a radio the server sent checked');
+    assert.match(homeAnswerProblem(null), /no hand/u);
+  });
+
+  it('counts only the text the answer adds', () => {
+    const boxes = [
+      { sel: 'div.prl-spot > div.prl-spot__picked > p.prl-spot__line.prl-spot__line--fold' },
+      { sel: 'ul.prl-spot__endings > li.prl-spot__ending > p.prl-spot__text' },
+      { sel: 'div.prl-spot__answer > p.prl-spot__text > strong' },
+      { sel: 'div.prl-spot__board > p.prl-spot__who' },
+    ];
+    assert.equal(homeAnswerBoxes(boxes), 2);
+  });
+
+  it('names only classes the home page still has, in its checks and in every control on it', () => {
+    const page = source('app/page.tsx') + source('components/HomeSpot.tsx');
+    const css = [
+      HOME_ANSWER_CONTROL,
+      PICK_HOME_FOLD,
+      ...CONTROLS.filter((control) => control.route === '/').map((control) => control.css),
+    ].join(' ');
+    const names = [...css.matchAll(/\.(prl-[\w-]+)/gu)].map((match) => match[1]);
+    assert.ok(names.length >= 5, 'read no class; a sweep of nothing is not a pass');
+    for (const name of names) assert.match(page, new RegExp(`[" ]${name}[" ]`, 'u'), name);
   });
 });
 

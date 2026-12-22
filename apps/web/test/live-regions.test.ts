@@ -411,8 +411,8 @@ describe('the deal is announced with the blinds, in one write', () => {
         .join(' ');
     assert.deepEqual(
       regions.map(spoken).sort(),
-      ['announcement', 'turnAnnouncement'],
-      'TableStage should have exactly the narration region and the turn region',
+      ['announcement', 'turnAnnouncement', 'warning'],
+      'TableStage should have exactly the narration, turn and clock-warning regions',
     );
     for (const region of regions) {
       const blocked: string[] = [];
