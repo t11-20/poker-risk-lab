@@ -35,19 +35,13 @@ const uncommented = (path: string) => read(path).replace(/\/\*[\s\S]*?\*\//gu, '
 const value = (sheet: string, selector: string, property: string) =>
   declarationsOf(sheet, selector).get(property);
 
-for (const selector of ['.prl-learn-group__entries', '.prl-learn-glossary__entries']) {
-  it(`lays ${selector} two to a row from 48em, and one below it`, () => {
-    assert.equal(value(styles('learn'), selector, 'grid-template-columns'), 'minmax(0, 1fr)');
-    assert.equal(
-      value(styles('learn', '(min-width: 37.5em)'), selector, 'grid-template-columns'),
-      'minmax(0, 1fr)',
-    );
-    assert.equal(
-      value(styles('learn', '(min-width: 37.5em)', '(min-width: 48em)'), selector, 'grid-template-columns'),
-      'repeat(2, minmax(0, 1fr))',
-    );
-  });
-}
+it('lays the glossary two to a row from 48em, and one below it', () => {
+  const columns = (...conditions: string[]) =>
+    value(styles('learn', ...conditions), '.prl-learn-glossary__entries', 'grid-template-columns');
+  assert.equal(columns(), 'minmax(0, 1fr)');
+  assert.equal(columns('(min-width: 37.5em)'), 'minmax(0, 1fr)');
+  assert.equal(columns('(min-width: 37.5em)', '(min-width: 48em)'), 'repeat(2, minmax(0, 1fr))');
+});
 
 it('keeps the start panel as the one action, at md size', async () => {
   const html = await renderIndex();
@@ -109,18 +103,9 @@ it('lets the focus ring on the neutral fills keep --prl-focus-color', () => {
 
 it('makes the finish button secondary, so "Next" is the one primary', async () => {
   const html = await renderLesson('pot-odds');
-  const end = html.slice(html.indexOf('I have finished') - 400);
-  assert.match(end, /class="prl-btn prl-btn--secondary[^"]*"[^>]*>I have finished/u);
+  const end = html.slice(html.indexOf('class="prl-learn-lesson__end"'));
+  assert.match(end, /class="prl-btn prl-btn--secondary[^"]*"[^>]*>Mark as read/u);
   assert.equal(end.match(/prl-btn--primary/gu)?.length, 1);
-});
-
-it('links the glossary from the lesson foot as text with a 44px target', async () => {
-  const html = await renderLesson('pot-odds');
-  assert.match(html, /class="prl-learn-lesson__foot-link" href="\/learn\/glossary">Open the glossary/u);
-  assert.equal(
-    value(styles('learn'), '.prl-learn-lesson__foot-link', 'min-block-size'),
-    'var(--prl-target-min)',
-  );
 });
 
 it('makes the lesson sheet the query container a definition sizes against', () => {

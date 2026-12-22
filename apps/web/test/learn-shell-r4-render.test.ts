@@ -20,7 +20,6 @@ const lesson = await importPage<{
   default(props: { params: Promise<{ lessonId: string }> }): Promise<ReactElement>;
 }>('../src/app/learn/[lessonId]/page.tsx');
 const lessonId = 'pot-odds';
-const lessonPath = '/learn/pot-odds';
 const liveLesson = lessonResponseFixture(lessonId);
 assert.ok(liveLesson !== null);
 const readList = {
@@ -47,12 +46,12 @@ const renderLesson = (cookies: Readonly<Record<string, string>> = member, id = l
 it('shows a read lesson on both screens from the same per-reader list', async () => {
   await withStubbedFetch(liveResponses, async (calls) => {
     const index = await withReaderRequest('/learn', member, async () => markup(await learn.default()));
-    assert.match(index, />read<\/span>/u);
+    assert.match(index, />✓ read<\/span>/u);
     const detail = await renderLesson();
     assert.match(detail, />read<\/span>/u, 'the lesson header carries the same read chip');
-    assert.match(detail, /role="status"[^>]*>This lesson is marked read\./u);
+    assert.match(detail, /role="status"[^>]*>Read\. </u);
     assert.match(detail, /href="\/record">See your record<\/a>/u);
-    assert.doesNotMatch(detail, /I have finished|<time/u, 'no repeat button or invented timestamp');
+    assert.doesNotMatch(detail, /Mark as read/u, 'no repeat button');
     const listReads = calls.filter((call) => new URL(call.url).pathname === API_PATHS.lessons());
     assert.deepEqual(
       listReads.map((call) => call.cookie),
@@ -73,7 +72,7 @@ it('offers the completion action when no reader or live completion can be establ
   ] as const satisfies readonly (readonly [Readonly<Record<string, string>>, FetchAnswer])[]) {
     await withStubbedFetch(answers, async () => {
       const detail = await renderLesson(cookies);
-      assert.match(detail, /I have finished/u);
+      assert.match(detail, /Mark as read/u);
       assert.match(detail, /role="status"[^>]*><\/p>/u, 'the status is already mounted');
       assert.doesNotMatch(detail, />read<\/span>/u);
     });
@@ -92,7 +91,7 @@ for (const [status, code] of [
 
     await withStubbedFetch(answers, async (calls) => {
       const detail = await renderLesson();
-      assert.match(detail, /I have finished/u);
+      assert.match(detail, /Mark as read/u);
       assert.doesNotMatch(detail, />read<\/span>/u);
       assert.ok(
         calls.some(
@@ -123,7 +122,7 @@ it('does not mark a lesson read when the progress list falls back to sample flag
   };
   await withStubbedFetch(answers, async (calls) => {
     const detail = await renderLesson(member, id);
-    assert.match(detail, /I have finished/u);
+    assert.match(detail, /Mark as read/u);
     assert.doesNotMatch(detail, />read<\/span>/u);
     assert.ok(
       calls.some(
@@ -134,19 +133,18 @@ it('does not mark a lesson read when the progress list falls back to sample flag
   });
 });
 
-it('keeps the quiz review actions local and the onward links in the lesson footer', () => {
+it('keeps the quiz review actions local and the onward link at the lesson’s end', () => {
   const runner = source('../src/components/QuizRunner.tsx');
   const review = runner.split('What to do with all that')[1]?.split('const answer = currentAnswer')[0] ?? '';
   assert.match(review, /Back to the first question/u);
   assert.match(review, /<ReReadLink/u);
   assert.match(review, /<Button[^>]*size="sm"/u);
   assert.match(review, /prl-btn--ghost prl-btn--sm/u);
-  assert.doesNotMatch(review, /Next:|Back to the curriculum/u);
+  assert.doesNotMatch(review, /Next:/u);
 
   const page = source('../src/app/learn/[lessonId]/page.tsx');
-  const footer = page.split('className="prl-learn-lesson__foot"')[1] ?? '';
+  const footer = page.split('className="prl-learn-lesson__end"')[1] ?? '';
   assert.match(footer, /Next:/u);
-  assert.match(footer, /Back to the curriculum/u);
 });
 
 it('announces the verdict and recording note together while giving them separate blocks', async () => {
@@ -181,7 +179,7 @@ it('announces the verdict and recording note together while giving them separate
   );
 });
 
-it('keeps the first lesson action and leaves its summary to the adjacent card', async () => {
+it('keeps the first lesson action and leaves its summary to the row below', async () => {
   await withStubbedFetch(liveResponses, async () => {
     const anonymous = await withReaderRequest('/learn', {}, async () => markup(await learn.default()));
     assert.match(anonymous, />Read lesson 01<\/a>/u);
@@ -193,7 +191,7 @@ it('keeps the first lesson action and leaves its summary to the adjacent card', 
   });
 });
 
-it('shows the next lesson’s summary when its card is farther down the known curriculum', async () => {
+it('shows the next lesson’s summary when its row is farther down the known curriculum', async () => {
   const firstRead = {
     lessons: readList.lessons.map((summary) => ({ ...summary, completed: summary.id === 'hand-flow' })),
   };
@@ -207,7 +205,7 @@ it('shows the next lesson’s summary when its card is farther down the known cu
   );
 });
 
-it('states universal quiz coverage once and marks individual quizzes in a mixed curriculum', async () => {
+it('says every lesson ends with a quiz only when every lesson does', async () => {
   const draw = (list: typeof readList) =>
     withStubbedFetch(
       (call) => (new URL(call.url).pathname === API_PATHS.lessons() ? json(200, list) : outage()),
@@ -215,7 +213,6 @@ it('states universal quiz coverage once and marks individual quizzes in a mixed 
     );
   const full = await draw(readList);
   assert.equal(full.match(/Each ends with a quiz\./gu)?.length, 1);
-  assert.doesNotMatch(full, /has a quiz/u);
   const mixed = await draw({
     lessons: readList.lessons.map((summary) => {
       if (summary.id !== lessonId) return summary;
@@ -224,30 +221,6 @@ it('states universal quiz coverage once and marks individual quizzes in a mixed 
     }),
   });
   assert.doesNotMatch(mixed, /Each ends with a quiz/u);
-  assert.equal(mixed.match(/has a quiz/gu)?.length, readList.lessons.length - 1);
-});
-
-it('marks the individual prerequisite only when the reader is known to have finished it', async () => {
-  await withStubbedFetch(liveResponses, async () => {
-    const render = (cookies: Readonly<Record<string, string>>) =>
-      withReaderRequest('/learn', cookies, async () => markup(await learn.default()));
-    const known = await render(member);
-    assert.doesNotMatch(known, /prl-learn-entry__prereq-note/u);
-    assert.match(known, /Prerequisites are suggestions\. Every lesson is open/u);
-    const prerequisites = [
-      ...known.matchAll(/class="prl-learn-entry__prereq-link" href="([^"]+)">(.+?)<\/a>/gu),
-    ];
-    const marked = prerequisites.filter(([, , label]) => label?.includes('prl-learn-entry__prereq-mark'));
-    assert.ok(marked.length > 0 && marked.length < prerequisites.length);
-    for (const [, href, label] of marked) {
-      assert.equal(href, lessonPath);
-      assert.match(
-        label ?? '',
-        /aria-hidden="true">✓<\/span>.*<span class="prl-visually-hidden">, read<\/span>/u,
-      );
-    }
-    assert.doesNotMatch(await render({}), /prl-learn-entry__prereq-mark/u);
-  });
 });
 
 it('treats an API answer as unknown progress but lets a defect in the page code through', async () => {

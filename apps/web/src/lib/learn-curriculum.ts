@@ -2,8 +2,8 @@
  * Turns a list of lessons into a curriculum, and a lesson's headings into an outline. Pure functions.
  *
  * A number is `readingOrder` when every summary carries one, and a list with none follows the bundled
- * reading order by lesson id so the cards and Next stay agreed, with prerequisites emitted first.
- * Reading order splits topics, so groups are runs of one difficulty and the topic is on each card.
+ * reading order by lesson id so the rows and Next stay agreed, with prerequisites emitted first.
+ * Reading order splits topics, so groups are runs of one difficulty.
  * `unlocked` is information only. Nothing may use it to disable a link.
  * `completed` on the wire cannot say "unknown", so `completionKnown` is required and `completed` and
  * `unlocked` are `boolean | null`. A screen must handle the unknown state to compile.
@@ -81,10 +81,6 @@ export interface Curriculum {
    */
   readonly startHere: CurriculumEntry | null;
   readonly completionKnown: boolean;
-  readonly totalMinutes: number;
-  readonly lessonCount: number;
-  /** Distinct topics across every lesson. Not `groups.length`: the groups are difficulty runs. */
-  readonly topicCount: number;
 }
 
 /** Known difficulties in their order, then any other value, so each difficulty is one run. */
@@ -155,7 +151,7 @@ export interface CurriculumOptions {
   readonly readableIds?: readonly ContentId[];
   /**
    * Bundled lesson ids in reading order. The index uses this when a summary has no `readingOrder`
-   * (an older API), so the cards and Next stay on the same lesson.
+   * (an older API), so the rows and Next stay on the same lesson.
    */
   readonly bundledOrder?: readonly ContentId[];
   /** Whether `completed` on these summaries is this reader's answer. Only the caller knows. */
@@ -197,14 +193,14 @@ export function startHereNote(start: CurriculumEntry): string {
   if (start.unlocked === null) {
     return start.prerequisites.length === 0
       ? 'This is the first lesson in the syllabus, not a suggestion based on what you have read — this page has no way to know that. It assumes nothing, so it is the safe place to start if you are new.'
-      : 'This is the first lesson in the syllabus, not a suggestion based on what you have read — this page has no way to know that. What it assumes is listed on its card below.';
+      : 'This is the first lesson in the syllabus, not a suggestion based on what you have read — this page has no way to know that. What it assumes is listed at the top of the lesson.';
   }
   if (start.prerequisites.length === 0) {
     return 'This is the earliest lesson you have not marked read, and it assumes nothing, so you can start it straight away.';
   }
   return start.unlocked
     ? 'Everything this lesson assumes is already marked read.'
-    : 'This is the earliest lesson in the syllabus you have not marked read. Its prerequisites are listed on its card below.';
+    : 'This is the earliest lesson in the syllabus you have not marked read. It lists what to read first.';
 }
 
 interface EntryContext {
@@ -241,7 +237,7 @@ export function buildCurriculum(summaries: readonly LessonSummary[], options: Cu
   const readable = options.readableIds === undefined ? null : new Set(options.readableIds);
   const { completionKnown } = options;
 
-  // Numbered down reading order, so a card's number is the step "Next" takes it to.
+  // Numbered down reading order, so a row's number is the step "Next" takes it to.
   const entries = readingOrder(summaries, options.bundledOrder ?? []).map((summary, index) =>
     buildEntry(summary, index + 1, { byId, readable, completionKnown }),
   );
@@ -271,9 +267,6 @@ export function buildCurriculum(summaries: readonly LessonSummary[], options: Cu
     entries,
     startHere: chooseStartHere(entries, completionKnown),
     completionKnown,
-    totalMinutes: entries.reduce((sum, entry) => sum + entry.summary.estimatedMinutes, 0),
-    lessonCount: entries.length,
-    topicCount: new Set(entries.map((entry) => entry.summary.topic)).size,
   };
 }
 

@@ -668,7 +668,7 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
           See how many different questions you’ve answered on <Link href={RECORD_PATH}>your record</Link>.
           This quiz has no overall score.
         </p>
-        {/* The lesson footer carries the onward links after the read control. */}
+        {/* The onward link is at the lesson's end, beside the read control. */}
         <div className="prl-btn-row">
           <Button variant="secondary" size="sm" onClick={() => go(0)}>
             Back to the first question
