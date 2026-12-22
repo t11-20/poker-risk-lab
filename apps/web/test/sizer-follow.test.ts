@@ -592,10 +592,10 @@ describe('the live table uses it, on a narrow column only', () => {
     const scroll = /function watchScroll\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
     return (
       /const watchEdge = turnEdge === '' \? handEdge : null;/u.test(source) &&
-      /const edge = holding \? 'held' : watchEdge\.endsWith\(':true'\) \? 'complete' : dealt \? 'dealt' : 'decided';\s*const away = readerScrolledAway\(\{\s*anchor: anchor\.current,\s*scrollY: window\.scrollY,\s*maxScroll: maxScroll\(\),\s*viewHeight: window\.innerHeight,\s*\}\);\s*const by = watchScroll\(element, edge, away\);\s*if \(by !== 0\) scrollFollowing\(anchor, glide, by, reduced\);\s*\}, \[watchEdge, band, reduced\]\);/u.test(
+      /const landing = restingAt\(glide\.current\);\s*const ahead = landing - window\.scrollY;\s*const away = readerScrolledAway\(\{\s*anchor: anchor\.current,\s*scrollY: landing,\s*maxScroll: maxScroll\(\),\s*viewHeight: window\.innerHeight,\s*\}\);\s*const by = watchScroll\(element, edge, away, ahead\);\s*if \(by === 0\) return;\s*stopGlide\(anchor, glide\);\s*scrollFollowing\(anchor, glide, ahead \+ by, reduced\);\s*\}, \[watchEdge, band, reduced\]\);/u.test(
         source,
       ) &&
-      /readerAway: boolean\): number \{/u.test(scroll) &&
+      /readerAway: boolean,\s*ahead: number,\s*\): number \{/u.test(scroll) &&
       /^\s*readerAway,$/mu.test(scroll)
     );
   };
@@ -705,20 +705,14 @@ describe('the live table uses it, on a narrow column only', () => {
     assert.equal(holds(holdsAtEveryDecision), false);
     assert.ok(watches(live));
     const watchMutants: readonly [string, string][] = [
-      [
-        "'decided';\n    const away = readerScrolledAway({",
-        "'decided';\n    const away = false && readerScrolledAway({",
-      ],
-      ['const by = watchScroll(element, edge, away);', 'const by = watchScroll(element, edge, false);'],
-      ['    if (by !== 0) scrollFollowing(anchor, glide, by, reduced);\n  }, [watchEdge', '  }, [watchEdge'],
-      [
-        'if (by !== 0) scrollFollowing(anchor, glide, by, reduced);\n  }, [watchEdge',
-        'if (by !== 0) scrollFollowing(anchor, glide, by, false);\n  }, [watchEdge',
-      ],
+      ['const away = readerScrolledAway({', 'const away = false && readerScrolledAway({'],
+      ['watchScroll(element, edge, away, ahead);', 'watchScroll(element, edge, false, ahead);'],
+      ['glide, ahead + by, reduced);', 'glide, by, reduced);'],
+      ['glide, ahead + by, reduced);', 'glide, ahead + by, false);'],
       ['    readerAway,\n', '    readerAway: false,\n'],
     ];
     for (const [from, to] of watchMutants) {
-      const mutant = live.replace(from, to);
+      const mutant = live.replaceAll(from, to);
       assert.notEqual(mutant, live, from);
       assert.equal(watches(mutant), false, to);
     }

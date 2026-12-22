@@ -174,7 +174,7 @@ it('keeps a main pot won outright apart from a split side pot (REGRESSION)', () 
   ]);
   assert.match(
     said(html),
-    /^Seat 1 had the better hand: a pair of aces\. You split a side pot\. You got 50 units less than you put in\.$/u,
+    /^Seat 1 had the better hand: a pair of aces\. You split part of the pot\. You got 50 units less than you put in\.$/u,
   );
 });
 

@@ -39,9 +39,9 @@ import {
 import {
   anchorAfterFollow,
   type Glide,
+  glideAfterScroll,
   inFlowFollowDelta,
   readerScrolledAway,
-  SCROLL_KEYS,
   showdownKeep,
   sizerFollowDelta,
   stillGliding,
@@ -815,7 +815,13 @@ function showdownGeometry(band: HTMLElement): WatchGeometry['showdown'] {
   });
 }
 
-function watchScroll(band: HTMLElement, edge: WatchGeometry['edge'], readerAway: boolean): number {
+/** `ahead` is how far a running scroll still has to go, so the page is judged where it will stop. */
+function watchScroll(
+  band: HTMLElement,
+  edge: WatchGeometry['edge'],
+  readerAway: boolean,
+  ahead: number,
+): number {
   const table =
     document.querySelector<HTMLElement>('.prl-table__hero') ?? document.querySelector('.prl-table__field');
   if (table === null) return 0;
@@ -823,14 +829,16 @@ function watchScroll(band: HTMLElement, edge: WatchGeometry['edge'], readerAway:
   const box = band.getBoundingClientRect();
   const showdown = edge === 'complete' ? showdownGeometry(band) : undefined;
   return watchDelta({
-    bandTop: box.top,
-    bandBottom: box.bottom,
-    tableBottom: table.getBoundingClientRect().bottom,
+    bandTop: box.top - ahead,
+    bandBottom: box.bottom - ahead,
+    tableBottom: table.getBoundingClientRect().bottom - ahead,
     viewTop: Number.parseFloat(root.scrollPaddingBlockStart) || 0,
     viewBottom: window.innerHeight - (Number.parseFloat(root.scrollPaddingBlockEnd) || 0),
     edge,
     readerAway,
-    ...(showdown === undefined ? {} : { showdown }),
+    ...(showdown === undefined
+      ? {}
+      : { showdown: { top: showdown.top - ahead, centreTop: showdown.centreTop - ahead } }),
   });
 }
 
@@ -839,7 +847,7 @@ function maxScroll(): number {
 }
 
 /**
- * Every follow measures a page at rest. A turn that arrived mid-scroll found its buttons on screen, did
+ * A turn's row can be stuck to the window, so the turn measures a page at rest. A turn that arrived mid-scroll found its buttons on screen, did
  * nothing, and the rest of the old scroll took them off (844x390, about one quick deal in three).
  */
 export function stopGlide(anchor: RefObject<number | null>, glide: RefObject<Glide | null>): void {
@@ -850,34 +858,21 @@ export function stopGlide(anchor: RefObject<number | null>, glide: RefObject<Gli
   anchor.current = window.scrollY;
 }
 
-/** Where the reader acted: the end of a scroll still on its way, so its last part is not read as theirs. */
-export function actedAt(glide: Glide | null): number {
-  return glide !== null && stillGliding(glide, window.scrollY, performance.now()) ? glide.to : window.scrollY;
+/** Where the page is, or where the follow's own scroll will leave it. */
+export function restingAt(glide: Glide | null): number {
+  return glide !== null && stillGliding(glide, window.scrollY, performance.now())
+    ? Math.min(glide.to, maxScroll())
+    : window.scrollY;
 }
 
-/** Forgets a scroll that has ended or that the reader took over, so their next move counts as theirs. */
+/** Forgets a scroll that has arrived or that the reader turned back, so their next move counts as theirs. */
 function useForgottenGlide(glide: RefObject<Glide | null>): void {
   useEffect(() => {
-    const taken = (): void => {
-      glide.current = null;
+    const moved = (): void => {
+      if (glide.current !== null) glide.current = glideAfterScroll(glide.current, window.scrollY);
     };
-    const ended = (): void => {
-      // Stopping one scroll can report its end after the next has started.
-      if (glide.current !== null && Math.abs(window.scrollY - glide.current.to) < 2) glide.current = null;
-    };
-    const keyed = (event: KeyboardEvent): void => {
-      if (SCROLL_KEYS.has(event.key)) glide.current = null;
-    };
-    document.addEventListener('scrollend', ended);
-    window.addEventListener('wheel', taken, { passive: true });
-    window.addEventListener('touchmove', taken, { passive: true });
-    window.addEventListener('keydown', keyed);
-    return () => {
-      document.removeEventListener('scrollend', ended);
-      window.removeEventListener('wheel', taken);
-      window.removeEventListener('touchmove', taken);
-      window.removeEventListener('keydown', keyed);
-    };
+    window.addEventListener('scroll', moved, { passive: true });
+    return () => window.removeEventListener('scroll', moved);
   }, [glide]);
 }
 
@@ -891,7 +886,7 @@ export function scrollFollowing(
   const from = window.scrollY;
   const to = anchorAfterFollow(from, by, maxScroll());
   anchor.current = to;
-  glide.current = reduced ? null : { from, to, startedAt: performance.now() };
+  glide.current = reduced ? null : { from, to, reached: from, startedAt: performance.now() };
   window.scrollBy({ top: by, behavior: reduced ? 'auto' : 'smooth' });
 }
 
@@ -908,11 +903,11 @@ function useBustEpisode(now: BustMoment): BustEpisode {
  * can hide the reader's plate under the header. Focus is handled separately with `preventScroll`, and
  * `acted` marks where the reader last acted (`readerScrolledAway`).
  */
-function useFollowTheTable(
+export function useFollowTheTable(
   live: LiveTableModel,
   band: RefObject<HTMLDivElement | null>,
+  reduced: boolean,
 ): { readonly acted: () => void } {
-  const reduced = usePrefersReducedMotion();
   const view = live.table.view;
   // Set on the edge, so it changes once per turn, not per frame.
   const turnEdge = live.table.turnAnnouncement;
@@ -934,8 +929,7 @@ function useFollowTheTable(
   useEffect(() => {
     if (handId === null || handId === anchoredHand.current) return;
     anchoredHand.current = handId;
-    stopGlide(anchor, glide);
-    anchor.current = window.scrollY;
+    anchor.current = restingAt(glide.current);
   }, [handId]);
 
   // Standing up clears the hand edge, and the watch below runs only on one, so the hold ends here.
@@ -986,22 +980,26 @@ function useFollowTheTable(
       element.style.minBlockSize = '';
     }
     if (typingElsewhere(element)) return;
-    // A held band never scrolls here, so stopping would leave the page part way.
-    if (!holding) stopGlide(anchor, glide);
     const edge = holding ? 'held' : watchEdge.endsWith(':true') ? 'complete' : dealt ? 'dealt' : 'decided';
+    // Measured where a running scroll will land, and that scroll is left alone when it lands well: a
+    // fold just after it began left the result and Deal off a phone on its side.
+    const landing = restingAt(glide.current);
+    const ahead = landing - window.scrollY;
     const away = readerScrolledAway({
       anchor: anchor.current,
-      scrollY: window.scrollY,
+      scrollY: landing,
       maxScroll: maxScroll(),
       viewHeight: window.innerHeight,
     });
-    const by = watchScroll(element, edge, away);
-    if (by !== 0) scrollFollowing(anchor, glide, by, reduced);
+    const by = watchScroll(element, edge, away, ahead);
+    if (by === 0) return;
+    stopGlide(anchor, glide);
+    scrollFollowing(anchor, glide, ahead + by, reduced);
   }, [watchEdge, band, reduced]);
 
   return {
     acted: () => {
-      anchor.current = actedAt(glide.current);
+      anchor.current = restingAt(glide.current);
     },
   };
 }
@@ -1077,7 +1075,7 @@ export function LiveTable({
   );
 
   const decisionRef = useRef<HTMLDivElement | null>(null);
-  const follow = useFollowTheTable(live, decisionRef);
+  const follow = useFollowTheTable(live, decisionRef, usePrefersReducedMotion());
   const act = (action: TableAction): void => {
     follow.acted();
     live.act(action);

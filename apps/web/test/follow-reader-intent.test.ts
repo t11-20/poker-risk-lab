@@ -9,19 +9,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import type * as LiveTableModule from '../src/app/play/LiveTable.tsx';
 import {
   anchorAfterFollow,
+  glideAfterScroll,
   readerScrolledAway,
   stillGliding,
   watchDelta,
 } from '../src/lib/follow-the-table.ts';
-import { stubBrowserGlobal } from './client-hooks.ts';
-import { importPage } from './page-render.ts';
-
-const { actedAt, scrollFollowing, stopGlide } = await importPage<
-  Pick<typeof LiveTableModule, 'actedAt' | 'scrollFollowing' | 'stopGlide'>
->('../src/app/play/LiveTable.tsx');
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const live = (): string => readFileSync(join(SRC, 'app', 'play', 'LiveTable.tsx'), 'utf8');
@@ -76,7 +70,7 @@ const keyedOnIntent = (source: string): boolean => {
     /const away = readerScrolledAway\(/u.test(turn) &&
     /if \(sized !== 0 && !away\) follow\(sized\);/u.test(turn) &&
     /if \(by !== 0 && !away\) follow\(by\);/u.test(turn) &&
-    /acted: \(\) => \{\s*anchor\.current = actedAt\(glide\.current\);\s*\}/u.test(hook) &&
+    /acted: \(\) => \{\s*anchor\.current = restingAt\(glide\.current\);\s*\}/u.test(hook) &&
     /const act = \(action: TableAction\): void => \{\s*follow\.acted\(\);/u.test(source) &&
     /function scrollFollowing[^{]*\{\s*const from = window\.scrollY;\s*const to = anchorAfterFollow\(from, by, [^;]*;\s*anchor\.current = to;/u.test(
       source,
@@ -91,7 +85,7 @@ const keyedOnIntent = (source: string): boolean => {
 const anchorsEachHand = (source: string): boolean => {
   const hook = /function useFollowTheTable\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
   const reset =
-    /useEffect\(\(\) => \{\s*if \(handId === null \|\| handId === anchoredHand\.current\) return;\s*anchoredHand\.current = handId;\s*stopGlide\(anchor, glide\);\s*anchor\.current = window\.scrollY;\s*\}, \[handId\]\);/u.exec(
+    /useEffect\(\(\) => \{\s*if \(handId === null \|\| handId === anchoredHand\.current\) return;\s*anchoredHand\.current = handId;\s*anchor\.current = restingAt\(glide\.current\);\s*\}, \[handId\]\);/u.exec(
       hook,
     );
   const turn = hook.indexOf('const away = readerScrolledAway(');
@@ -110,19 +104,9 @@ describe('the follow’s own scroll moves the anchor to where it ends', () => {
   });
 });
 
-/** Every effect that measures the page stops the follow's own scroll first. */
-const measuresAtRest = (source: string): boolean => {
-  const hook = /function useFollowTheTable\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
-  const measures = [...hook.matchAll(/const away = readerScrolledAway\(/gu)].map(({ index }) => index);
-  const stops = [...hook.matchAll(/stopGlide\(anchor, glide\);/gu)].map(({ index }) => index);
-  return (
-    measures.length === 2 && measures.every((at) => stops.some((stop) => at - stop > 0 && at - stop < 200))
-  );
-};
-
 describe('a turn that arrives while the follow is still scrolling', () => {
   // 844x390: the scroll from 1016 to 788 at a hand's end took the next hand's buttons off the screen.
-  const glide = { from: 1016, to: 788, startedAt: 5_000 };
+  const glide = { from: 1016, to: 788, reached: 1016, startedAt: 5_000 };
 
   it('stops that scroll, and no other', () => {
     assert.equal(stillGliding(glide, 1_013, 5_020), true);
@@ -130,57 +114,13 @@ describe('a turn that arrives while the follow is still scrolling', () => {
     assert.equal(stillGliding(glide, 900, 6_500), false, 'that scroll is long over');
   });
 
-  it('moves the real page only while its own scroll runs', (t) => {
-    const calls: ScrollToOptions[] = [];
-    const page = {
-      scrollY: 1_016,
-      innerHeight: 390,
-      scrollTo: (to: ScrollToOptions) => calls.push(to),
-      scrollBy: (by: ScrollToOptions) => calls.push(by),
-    };
-    stubBrowserGlobal(t, 'window', page);
-    stubBrowserGlobal(t, 'document', { documentElement: { scrollHeight: 4_192 } });
-    let now = 5_000;
-    t.mock.method(performance, 'now', () => now);
-    const anchor = { current: null as number | null };
-    const moving: Parameters<typeof stopGlide>[1] = { current: null };
-
-    scrollFollowing(anchor, moving, -228, false);
-    assert.deepEqual([anchor.current, calls.pop()], [788, { top: -228, behavior: 'smooth' }]);
-    page.scrollY = 1_013;
-    now += 20;
-    assert.equal(actedAt(moving.current), 788, 'an act mid-scroll is where the scroll ends');
-    stopGlide(anchor, moving);
-    assert.deepEqual(calls.splice(0), [{ top: 1_013, behavior: 'instant' }]);
-    assert.deepEqual([anchor.current, moving.current], [1_013, null]);
-
-    // The scroll was forgotten when it ended, so 300px back up is the reader's own.
-    anchor.current = 788;
-    page.scrollY = 488;
-    stopGlide(anchor, moving);
-    assert.deepEqual([calls.length, anchor.current, actedAt(moving.current)], [0, 788, 488]);
-    assert.equal(readerScrolledAway({ anchor: 788, scrollY: 488, maxScroll: 3_802, viewHeight: 390 }), true);
-
-    scrollFollowing(anchor, moving, 100, true);
-    assert.equal(moving.current, null, 'a reader with reduced motion has no scroll to stop');
-  });
-
-  it('is forgotten at its end, and when the reader scrolls', () => {
-    const hook = /function useForgottenGlide\([\s\S]*?\n\}\n/u.exec(live())?.[0] ?? '';
-    for (const event of ['scrollend', 'wheel', 'touchmove', 'keydown']) {
-      assert.equal(hook.split(`EventListener('${event}'`).length, 3, `${event} is added and removed`);
-    }
-    assert.match(live(), /const glide = useRef<Glide \| null>\(null\);\s*useForgottenGlide\(glide\);/u);
-  });
-
-  it('is measured only after the scroll has stopped', () => {
-    const source = live();
-    assert.ok(measuresAtRest(source));
-    assert.equal(
-      measuresAtRest(source.replaceAll('stopGlide(anchor, glide);', '')),
-      false,
-      'NEGATIVE CONTROL',
-    );
+  it('is forgotten once the page arrives or turns back, and not for a layout nudge', () => {
+    const half = glideAfterScroll(glide, 900);
+    assert.equal(half?.reached, 900);
+    assert.equal(glideAfterScroll(half ?? glide, 905), half, 'a nudge back is not the reader');
+    assert.equal(glideAfterScroll(half ?? glide, 920), null, 'the reader turned back');
+    assert.equal(glideAfterScroll(glide, 788), null, 'arrived');
+    assert.equal(glideAfterScroll(glide, 600), null, 'the reader went past');
   });
 });
 

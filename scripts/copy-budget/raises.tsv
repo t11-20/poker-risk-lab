@@ -6,7 +6,7 @@ lesson/betting-actions	626	0	All-in leaves the action list; its rule moves into 
 page/apps/web/src/app/legends/[profileId]/page.tsx	738	0	The bet-size note says it covers bets and raises after the flop, as measured
 page/apps/web/src/app/play/LiveTable.tsx	550	0	Says why no hand is dealt once nobody else at the table has units
 page/apps/web/src/lib/deck-proof.ts	211	0	Names the button the shown hands are placed from, or says the review sent none
-page/apps/web/src/lib/hand-story.ts	107	0	Says whose hand was better when the reader's units came from a fold or a side pot
+page/apps/web/src/lib/hand-story.ts	108	0	Says whose hand was better when the reader's units came from a fold or a side pot
 page/apps/web/src/lib/learn-calculations.ts	838	6	A clean card wins at least 9 in 10, not every time
 page/apps/web/src/lib/learn-data.ts	100	0	A 429 serves the bundled copy, so each notice has a busy twin that says to reload
 page/apps/web/src/lib/legends-data.ts	280	0	A 429 serves the bundled samples, so each notice has a busy twin that says to reload

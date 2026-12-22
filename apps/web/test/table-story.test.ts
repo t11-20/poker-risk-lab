@@ -124,7 +124,7 @@ describe('what the band says when a hand ends', () => {
     [
       'a split side pot under a lost main pot',
       { ...SHORT, viewerSeat: 2, hole: { 0: 'Ah Ad', 1: 'Ks Qs', 2: 'Kc Qd' } },
-      'Bot 0 had the better hand: a pair of aces. You split a side pot. You got 50 units less than you put in.',
+      'Bot 0 had the better hand: a pair of aces. You split part of the pot. You got 50 units less than you put in.',
     ],
     [
       'a profit from a fold, not from the better hand',
@@ -247,7 +247,7 @@ it('tells every seat of every seeded hand exactly what its review tells it', () 
     ['one name', /^You (?:won|lost) .* You both had /u],
     ['a fold paid', /had (?:the )?better hands?.*because another player folded\.$/u],
     ['a side pot paid', /had (?:the )?better hands?.*from a side pot\.$/u],
-    ['a side pot split', /had (?:the )?better hands?.*You split a side pot\./u],
+    ['a side pot split', /had (?:the )?better hands?.*You split part of the pot\./u],
     ['showdown', /^You (?:won|lost) .* You had .* had /u],
   ] as const;
   let severalPots = 0;

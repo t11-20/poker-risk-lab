@@ -84,7 +84,7 @@ function showdownStory({ seat, net, winners, rivals }: SettledHand, own: HandSco
   // Equal hands that both won shared a pot: the shorter stack's pots are all open to the deeper one.
   if (wonSome && rivals.some((rival) => winners.includes(rival.seat) && rival.score === own)) {
     const share = net === 0 ? UNITS_BACK : `You got ${units} ${net > 0 ? 'more' : 'less'} than you put in.`;
-    const split = ahead.length > 0 ? `${betterHand(ahead)} You split a side pot.` : 'The pot was split.';
+    const split = ahead.length > 0 ? `${betterHand(ahead)} You split part of the pot.` : 'The pot was split.';
     return `${split} ${share}`;
   }
   if (wonSome && net >= 0 && ahead.length > 0) return `${betterHand(ahead)} ${kept}, from a side pot.`;

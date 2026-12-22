@@ -152,22 +152,28 @@ export interface ReaderPosition {
 export interface Glide {
   readonly from: number;
   readonly to: number;
+  /** The nearest to `to` the page has come. */
+  readonly reached: number;
   readonly startedAt: number;
 }
 
 /** Longer than any smooth scroll Chrome runs, so an old glide is never believed. */
 const GLIDE_MS = 1_000;
 
-/** Keys that scroll the page. A press of any other key leaves the follow's scroll running. */
-export const SCROLL_KEYS: ReadonlySet<string> = new Set([
-  'ArrowDown',
-  'ArrowUp',
-  'End',
-  'Home',
-  'PageDown',
-  'PageUp',
-  ' ',
-]);
+/** Further back than a layout nudge, and less than one wheel notch. */
+const TURNED_BACK_PX = 8;
+
+/**
+ * The glide after the page moved, or null once it has arrived or the reader has scrolled back against
+ * it. Read from the page's movement, because Space on a button and a drag on a slider scroll nothing.
+ */
+export function glideAfterScroll(glide: Glide, scrollY: number): Glide | null {
+  const way = Math.sign(glide.to - glide.from);
+  const left = (glide.to - scrollY) * way;
+  const back = (glide.reached - scrollY) * way;
+  if (left < 1 || back > TURNED_BACK_PX) return null;
+  return back < 0 ? { ...glide, reached: scrollY } : glide;
+}
 
 /** Whether the follow's own scroll is still moving the page, and not the reader the other way. */
 export function stillGliding(glide: Glide, scrollY: number, now: number): boolean {
