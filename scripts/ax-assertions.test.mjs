@@ -932,8 +932,8 @@ describe('NEGATIVE CONTROL — 2.9, a score at the end of a quiz', () => {
     main: `Pot odds ${ADVICE}${extra}`,
     regions: ['polite:'],
   });
-  const MATCHED = 'That matches the answer this lesson gives. The reasoning is below.';
-  const MISSED = 'That is not the answer this lesson gives. Nothing is deducted for it.';
+  const MATCHED = 'Yes. That is this lesson’s answer.';
+  const MISSED = 'Not quite. The lesson’s answer is marked. You can change yours.';
   const healthy = { runs: [run(true, 1, MATCHED), run(false, 0, MISSED)] };
 
   it('passes two runs whose review panel is the same however the question went', () => {
@@ -2066,7 +2066,7 @@ describe('the quiz verdict openings match what the app writes', () => {
   it('does not take a multiple-choice verdict for a numeric one, or the reverse', () => {
     const numeric = numericVerdictSentence({ yours: '3', computed: '4', tolerance: '0.5', matched: false });
     assert.doesNotMatch(numeric, QUIZ_VERDICT_OPENING);
-    assert.doesNotMatch('That matches the answer this lesson gives.' + tail, NUMERIC_VERDICT_OPENING);
+    assert.doesNotMatch('Yes. That is this lesson’s answer.' + tail, NUMERIC_VERDICT_OPENING);
   });
 });
 
@@ -2081,7 +2081,7 @@ describe('J2.5: selecting is not answering', () => {
       role: 'status',
       live: 'polite',
       text:
-        'That matches the answer this lesson gives. The reasoning is below. ' +
+        'Yes. That is this lesson’s answer. ' +
         'Kept on this browser’s guest record as a question you have answered.',
     },
     choiceVerdictCount: 1,
@@ -2094,7 +2094,7 @@ describe('J2.5: selecting is not answering', () => {
   it('fails when selecting an option already wrote a verdict', () => {
     const early = {
       ...answered,
-      verdictOnSelect: 'That is not the answer this lesson gives. Nothing is deducted.',
+      verdictOnSelect: 'Not quite. The lesson’s answer is marked. You can change yours.',
     };
     assert.ok(refuses(check, early));
     assert.match(check.decide(early).detail, /before "Check answer" was pressed/u);

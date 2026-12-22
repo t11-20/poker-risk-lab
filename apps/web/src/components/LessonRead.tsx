@@ -73,12 +73,7 @@ export function LessonRead(props: LessonReadProps): ReactElement {
   }, [done]);
 
   return (
-    <Panel
-      className="prl-learn-read"
-      eyebrow="When you have finished"
-      title="Mark this lesson as read"
-      headingLevel={2}
-    >
+    <Panel className="prl-learn-read" title="Mark this lesson as read" headingLevel={2}>
       <p className="prl-prose">
         Your record counts only the lessons you mark as read. It is a count, never a score.
       </p>

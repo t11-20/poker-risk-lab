@@ -172,12 +172,7 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
           <LessonBlockRenderer blocks={lesson.blocks} outline={outline} glossary={glossary} />
 
           {takeaways.length === 0 ? null : (
-            <Panel
-              className="prl-learn-takeaways"
-              eyebrow="Leave with these"
-              title="What this lesson was for"
-              headingLevel={2}
-            >
+            <Panel className="prl-learn-takeaways" title="What this lesson was for" headingLevel={2}>
               <ol className="prl-learn-takeaways__list">
                 {takeaways.map((takeaway, position) => (
                   <li className="prl-learn-takeaways__item" key={takeaway.key}>
@@ -192,7 +187,7 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
           )}
 
           {glossary.length === 0 ? null : (
-            <Panel className="prl-learn-terms" eyebrow="Vocabulary" title="Related terms" headingLevel={2}>
+            <Panel className="prl-learn-terms" title="Related terms" headingLevel={2}>
               <p className="prl-note">
                 Some of these terms are buttons in the lesson. Press one to see what it means. Each name below
                 opens it in the glossary.

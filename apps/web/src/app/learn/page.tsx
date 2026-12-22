@@ -126,7 +126,7 @@ export default async function LearnPage(): Promise<ReactElement> {
         </span>
         <h1 className="prl-display-2">Lessons</h1>
         {start === null ? (
-          <Panel className="prl-learn-start" eyebrow="Where to go next" title="Every lesson is marked read">
+          <Panel className="prl-learn-start" title="Every lesson is marked read">
             <p>
               There is nothing left in the index to suggest. The Scenario Lab is where the same maths gets
               applied to spots you can change one input at a time.
@@ -135,9 +135,7 @@ export default async function LearnPage(): Promise<ReactElement> {
         ) : (
           <Panel
             className="prl-learn-start"
-            eyebrow={curriculum.completionKnown ? 'Start here' : 'Where the syllabus starts'}
-            title={start.summary.title}
-            index={start.position}
+            title={`${curriculum.completionKnown ? 'Read next' : 'Start with'}: ${start.summary.title}`}
             actions={<DifficultyChip difficulty={start.summary.difficulty} />}
           >
             {/* Unknown, the second lead below says this page cannot know what you have read. */}
@@ -213,7 +211,7 @@ export default async function LearnPage(): Promise<ReactElement> {
 
       <Onboarding />
 
-      <Panel className="prl-learn-glossary-cta" eyebrow="Reference" title="The glossary">
+      <Panel className="prl-learn-glossary-cta" title="The glossary">
         <p>A hundred and two terms in plain words.</p>
         <Link className="prl-btn prl-btn--secondary prl-btn--md" href={GLOSSARY_PATH}>
           Open the glossary

@@ -20,13 +20,7 @@ const FORMAT: Formatters = {
   signed: (value) => formatSignedUnits(value, { decimals: 1 }),
 };
 
-export function FoldEquityControl({
-  report,
-  index,
-}: {
-  readonly report: CoachReport;
-  readonly index: number;
-}): ReactElement | null {
+export function FoldEquityControl({ report }: { readonly report: CoachReport }): ReactElement | null {
   const analysed = repriceAtFoldEquity(report, Number.NaN);
   const analysedPercent = analysed.kind === 'available' ? Math.round(analysed.analysedFoldEquity * 100) : 0;
   const [percent, setPercent] = useState(analysedPercent);
@@ -36,7 +30,7 @@ export function FoldEquityControl({
 
   if (analysed.kind === 'unavailable') {
     return (
-      <Panel title="The fold assumption" eyebrow="Your input" index={index} headingLevel={2}>
+      <Panel title="The fold assumption" headingLevel={2}>
         <p className="prl-prose">{`There is no fold frequency to change in this scenario. ${analysed.reason}`}</p>
       </Panel>
     );
@@ -48,7 +42,7 @@ export function FoldEquityControl({
   const equity = report.equity.heroEquity;
 
   return (
-    <Panel title="Change the fold assumption" eyebrow="Your input" index={index} headingLevel={2}>
+    <Panel title="Change the fold assumption" headingLevel={2}>
       <p className="prl-prose">
         {`The bet and raise rows assume the opponent folds ${percentText(repriced.analysedFoldEquity)} of the time. That figure is a guess, not a measurement. Move the slider and those rows update. Your equity, roughly your chance of winning, is ${(equity * 100).toFixed(1)}%. It does not move. It depends on the cards and the opponent’s likely hands, not on folds.`}
       </p>

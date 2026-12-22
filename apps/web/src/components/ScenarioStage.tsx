@@ -431,7 +431,7 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
       {/* 1 and 2 share a block, so a wide stage can set the decision beside the table it prices. */}
       <div className="prl-stage__spot">
         {/* 1. The situation. The question and title are already the page's standfirst and heading. */}
-        <Panel title="The situation" eyebrow="Scenario" index={1} headingLevel={2}>
+        <Panel title="The situation" headingLevel={2}>
           <p className="prl-note">{scenario.facingAction}</p>
           <PokerTable
             view={committed === null ? view : decidedView(view)}
@@ -444,7 +444,7 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
         </Panel>
 
         {/* 2. The decision. */}
-        <Panel title="Your decision" eyebrow="Decide" index={2} headingLevel={2} id={decisionId}>
+        <Panel title="Your decision" headingLevel={2} id={decisionId}>
           {committed === null ? (
             <>
               <p className="prl-prose">Choose first, then read the analysis. Nothing is scored.</p>
@@ -485,7 +485,7 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
       </div>
 
       {/* 3. The assumptions. Open on the page, never collapsed, and above every figure they move. */}
-      <Panel title="What this analysis assumes" eyebrow="Assumptions" index={3} tone="inset" headingLevel={2}>
+      <Panel title="What this analysis assumes" tone="inset" headingLevel={2}>
         <div className="prl-stage__assumptions">
           <AssumptionList
             items={scenario.assumptions}
@@ -512,12 +512,12 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
             {`The analysis for ${scenario.title} is now shown below your decision.`}
           </div>
 
-          <Panel title="What your choice was worth" eyebrow="Result" index={4} headingLevel={2}>
+          <Panel title="What your choice was worth" headingLevel={2}>
             {result === null ? null : <p className="prl-prose prl-stage__result">{result}</p>}
             <VerdictChip judgement={judgement} action={committed.action} server={server} />
           </Panel>
 
-          <Panel title="The reasoning" eyebrow="Why" index={5} className="prl-stage__half" headingLevel={2}>
+          <Panel title="The reasoning" className="prl-stage__half" headingLevel={2}>
             {scenario.reasoning.split('\n\n').map((paragraph) => (
               <p className="prl-prose" key={paragraph.slice(0, 48)}>
                 <CardText text={paragraph} />
@@ -525,13 +525,7 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
             ))}
           </Panel>
 
-          <Panel
-            title="Ways this spot is commonly misread"
-            eyebrow="Mistakes"
-            index={6}
-            className="prl-stage__half"
-            headingLevel={2}
-          >
+          <Panel title="Ways this spot is commonly misread" className="prl-stage__half" headingLevel={2}>
             <ul className="prl-stage__mistakes">
               {scenario.commonMistakes.map((mistake) => (
                 <li key={mistake.slice(0, 48)}>{mistake}</li>
@@ -539,7 +533,7 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
             </ul>
           </Panel>
 
-          <Panel title="How the verdict works" eyebrow="Details" index={7} headingLevel={2}>
+          <Panel title="How the verdict works" headingLevel={2}>
             <Verdict judgement={judgement} action={committed.action} />
 
             <Callout tone="note" title="This is a comparison, not a mark">
@@ -556,18 +550,12 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
           </Panel>
 
           {/* Straight after the callout, whose sentence points at "the next panel". */}
-          <FoldEquityControl report={analysis} index={8} />
+          <FoldEquityControl report={analysis} />
 
-          <CoachPanel
-            report={analysis}
-            title="The analysis in full"
-            index={9}
-            eyebrow="Analysis"
-            unnestOnPhone
-          />
+          <CoachPanel report={analysis} title="The analysis in full" unnestOnPhone />
 
           {glossary.length === 0 ? null : (
-            <Panel title="Terms used here" eyebrow="Glossary" index={10} headingLevel={2}>
+            <Panel title="Terms used here" headingLevel={2}>
               <dl className="prl-stage__glossary">
                 {glossary.map((entry) => (
                   <GlossaryRow key={entry.id} entry={entry} />

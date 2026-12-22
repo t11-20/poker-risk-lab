@@ -196,10 +196,4 @@ describe('the record page keeps the reader’s data controls together', () => {
     assert.match(data, /<h3[^>]*>Delete your account<\/h3>/u);
     assert.doesNotMatch(data, /class="prl-panel/u, 'a control is still boxed');
   });
-
-  it('passes no panel a number or a label above its title', async () => {
-    const html = await renderRecord(json(200, progressOf()));
-    assert.match(html, /prl-panel__title/u, 'no panel rendered, so this read nothing');
-    assert.doesNotMatch(html, /prl-panel__(?:index|eyebrow)/u);
-  });
 });

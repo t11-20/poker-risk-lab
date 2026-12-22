@@ -455,6 +455,7 @@
 }
 
 /* At display size "The situation" outranked the panel titles around it. */
+.prl-stage .prl-coach__title,
 .prl-stage .prl-table__heading {
   font-size: var(--prl-type-heading);
   letter-spacing: normal;

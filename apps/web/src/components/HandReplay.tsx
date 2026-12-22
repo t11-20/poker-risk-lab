@@ -236,7 +236,7 @@ function TerminalPanel({
 }): ReactElement {
   if (!replay.finished) {
     return (
-      <Panel title={frame.resultTitle} eyebrow="Result" headingLevel={2}>
+      <Panel title={frame.resultTitle} headingLevel={2}>
         <p className="prl-prose">
           This hand has not finished, so there are no final net figures. The table above is the latest
           recorded state, not a settlement.
@@ -246,7 +246,7 @@ function TerminalPanel({
   }
 
   return (
-    <Panel title={frame.resultTitle} eyebrow="Result" headingLevel={2}>
+    <Panel title={frame.resultTitle} headingLevel={2}>
       <dl className="prl-replay__result">
         {review.seats.map((seat) => (
           <ResultRow
@@ -280,7 +280,7 @@ function OtherSeatPanel({
   readonly onJump: (index: number) => void;
 }): ReactElement {
   return (
-    <Panel title="Analysis is only for your own decisions" eyebrow="Coach" headingLevel={2}>
+    <Panel title="Analysis is only for your own decisions" headingLevel={2}>
       <p className="prl-prose">
         This decision belongs to {name}, and it is not analysed — by design, not because something is missing.
       </p>
@@ -555,7 +555,7 @@ export function HandReplay({ review, replay, sampleNote, initialStepIndex }: Han
       ) : step.decision === null ? (
         <TerminalPanel review={review} replay={replay} frame={frame} />
       ) : step.isViewerDecision ? (
-        <Panel title="No analysis for this decision" eyebrow="Coach" headingLevel={2}>
+        <Panel title="No analysis for this decision" headingLevel={2}>
           <p className="prl-prose">
             This decision is yours, but it has no analysis. A review covers a limited number of decisions per
             hand. It also skips any spot it cannot rebuild exactly. It shows nothing rather than a figure it

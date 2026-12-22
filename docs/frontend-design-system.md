@@ -168,6 +168,9 @@ wash, edge, veil or elevation token, in any rule, the table's included.
 Panel surfaces are `.prl-panel` and `.prl-panel--inset`. The 4.0 edge and
 veil tokens are gone, with the navy table and the old card tokens, now that the table is flat too.
 
+A panel has one heading, its title. No number and no small label sits beside it. Numbers stay where the
+order matters: lessons, takeaways, the quiz position and the streets of a hand.
+
 **Removed, and why.** The 4.0 system built depth from translucent "glass" panes over a tinted page
 wash, a five-level elevation ladder of double shadows, lit top hairlines, gradient sheens on
 buttons, and coloured bars down the left edge of cards and callouts. Together they read as a

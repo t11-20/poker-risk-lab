@@ -253,22 +253,6 @@
   border-block-end: var(--prl-hairline);
 }
 
-.prl-panel__heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--prl-space-2) var(--prl-space-5);
-  min-width: 0;
-}
-
-.prl-panel__index {
-  color: var(--prl-text-faint);
-}
-
-.prl-panel__eyebrow {
-  color: var(--prl-accent-text);
-}
-
 .prl-panel__actions {
   display: flex;
   flex-wrap: wrap;
@@ -278,6 +262,7 @@
 
 /** The face is set here, not by the tag: base.css condenses only h1 and h2, so an h3 title came out wide. */
 .prl-panel__title {
+  min-width: 0;
   margin: 0;
   font-family: var(--prl-font-display);
   font-stretch: var(--prl-stretch-display);

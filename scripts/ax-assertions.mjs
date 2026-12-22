@@ -738,7 +738,7 @@ const LEARN_CHECKS = [
 ];
 
 export const QUIZ_VERDICT_OPENING =
-  /^(That matches the answer this lesson gives|That is not the answer this lesson gives)\./u;
+  /^(Yes\. That is this lesson’s answer|Not quite\. The lesson’s answer is marked)\./u;
 // "35.0 % is more than ±1.5 % from the computed 33.3 %." See `apps/web/src/lib/quiz-verdict.ts`.
 export const NUMERIC_VERDICT_OPENING = /^\S.* is (?:within ±.*? of|more than ±.*? from) the computed .*?\./u;
 
@@ -1183,13 +1183,13 @@ const QUIZ_REVIEW_CHECKS = [
       if (matched.chose.wanted === missed.chose.wanted) {
         return fail('both runs picked the same option, so nothing about correctness differed between them');
       }
-      if (!/^That matches the answer this lesson gives/u.test(matched.verdict ?? '')) {
+      if (!/^Yes\./u.test(matched.verdict ?? '')) {
         return fail(
           `the run that picked the lesson's own answer was told "${(matched.verdict ?? '').slice(0, 60)}", ` +
             'so it did not match after all and the two runs may have scored the same',
         );
       }
-      if (!/^That is not the answer this lesson gives/u.test(missed.verdict ?? '')) {
+      if (!/^Not quite\./u.test(missed.verdict ?? '')) {
         return fail(
           `the run that picked another option was told "${(missed.verdict ?? '').slice(0, 60)}", so it ` +
             'matched too and the two runs scored the same',

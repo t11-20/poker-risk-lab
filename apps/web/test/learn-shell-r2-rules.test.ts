@@ -24,7 +24,6 @@ const style = (file: string): string => strip(read('styles', file));
 const components = strip(readFileSync(join(UI_STYLES, 'components.css'), 'utf8'));
 
 const WIDE = '(min-width: 62.5em)';
-const PHONE = '(width < 37.5em)';
 const FORCED = '(forced-colors: active)';
 
 /** A selector list split at the commas outside parentheses. */
@@ -195,31 +194,6 @@ describe('the boxes in a lesson', () => {
     }
   });
 });
-
-describe('a learn panel head', () => {
-  const title = ':is(.prl-learn-page, .prl-learn-lesson) .prl-panel__heading > .prl-panel__title';
-
-  // Whether a title sat beside its eyebrow depended only on its length, so like panels had two layouts.
-  it('puts every title on its own line under the eyebrow, at every width', () => {
-    const learn = style('learn.css');
-    assert.equal(declared(rule(learn, title), 'flex-basis'), '100%');
-    assert.equal(hasRule(learn, title), true, 'a rule outside every media condition');
-    for (const path of conditionPaths(learn)) {
-      const basis = declared(rule(learn, title, ...path), 'flex-basis');
-      assert.equal(basis, '100%', `under ${path.join(' and ')}`);
-    }
-    const heading = rule(components, '.prl-panel__heading', PHONE);
-    assert.equal(declared(heading, 'display'), 'flex');
-    assert.equal(declared(heading, 'flex-wrap'), 'wrap');
-  });
-});
-
-/** Whether any rule outside every condition names `selector`. */
-function hasRule(css: string, selector: string): boolean {
-  return [...withMedia(css).matchAll(/([^{}]+)\{/gu)].some(([, list = '']) =>
-    selectorsOf(list).includes(selector),
-  );
-}
 
 describe('a checked quiz', () => {
   const learn = style('learn.css');

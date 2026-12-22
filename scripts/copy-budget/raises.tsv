@@ -5,7 +5,6 @@ lesson/all-ins-and-side-pots	725	0	Says layers the same players can win are one 
 lesson/betting-actions	626	0	All-in leaves the action list; its rule moves into the opening prose
 page/apps/web/src/app/legends/[profileId]/page.tsx	738	0	The bet-size note says it covers bets and raises after the flop, as measured
 page/apps/web/src/app/play/LiveTable.tsx	550	0	Says why no hand is dealt once nobody else at the table has units
-page/apps/web/src/components/PostHandComparison.tsx	388	0	The rule-of-2-and-4 callout states the estimate its note explains
 page/apps/web/src/lib/deck-proof.ts	211	0	Names the button the shown hands are placed from, or says the review sent none
 page/apps/web/src/lib/learn-calculations.ts	838	6	A clean card wins at least 9 in 10, not every time
 page/apps/web/src/lib/learn-data.ts	100	0	A 429 serves the bundled copy, so each notice has a busy twin that says to reload

@@ -437,14 +437,7 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
       <ProfileDisclaimers disclosure={disclosure} />
 
       <section className="prl-legend-outcome">
-        <Panel
-          className="prl-legend-outcome__result"
-          eyebrow="What happened"
-          headingLevel={2}
-          index={1}
-          title="Chip result"
-          tone="raised"
-        >
+        <Panel className="prl-legend-outcome__result" headingLevel={2} title="Chip result" tone="raised">
           {/* Neutral whatever the sign. A colour on a won pot would reward the outcome. */}
           <Metric format="units" label="Net for this hand" size="lg" tone="neutral" value={result} />
           <p>
@@ -461,9 +454,7 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
 
         <Panel
           className="prl-legend-outcome__quality"
-          eyebrow="What the maths said"
           headingLevel={2}
-          index={2}
           title="Decision quality"
           tone="raised"
         >

@@ -177,7 +177,7 @@ it('announces the verdict and recording note together while giving them separate
   assert.equal(html.match(/role="status"/gu)?.length, 1);
   assert.match(
     html,
-    /role="status"[^>]*><p class="prl-learn-quiz__verdict"[^>]*>That is not the answer[^<]+<\/p><p class="prl-note">Nothing was recorded[^<]+<\/p><\/div>/u,
+    /role="status"[^>]*><p class="prl-learn-quiz__verdict"[^>]*>Not quite\. The lesson’s answer is marked\.[^<]+<\/p><p class="prl-note">Nothing was recorded[^<]+<\/p><\/div>/u,
   );
 });
 

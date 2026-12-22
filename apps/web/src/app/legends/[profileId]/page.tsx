@@ -439,12 +439,7 @@ export default async function ProfilePage({
         </section>
       </div>
 
-      <Panel
-        className="prl-legend-provenance"
-        eyebrow="Provenance"
-        title="Where these numbers came from"
-        tone="inset"
-      >
+      <Panel className="prl-legend-provenance" title="Where these numbers came from" tone="inset">
         <p>{profile.modelBasis}</p>
         <p>
           They are design parameters chosen to produce a specific, contrasting teaching style. They are not
