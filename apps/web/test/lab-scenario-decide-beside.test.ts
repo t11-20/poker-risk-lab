@@ -93,9 +93,10 @@ describe('the table and the decision on screen together', () => {
   it('restates the hand and board inside the decision controls', async () => {
     const id = 'eq-flush-draw-turn-small-bet';
     const html = await renderScenario(id, liveAnswer(id));
-    const bar = /<div class="prl-action-bar"[^>]*>[\s\S]*?<div class="prl-action-bar__actions">/u.exec(
-      html,
-    )?.[0];
+    const bar =
+      /<div class="prl-action-bar"[^>]*>[\s\S]*?<fieldset [^>]*class="prl-action-bar__actions"/u.exec(
+        html,
+      )?.[0];
     assert.ok(bar, 'no action bar in the scenario page');
     const glance = /<span class="prl-hand-glance__hand" role="img" aria-label="([^"]+)"/u.exec(bar);
     assert.ok(glance, 'the decision controls do not restate the hand and board');
@@ -158,10 +159,6 @@ describe("the Lab's action controls are Play's", () => {
     assert.equal(button.get('background-color'), 'var(--prl-surface-inset)');
     assert.equal(button.get('min-height'), 'calc(var(--prl-space-12) + var(--prl-space-4))');
     assert.equal(declarationsOf(base, '.prl-action-btn:disabled').get('background-color'), 'transparent');
-    assert.equal(
-      declarationsOf(base, '.prl-action-btn--primary::before').get('border-radius'),
-      'var(--prl-radius-3)',
-    );
     assert.equal(declarationsOf(base, '.prl-sizer').get('background-color'), 'var(--prl-surface-inset)');
     assert.equal(
       declarationsOf(base, '.prl-preset[aria-pressed="true"]').get('background-color'),

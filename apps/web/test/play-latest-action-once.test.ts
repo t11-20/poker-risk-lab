@@ -32,9 +32,13 @@ it('keeps it on screen from 46rem, where there is no glance', () => {
 });
 
 /** A visually hidden line is a 1px box, so the follow must not keep or drop it as if it were drawn. */
-const followIgnoresIt = (source: string): boolean =>
-  /const shown = glance\?\.querySelector\('\.prl-hand-glance__latest'\) == null \|\| !drawn;/u.test(source) &&
-  /const street = shown \? band\.querySelector<HTMLElement>\('\.prl-play__street'\) : null;/u.test(source);
+const followIgnoresIt = (source: string): boolean => {
+  const body = source.slice(
+    source.indexOf('function stuckRowScroll'),
+    source.indexOf('function inFlowRowScroll'),
+  );
+  return /streetBottom: null,/u.test(body) && !body.includes(`'.prl-play__street'`);
+};
 
 it('has the sizer follow treat the hidden line as absent', () => {
   assert.ok(followIgnoresIt(live), 'stuckRowScroll measures a street line that is not drawn');
