@@ -490,18 +490,31 @@ function listed(names: readonly string[]): string {
 }
 
 /**
- * What each showdown winner won, by seat. Pots are named only when several were contested, because two
- * seats both marked "won" did not say who won what. A pot one seat alone could win is no win, as in
- * `showdownWinners`.
+ * What each showdown winner won or split, by seat. Pots are named only when several were contested,
+ * because two seats both marked "won" did not say who won what. A pot only one seat could win is no win.
  */
 function winsBySeat(result: NonNullable<PlayerView['result']>): ReadonlyMap<number, string> {
   const contested = result.pots.filter((pot) => pot.eligibleSeats.length >= 2);
+  const potName = (index: number): string => {
+    if (contested.length === 1) return 'the pot';
+    return index === 0 ? 'the main pot' : `side pot ${String(index)}`;
+  };
   return new Map(
     showdownWinners(result).map((seat) => {
-      const pots = contested
-        .filter((pot) => result.awards.some((award) => award.potIndex === pot.index && award.seat === seat))
-        .map((pot) => (pot.index === 0 ? 'the main pot' : `side pot ${String(pot.index)}`));
-      return [seat, contested.length === 1 ? 'won' : `won ${listed(pots)}`];
+      const alone: string[] = [];
+      const shared: string[] = [];
+      for (const { index } of contested) {
+        const paid = new Set(
+          result.awards.filter((award) => award.potIndex === index).map((award) => award.seat),
+        );
+        if (paid.has(seat)) (paid.size === 1 ? alone : shared).push(potName(index));
+      }
+      if (contested.length === 1 && alone.length > 0) return [seat, 'won'];
+      const wins = [
+        ...(alone.length === 0 ? [] : [`won ${listed(alone)}`]),
+        ...(shared.length === 0 ? [] : [`split ${listed(shared)}`]),
+      ];
+      return [seat, wins.join(' and ')];
     }),
   );
 }

@@ -97,7 +97,7 @@ it('says a pot was split, and marks both seats', () => {
     },
   );
   const html = finished(view);
-  assert.deepEqual(captions(html), ['Board', 'You won', 'Opponent won']);
+  assert.deepEqual(captions(html), ['Board', 'You split the pot', 'Opponent split the pot']);
   assert.match(coach(html), /<p>The pot was split\. You got your units back\.<\/p>/u);
 });
 
@@ -170,8 +170,8 @@ it('keeps a main pot won outright apart from a split side pot (REGRESSION)', () 
   assert.deepEqual(captions(html), [
     'Board',
     'Seat 1 won the main pot',
-    'Opponent won side pot 1',
-    'You won side pot 1',
+    'Opponent split side pot 1',
+    'You split side pot 1',
   ]);
   assert.match(coach(html), /<p>The pot was split\. You got 50 units less than you put in\.<\/p>/u);
 });

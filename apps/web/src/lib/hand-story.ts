@@ -1,4 +1,4 @@
-/** Plain sentences that say how a hand ended for the reader, for its review and the table that just played it. */
+/** Plain sentences that say how a hand ended for the reader, for its review and the table that played it. */
 
 import type { HandReviewResponse, HandReviewSeat } from '@prl/contracts';
 import { evaluate, type HandScore, parseCards } from '@prl/poker-engine';
