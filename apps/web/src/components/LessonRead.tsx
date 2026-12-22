@@ -2,11 +2,10 @@
 
 /** A completion is the learner's claim (PROD-028). The curriculum supplies any prior claim. */
 
-import { Button, browserAbandonedFocus, Chip, Panel } from '@prl/ui';
+import { Button, browserAbandonedFocus } from '@prl/ui';
 import Link from 'next/link';
-import { type ReactElement, useEffect, useRef, useState } from 'react';
+import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
 import {
-  formatLessonReadTime,
   LESSON_READ_CONFIRMATION,
   type LessonReadOutcome,
   lessonReadNote,
@@ -19,6 +18,8 @@ export interface LessonReadProps {
   readonly lessonId: string;
   readonly lessonTitle: string;
   readonly completed: boolean;
+  /** The link to the next lesson, drawn before the button. `null` where there is none. */
+  readonly children?: ReactNode;
 }
 
 const IDLE: LessonReadOutcome = { state: 'idle' };
@@ -29,7 +30,7 @@ interface Press {
 }
 
 export function LessonRead(props: LessonReadProps): ReactElement {
-  const { lessonId, lessonTitle, completed } = props;
+  const { lessonId, lessonTitle, completed, children = null } = props;
   const [press, setPress] = useState<Press | null>(null);
   const [submitted, setSubmitted] = useState<LessonReadOutcome>(IDLE);
   const outcome: LessonReadOutcome =
@@ -62,8 +63,6 @@ export function LessonRead(props: LessonReadProps): ReactElement {
 
   const working = outcome.state === 'pending';
   const done = outcome.state === 'recorded';
-  const completedAt = done ? outcome.completedAt : null;
-  const readTime = formatLessonReadTime(completedAt);
 
   useEffect(() => {
     if (!done || !restoreFocus.current) return;
@@ -73,17 +72,11 @@ export function LessonRead(props: LessonReadProps): ReactElement {
   }, [done]);
 
   return (
-    <Panel className="prl-learn-read" title="Mark this lesson as read" headingLevel={2}>
-      <p className="prl-prose">
-        Your record counts only the lessons you mark as read. It is a count, never a score.
-      </p>
-      <div className="prl-stack prl-learn-read__actions">
-        <p className="prl-btn-row">
-          {done ? (
-            <Chip glyph="✓" tone="favourable">
-              Read
-            </Chip>
-          ) : (
+    <div className="prl-stack prl-learn-read">
+      {done && children === null ? null : (
+        <div className="prl-btn-row">
+          {children}
+          {done ? null : (
             // Secondary, so "Next" stays the one primary action at the end of a lesson.
             <Button
               ref={buttonRef}
@@ -95,29 +88,22 @@ export function LessonRead(props: LessonReadProps): ReactElement {
               aria-disabled={working ? true : undefined}
               aria-busy={working ? true : undefined}
             >
-              {working ? 'Recording…' : `I have finished “${lessonTitle}”`}
+              {working ? 'Recording…' : 'Mark as read'}
+              {working ? null : <span className="prl-visually-hidden">{`: ${lessonTitle}`}</span>}
             </Button>
           )}
-        </p>
-        {/* Keep the region mounted so a subsequent result is announced. */}
-        <p className="prl-note prl-learn-read__status" role="status" ref={statusRef} tabIndex={-1}>
-          {done ? (
-            <>
-              {LESSON_READ_CONFIRMATION}
-              {completedAt === null || readTime === null ? null : (
-                <>
-                  {' at '}
-                  <time dateTime={completedAt}>{readTime}</time>
-                </>
-              )}
-              {'. '}
-              <Link href={RECORD_PATH}>See your record</Link>.
-            </>
-          ) : (
-            lessonReadNote(outcome)
-          )}
-        </p>
-      </div>
-    </Panel>
+        </div>
+      )}
+      {/* Keep the region mounted so a subsequent result is announced. */}
+      <p className="prl-note prl-learn-read__status" role="status" ref={statusRef} tabIndex={-1}>
+        {done ? (
+          <>
+            {LESSON_READ_CONFIRMATION} <Link href={RECORD_PATH}>See your record</Link>.
+          </>
+        ) : (
+          lessonReadNote(outcome)
+        )}
+      </p>
+    </div>
   );
 }

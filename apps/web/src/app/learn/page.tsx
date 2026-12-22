@@ -1,11 +1,11 @@
 /**
  * The lessons index, numbered in reading order so the numbers are the route "Next" takes
  * (`test/learn-index-reading-order.test.ts`). Nothing is locked and nothing is scored: no progress
- * bar, no "3 of 17", no streak. The top figures describe the curriculum, never the reader.
+ * bar, no "3 of 17", no streak.
  */
 
 import { lessonsInReadingOrder } from '@prl/content';
-import { Callout, Chip, formatIndex, Metric, Panel, pluralise } from '@prl/ui';
+import { Callout, Chip, formatIndex, Panel, pluralise } from '@prl/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
@@ -20,7 +20,6 @@ import {
   DIFFICULTY_LABELS,
   readerCompletionKnown,
   startHereNote,
-  topicLabel,
 } from '@/lib/learn-curriculum.ts';
 import { GLOSSARY_PATH, lessonHref, loadLessonList, READABLE_LESSON_IDS } from '@/lib/learn-data.ts';
 import { readerCallOptions } from '@/lib/server-session.ts';
@@ -39,16 +38,13 @@ function DifficultyChip({ difficulty }: { readonly difficulty: string }): ReactE
   return <Chip glyph={DIFFICULTY_GLYPHS[known]}>{DIFFICULTY_LABELS[known]}</Chip>;
 }
 
-function EntryCard({
-  entry,
-  showQuizChip,
-}: {
-  readonly entry: CurriculumEntry;
-  readonly showQuizChip: boolean;
-}): ReactElement {
+/** One link per row, named by the number and title, so a list of links reads as the route. */
+function EntryRow({ entry }: { readonly entry: CurriculumEntry }): ReactElement {
   const { summary } = entry;
+  // `=== true`, because `null` means nobody asked.
+  const read = entry.completed === true;
   return (
-    <article className="prl-learn-entry">
+    <li className="prl-learn-entry">
       <span className="prl-index prl-learn-entry__index" aria-hidden="true">
         {formatIndex(entry.position)}
       </span>
@@ -57,49 +53,25 @@ function EntryCard({
           <Link className="prl-learn-entry__link" href={lessonHref(summary.id)}>
             <span className="prl-visually-hidden">{`Lesson ${entry.position}: `}</span>
             {summary.title}
+            {read ? <span className="prl-visually-hidden">, read</span> : null}
           </Link>
         </h3>
-        <p className="prl-learn-entry__summary">{summary.summary}</p>
-        <div className="prl-row prl-learn-entry__chips">
-          {/* The topic, because the group heading already says the difficulty. */}
-          <Chip>{topicLabel(summary.topic)}</Chip>
-          <Chip>{pluralise(summary.estimatedMinutes, 'minute')}</Chip>
-          {/* `=== true`, because `null` means nobody asked. */}
-          {entry.completed === true ? <Chip glyph="✓">read</Chip> : null}
-          {showQuizChip && summary.quizId !== undefined ? <Chip glyph="?">has a quiz</Chip> : null}
-        </div>
-        {entry.prerequisites.length === 0 ? null : (
-          <p className="prl-learn-entry__prereq">
-            <span className="prl-label">Read first</span>
-            <span className="prl-learn-prereq__links">
-              {entry.prerequisites.map((prerequisite) => {
-                const read = prerequisite.completed === true;
-                return (
-                  <Link
-                    key={prerequisite.id}
-                    className="prl-learn-entry__prereq-link"
-                    href={lessonHref(prerequisite.id)}
-                  >
-                    {read ? (
-                      <span className="prl-learn-entry__prereq-mark" aria-hidden="true">
-                        ✓
-                      </span>
-                    ) : null}
-                    {prerequisite.title}
-                    {read ? <span className="prl-visually-hidden">, read</span> : null}
-                  </Link>
-                );
-              })}
+        <p className="prl-learn-entry__meta">
+          <span>{`${summary.estimatedMinutes} min`}</span>
+          {read ? (
+            <span className="prl-learn-entry__read" aria-hidden="true">
+              ✓ read
             </span>
-          </p>
-        )}
+          ) : null}
+        </p>
+        <p className="prl-learn-entry__summary">{summary.summary}</p>
         {entry.readable ? null : (
           <p className="prl-learn-entry__pending">
             This lesson's text is not in the bundled copy, so it opens only once the content service answers.
           </p>
         )}
       </div>
-    </article>
+    </li>
   );
 }
 
@@ -114,8 +86,7 @@ export default async function LearnPage(): Promise<ReactElement> {
   });
   const start = curriculum.startHere;
   const everyHasQuiz =
-    curriculum.lessonCount > 0 &&
-    curriculum.groups.every((group) => group.entries.every(({ summary }) => summary.quizId !== undefined));
+    curriculum.entries.length > 0 && curriculum.entries.every(({ summary }) => summary.quizId !== undefined);
 
   return (
     <div className="prl-learn-page">
@@ -141,7 +112,7 @@ export default async function LearnPage(): Promise<ReactElement> {
             {/* Unknown, the second lead below says this page cannot know what you have read. */}
             {curriculum.completionKnown ? (
               <>
-                {/* Lesson 01's own card is in the list below, so its summary would print twice. */}
+                {/* Lesson 01's own row is in the list below, so its summary would print twice. */}
                 {start.position > 1 ? (
                   <p className="prl-learn-start__summary">{start.summary.summary}</p>
                 ) : null}
@@ -158,33 +129,16 @@ export default async function LearnPage(): Promise<ReactElement> {
           </Panel>
         )}
         <p className="prl-learn-page__lead">
-          Seventeen lessons, in order. Prerequisites are suggestions. Every lesson is open.
+          Seventeen lessons, in order. Every lesson is open.
+          {everyHasQuiz ? ' Each ends with a quiz.' : null}
         </p>
         {curriculum.completionKnown ? null : (
-          // Said once in the lead, rather than hedged on seventeen cards.
+          // Said once in the lead, rather than hedged on seventeen rows.
           <p className="prl-learn-page__lead">
             This page is the same for everyone, so it does not know which lessons you have already finished.
             With a guest session, lessons you mark as read count on <Link href="/record">your record</Link>.
           </p>
         )}
-        <div className="prl-metric-row prl-learn-page__figures">
-          <Metric
-            label="Lessons"
-            value={curriculum.lessonCount}
-            format="number"
-            size="md"
-            {...(everyHasQuiz ? { note: 'Each ends with a quiz.' } : {})}
-          />
-          <Metric label="Topics" value={curriculum.topicCount} format="number" size="md" />
-          <Metric
-            label="Reading, end to end"
-            value={curriculum.totalMinutes}
-            format="number"
-            unit="minutes"
-            size="md"
-            note="An estimate from the content, not a target."
-          />
-        </div>
       </header>
 
       {lessons.source === 'fixture' && lessons.fallbackReason !== null ? (
@@ -201,11 +155,11 @@ export default async function LearnPage(): Promise<ReactElement> {
               {`${pluralise(group.entries.length, 'lesson')} · ${pluralise(group.minutes, 'minute')}`}
             </p>
           </header>
-          <div className="prl-learn-group__entries">
+          <ul className="prl-learn-group__entries">
             {group.entries.map((entry) => (
-              <EntryCard entry={entry} showQuizChip={!everyHasQuiz} key={entry.summary.id} />
+              <EntryRow entry={entry} key={entry.summary.id} />
             ))}
-          </div>
+          </ul>
         </section>
       ))}
 

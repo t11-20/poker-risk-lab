@@ -361,10 +361,8 @@ describe('home’s three ways in from 600 to 899px', () => {
 describe('prerequisite and related links', () => {
   const learn = style('learn.css');
   const links = [
-    '.prl-learn-entry__prereq-link',
     '.prl-learn-lesson__prereq a',
     '.prl-learn-glossary__related-btn',
-    '.prl-learn-terms__list a',
     '.prl-term__related-link',
   ];
 
@@ -386,11 +384,7 @@ describe('prerequisite and related links', () => {
       const target = tile.get('min-block-size') ?? tile.get('min-height');
       assert.equal(target, 'var(--prl-target-min)', link);
     }
-    for (const list of [
-      '.prl-learn-prereq__links',
-      '.prl-learn-glossary__related-list',
-      '.prl-learn-terms__list',
-    ]) {
+    for (const list of ['.prl-learn-prereq__links', '.prl-learn-glossary__related-list']) {
       assert.equal(declared(rule(learn, list), 'gap').split(' ')[0], 'var(--prl-space-3)', list);
     }
   });

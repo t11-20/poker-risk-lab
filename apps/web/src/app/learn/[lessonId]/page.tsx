@@ -5,10 +5,10 @@
  */
 
 import { lessonsInReadingOrder } from '@prl/content';
-import { Callout, Chip, formatIndex, Panel, pluralise, withKeys } from '@prl/ui';
+import { Callout, Chip, pluralise, withKeys } from '@prl/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { cache, type ReactElement } from 'react';
+import { cache, Fragment, type ReactElement } from 'react';
 import { NotFoundBody } from '@/app/not-found.tsx';
 import { FallbackText } from '@/components/FallbackText.tsx';
 import { LessonBlockRenderer } from '@/components/LessonBlockRenderer.tsx';
@@ -172,63 +172,50 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
           <LessonBlockRenderer blocks={lesson.blocks} outline={outline} glossary={glossary} />
 
           {takeaways.length === 0 ? null : (
-            <Panel className="prl-learn-takeaways" title="What this lesson was for" headingLevel={2}>
-              <ol className="prl-learn-takeaways__list">
-                {takeaways.map((takeaway, position) => (
-                  <li className="prl-learn-takeaways__item" key={takeaway.key}>
-                    <span className="prl-index prl-learn-takeaways__index" aria-hidden="true">
-                      {formatIndex(position + 1)}
-                    </span>
-                    <span>{takeaway.value}</span>
-                  </li>
-                ))}
-              </ol>
-            </Panel>
-          )}
-
-          {glossary.length === 0 ? null : (
-            <Panel className="prl-learn-terms" title="Related terms" headingLevel={2}>
-              <p className="prl-note">
-                Some of these terms are buttons in the lesson. Press one to see what it means. Each name below
-                opens it in the glossary.
-              </p>
-              <ul className="prl-learn-terms__list">
-                {glossary.map((entry) => (
-                  <li key={entry.id}>
-                    <Link href={`${GLOSSARY_PATH}#${entry.id}`}>{entry.term}</Link>
+            <section className="prl-learn-takeaways">
+              <h2 className="prl-learn-takeaways__title">What to remember</h2>
+              <ul className="prl-learn-lesson__list">
+                {takeaways.map((takeaway) => (
+                  <li className="prl-learn-prose" key={takeaway.key}>
+                    {takeaway.value}
                   </li>
                 ))}
               </ul>
-            </Panel>
+            </section>
           )}
 
           {quiz === null ? null : (
             <QuizRunner quiz={quiz} lessonTitleId={LESSON_TITLE_ID} lessonTitle={lesson.title} />
           )}
 
-          {/* Last on purpose. Marking a lesson read is the learner's statement, not inferred (PROD-028). */}
-          <LessonRead lessonId={lesson.id} lessonTitle={lesson.title} completed={completed} />
-
-          {unreadableNext === null ? null : (
-            <p className="prl-note">
-              {`The next lesson, “${unreadableNext}”, needs the content service, which this page could not reach. It is in the curriculum, and it will open once the service answers.`}
-            </p>
-          )}
-          <div className="prl-learn-lesson__foot">
-            {nextStep === null ? null : (
-              <Link
-                className="prl-btn prl-btn--primary prl-btn--md prl-learn-titled-btn"
-                href={nextStep.href}
-              >
-                {`Next: ${nextStep.title}`}
-              </Link>
+          <div className="prl-learn-lesson__end">
+            {unreadableNext === null ? null : (
+              <p className="prl-note">
+                {`The next lesson, “${unreadableNext}”, needs the content service, which this page could not reach. It is in the curriculum, and it will open once the service answers.`}
+              </p>
             )}
-            <Link className="prl-btn prl-btn--secondary prl-btn--md" href={LEARN_PATH}>
-              Back to the curriculum
-            </Link>
-            <Link className="prl-learn-lesson__foot-link" href={GLOSSARY_PATH}>
-              Open the glossary
-            </Link>
+            {/* After the quiz on purpose. Marking a lesson read is the learner's statement (PROD-028). */}
+            <LessonRead lessonId={lesson.id} lessonTitle={lesson.title} completed={completed}>
+              {nextStep === null ? null : (
+                <Link
+                  className="prl-btn prl-btn--primary prl-btn--md prl-learn-titled-btn"
+                  href={nextStep.href}
+                >
+                  {`Next: ${nextStep.title}`}
+                </Link>
+              )}
+            </LessonRead>
+            {glossary.length === 0 ? null : (
+              <p className="prl-learn-words">
+                Words used:{' '}
+                {glossary.map((entry, position) => (
+                  <Fragment key={entry.id}>
+                    {position === 0 ? null : ', '}
+                    <Link href={`${GLOSSARY_PATH}#${entry.id}`}>{entry.term}</Link>
+                  </Fragment>
+                ))}
+              </p>
+            )}
           </div>
         </div>
       </div>

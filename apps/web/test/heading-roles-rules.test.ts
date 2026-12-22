@@ -58,18 +58,16 @@ describe('the quiz question', () => {
 
 describe('the lesson meta chips', () => {
   const learn = sheet('learn');
-  for (const row of ['.prl-learn-entry__chips', '.prl-learn-lesson__chips', '.prl-learn-glossary__topics']) {
+  for (const row of ['.prl-learn-lesson__chips', '.prl-learn-glossary__topics']) {
     it(`${row} draws its neutral chips with the quiet hairline`, () => {
       const chip = declarations(learn, `${row} .prl-chip[data-tone="neutral"]`);
       assert.equal(chip.get('border-color'), 'var(--prl-line)');
     });
   }
 
-  for (const row of ['.prl-learn-entry__chips', '.prl-learn-lesson__chips']) {
-    it(`${row} sets its chips apart and clear of the summary above it`, () => {
-      const rule = declarations(learn, row);
-      assert.equal(rule.get('gap'), 'var(--prl-space-3)');
-      assert.equal(rule.get('margin-block-start'), 'var(--prl-space-2)');
-    });
-  }
+  it('sets a lesson’s chips apart and clear of the summary above them', () => {
+    const rule = declarations(learn, '.prl-learn-lesson__chips');
+    assert.equal(rule.get('gap'), 'var(--prl-space-3)');
+    assert.equal(rule.get('margin-block-start'), 'var(--prl-space-2)');
+  });
 });
