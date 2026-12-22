@@ -851,7 +851,7 @@ export interface LiveTable {
   readonly keepOtherTable: () => void;
   /** Before following the link back to the table the warning names. */
   readonly stayAtOtherTable: () => void;
-  /** Abandons the remembered room and builds a fresh bot table. */
+  /** Abandons the remembered room, builds a fresh bot table or match, then sits and deals. */
   readonly startFreshTable: () => void;
   /**
    * Separate from `startFreshTable` because the bot table is full by construction, so its code would
@@ -1056,6 +1056,7 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
         } catch (cause) {
           if (controller.signal.aborted) return;
           setSetupError(refusalSentence(cause));
+          setDealIn('off');
           setPhase('failed');
         }
       })();
@@ -1124,10 +1125,12 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
   }, [switchWarning]);
 
   const buildFresh = useCallback(
-    (request: CreateRoomRequest): void => {
+    (request: CreateRoomRequest, dealIn: DealIn): void => {
       socketRef.current?.dispose();
       socketRef.current = null;
-      setDealIn('off');
+      // The finished table's last `notice` would otherwise end the deal-in before the new room opens.
+      dispatch({ kind: 'reset' });
+      setDealIn(dealIn);
       setRoomId(null);
       setStatus(null);
       setClosed(null);
@@ -1139,10 +1142,21 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
     [prepare],
   );
 
-  const startFreshTable = useCallback((): void => buildFresh(BOT_TABLE_REQUEST), [buildFresh]);
+  /** A ref, because a second click in the same tick still reads the old `phase` and would open two tables. */
+  const freshPress = useRef(false);
+  useEffect(() => {
+    if (phase !== 'preparing') freshPress.current = false;
+  }, [phase]);
+
+  /** Sits and deals like `start`, so a new table or match is one press. */
+  const startFreshTable = useCallback((): void => {
+    if (freshPress.current) return;
+    freshPress.current = true;
+    buildFresh(BOT_TABLE_REQUEST, 'wantSeat');
+  }, [buildFresh]);
 
   /** Never reuses a room, because a code is issued once, only on creation. */
-  const startPrivateTable = useCallback(() => buildFresh(FRIENDS_TABLE_REQUEST), [buildFresh]);
+  const startPrivateTable = useCallback(() => buildFresh(FRIENDS_TABLE_REQUEST, 'off'), [buildFresh]);
 
   /**
    * Session (often a new guest), then `POST /rooms/join`, then the socket. Shares `setupRef`, so the
