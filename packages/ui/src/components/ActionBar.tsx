@@ -75,6 +75,11 @@ export interface ActionBarProps {
   readonly context?: ReactNode;
   /** Drawn under the buttons, so a line that arrives mid-turn moves the sizer and not a button. */
   readonly notice?: ReactNode;
+  /**
+   * A live table mounts the bar on the reader's first turn. A page that opens on a decision leaves this
+   * off, so its skip link stays the first stop.
+   */
+  readonly focusFirstTurn?: boolean;
   readonly className?: string;
 }
 
@@ -337,6 +342,7 @@ export function ActionBar(props: ActionBarProps): ReactElement {
     idleAction,
     context,
     notice,
+    focusFirstTurn = false,
     className,
   } = props;
 
@@ -369,8 +375,8 @@ export function ActionBar(props: ActionBarProps): ReactElement {
   const wasDisabled = useRef(disabled);
   const acting = legalActions.length > 0;
   const spot = spotSignature(legalActions, toCall, pot, committedThisStreet);
-  // Undefined until the first render, so a page that opens on a decision keeps its skip link first.
-  const lastSpot = useRef<string | null | undefined>(undefined);
+  // Undefined until the first render, which is a turn's start only where `focusFirstTurn` says so.
+  const lastSpot = useRef<string | null | undefined>(focusFirstTurn ? null : undefined);
 
   const onFocusCapture = (event: ReactFocusEvent<HTMLDivElement>): void => {
     focus.onFocusCapture();

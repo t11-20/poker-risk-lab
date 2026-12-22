@@ -2505,7 +2505,7 @@ p.prl-seat__status {
   border: 0;
 }
 
-/** `--primary` is a visual anchor for the aggressive action, never "recommended". */
+/** One weight for every action, because a filled Raise read as the one to press. */
 .prl-action-btn {
   position: relative;
   isolation: isolate;
