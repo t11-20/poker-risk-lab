@@ -6,6 +6,7 @@
 export {
   amountToCall,
   BettingRuleError,
+  type BettingState,
   isBettingClosedForHand,
   isBettingRoundComplete,
   legalActions,
