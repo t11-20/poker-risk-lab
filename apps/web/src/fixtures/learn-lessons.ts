@@ -620,7 +620,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Every EV is measured against folding, which counts as zero. The chips already in the pot are not yours, so folding neither wins nor loses them. That includes chips you put in on earlier streets.',
+        text: 'Every EV is measured against folding, which counts as zero. The chips already in the pot, yours included, are gone, so folding neither wins nor loses them.',
       },
       {
         kind: 'callout',
@@ -666,7 +666,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'insight',
         title: 'EV is per decision, not per hand',
-        text: 'A hand is a chain of decisions, and each one is graded on its own. Grade each decision on what you knew at the time, not on how the hand finished.',
+        text: 'A hand is a chain of decisions, and each is graded on its own. Grade each decision on what you knew at the time, not on how the hand finished.',
       },
       {
         kind: 'heading',

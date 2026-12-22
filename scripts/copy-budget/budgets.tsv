@@ -180,7 +180,7 @@ page/apps/web/src/components/ProfileDisclaimers.tsx	92	2
 page/apps/web/src/components/QuizRunner.tsx	254	0
 page/apps/web/src/components/ScenarioFilters.tsx	10	0
 page/apps/web/src/components/ScenarioSpotLinks.tsx	44	0
-page/apps/web/src/components/ScenarioStage.tsx	341	0
+page/apps/web/src/components/ScenarioStage.tsx	338	0
 page/apps/web/src/components/SessionDuration.tsx	49	0
 page/apps/web/src/components/SiteFooter.tsx	118	1
 page/apps/web/src/components/SiteHeader.tsx	34	0
@@ -215,11 +215,11 @@ page/apps/web/src/lib/learn-data.ts	100	0
 page/apps/web/src/lib/legend-links.ts	93	0
 page/apps/web/src/lib/legend-match-copy.ts	86	0
 page/apps/web/src/lib/legends-data.ts	280	0
-page/apps/web/src/lib/lesson-reads.ts	77	0
+page/apps/web/src/lib/lesson-reads.ts	50	0
 page/apps/web/src/lib/nav.ts	92	0
 page/apps/web/src/lib/navigation-pending.ts	29	0
 page/apps/web/src/lib/post-hand-labels.ts	34	0
-page/apps/web/src/lib/quiz-attempts.ts	88	0
+page/apps/web/src/lib/quiz-attempts.ts	67	0
 page/apps/web/src/lib/quiz-tolerance.ts	15	0
 page/apps/web/src/lib/quiz-verdict.ts	36	0
 page/apps/web/src/lib/record-data.ts	111	0
