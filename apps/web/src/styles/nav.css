@@ -321,30 +321,6 @@
   pointer-events: none;
 }
 
-/**
- * `:empty` hides it until the API's figure arrives. Outlined, because a solid chip at 13:1 was the
- * loudest mark in the nav and read as the current tab.
- */
-.prl-nav__count {
-  display: inline-grid;
-  place-items: center;
-  min-width: var(--prl-space-8);
-  padding-inline: calc(var(--prl-space-3) - 1px);
-  border: 1px solid var(--prl-line);
-  border-radius: var(--prl-radius-2);
-  background-color: transparent;
-  color: var(--prl-text-secondary);
-  font-size: var(--prl-type-label);
-  font-weight: var(--prl-weight-semibold);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: var(--prl-tracking-label-sm);
-  line-height: var(--prl-leading-body);
-}
-
-.prl-nav__count:empty {
-  display: none;
-}
-
 /* Units readout. The figure, the word `units` and the `i` are guardrails, never shrunk or hidden. */
 
 /* Draws no box, so the units badge stays a direct flex item of the tools row while it is busy. */
@@ -784,7 +760,7 @@
 }
 
 @media (min-width: 80em) {
-  /* Measured: wordmark 323 + navigation 530 + units 190 + gaps 24 = 1067 in a 1200px container. */
+  /* At most: wordmark 323 + navigation 530 + units 190 + gaps 24 = 1067 in a 1200px container. */
   .prl-pillbar__brand .prl-shell__brand-name {
     display: inline;
     font-size: var(--prl-type-heading);
@@ -867,15 +843,6 @@
   .prl-nav--pill .prl-nav__link[aria-current="page"]:focus-visible,
   .prl-pillbar__cta[aria-current="page"]:focus-visible {
     outline-color: HighlightText;
-  }
-
-  .prl-nav__count {
-    border-color: CanvasText;
-  }
-
-  .prl-nav--pill .prl-nav__link[aria-current="page"] .prl-nav__count {
-    border-color: HighlightText;
-    color: HighlightText;
   }
 
   .prl-nav--pill .prl-nav__link[aria-current="page"]::after {

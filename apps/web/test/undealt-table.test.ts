@@ -86,7 +86,13 @@ const modelHook = registerHooks({
 });
 const liveModule = await importPage<{
   LiveTable: () => ReactElement;
-  stageStatusOf?: (live: { phase: 'ready'; status: 'live'; closed: null; table: Table }) => string;
+  stageStatusOf?: (live: {
+    phase: 'ready';
+    status: 'live';
+    closed: null;
+    busySignup: null;
+    table: Table;
+  }) => string;
   liveStageShape?: (
     status: TableStageStatus,
     table: Pick<TableState, 'room' | 'userId'>,
@@ -181,6 +187,7 @@ const noop = (): undefined => undefined;
 function liveModel(table: Table, overrides: Partial<LiveTableModel> = {}): LiveTableModel {
   return {
     phase: 'ready',
+    busySignup: null,
     resuming: false,
     waitingTable: false,
     status: 'live',
@@ -226,7 +233,8 @@ describe('the first table snapshot after a reload', () => {
   it('distinguishes a welcome from undealt, active and finished snapshots', () => {
     const { stageStatusOf } = liveModule;
     assert.ok(stageStatusOf);
-    const status = (table: Table) => stageStatusOf({ phase: 'ready', status: 'live', closed: null, table });
+    const status = (table: Table) =>
+      stageStatusOf({ phase: 'ready', status: 'live', closed: null, busySignup: null, table });
     const welcomed = welcome();
     assert.equal(status(welcomed), 'loading');
     assert.equal(status(snapshot(welcomed, null)), 'undealt');
@@ -243,7 +251,7 @@ describe('the first table snapshot after a reload', () => {
     assert.equal(reconnected.betweenHands, true);
     assert.equal(reviewHrefFor(reconnected.view), '/review/fixture-hand-0013');
     assert.equal(
-      stageStatusOf({ phase: 'ready', status: 'live', closed: null, table: reconnected }),
+      stageStatusOf({ phase: 'ready', status: 'live', closed: null, busySignup: null, table: reconnected }),
       'complete',
     );
   });
@@ -256,7 +264,7 @@ describe('the first table snapshot after a reload', () => {
     assert.equal(reconnected.view, null);
     assert.equal(reconnected.betweenHands, true);
     assert.equal(
-      stageStatusOf({ phase: 'ready', status: 'live', closed: null, table: reconnected }),
+      stageStatusOf({ phase: 'ready', status: 'live', closed: null, busySignup: null, table: reconnected }),
       'undealt',
     );
   });

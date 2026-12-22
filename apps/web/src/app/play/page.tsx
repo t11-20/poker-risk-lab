@@ -15,8 +15,8 @@ import {
   COMPLETED_HAND_ANNOUNCEMENT,
   COMPLETED_HAND_HIGHLIGHT,
   COMPLETED_HAND_NET_BY_SEAT,
+  COMPLETED_HAND_SETTLED_VIEW,
   COMPLETED_HAND_SUMMARY,
-  COMPLETED_HAND_VIEW,
   FLOP_DECISION_ANNOUNCEMENT,
   FLOP_DECISION_REPORT,
   FLOP_DECISION_TURN,
@@ -116,7 +116,7 @@ function stagePropsFor(state: TableStateName): {
     return { status: 'undealt', view: null, report: null };
   }
   if (state === 'complete') {
-    return { status: 'complete', view: COMPLETED_HAND_VIEW, report: null };
+    return { status: 'complete', view: COMPLETED_HAND_SETTLED_VIEW, report: null };
   }
   if (state === 'seated-out') return { status: 'ready', view: SEATED_OUT_VIEW, report: null };
   return { status: 'ready', view: FLOP_DECISION_VIEW, report: FLOP_DECISION_REPORT };

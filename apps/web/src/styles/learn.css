@@ -67,67 +67,15 @@
   line-height: var(--prl-leading-body);
 }
 
-.prl-learn-page__figures {
-  margin-block-start: var(--prl-space-5);
-}
-
-/* The figures' gap spaces them. A note's paragraph margin added 16px under two of three figures. */
-.prl-learn-page__figures .prl-metric__note {
-  margin-block-end: var(--prl-space-0);
-}
-
-/* Flex, not the shared auto-fit grid, so an odd figure fills its row instead of half of it. */
-@media (width < 62.5em) {
-  .prl-learn-page__figures {
-    display: flex;
-    flex-wrap: wrap;
-  }
-
-  .prl-learn-page__figures > * {
-    flex: 1 1 var(--prl-space-15);
-    min-inline-size: 0;
-  }
-}
-
 /* Only the first lead is the page's lede. At 18px the other two took 360px of a phone before the list. */
 .prl-learn-page__lead + .prl-learn-page__lead {
   font-size: var(--prl-type-body);
 }
 
-/* The figures span implicit rows, so margins space the text without adding gaps to empty tracks. */
-
 @media (min-width: 62.5em) {
   /** Capped at two measures plus the gutter, the widest real arrangement on this page. */
   .prl-learn-page {
     width: min(var(--prl-container), calc(2 * var(--prl-measure) + var(--prl-space-11)));
-  }
-
-  .prl-learn-page__head {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--prl-space-11);
-    row-gap: var(--prl-space-0);
-  }
-
-  .prl-learn-page__head > * {
-    grid-column: 1;
-    margin-block-end: var(--prl-space-5);
-  }
-
-  .prl-learn-page__head > :last-child {
-    margin-block-end: var(--prl-space-0);
-  }
-
-  /** Level with the title, not the eyebrow, which is a caption on the title. */
-  .prl-learn-page__figures {
-    grid-column: 2;
-    grid-row: 2 / span 7;
-    align-self: start;
-    /* One column. At three across, 166px cells broke "READING, END TO END" over two lines. */
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--prl-space-7);
-    padding-inline-start: var(--prl-space-8);
-    border-inline-start: var(--prl-hairline);
-    margin-block: var(--prl-space-0);
   }
 }
 
@@ -138,10 +86,13 @@
   max-width: var(--prl-measure);
 }
 
+.prl-learn-start {
+  margin-block: var(--prl-space-5);
+}
+
 /** A lone button in a panel body would stretch to the column, so the body uses `justify-items: start`. */
 .prl-learn-start .prl-panel__body,
-.prl-learn-glossary-cta .prl-panel__body,
-.prl-learn-terms .prl-panel__body {
+.prl-learn-glossary-cta .prl-panel__body {
   justify-items: start;
 }
 
@@ -149,9 +100,9 @@
   display: grid;
   align-content: start;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--prl-space-7);
 }
 
+/* Its line is the top of the list below, so nothing separates the two. */
 .prl-learn-group__head {
   display: flex;
   flex-wrap: wrap;
@@ -178,14 +129,14 @@
 }
 
 .prl-learn-group__entries {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--prl-space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 /**
- * A lesson card is a bordered panel, so seventeen read as objects. The number has its own column, above
- * the text below 20em. Hover is a surface step and a stronger edge, never a lift.
+ * A lesson is a row, not a card, so seventeen read as one path. The number has its own column, above the
+ * text below 20em. The inline padding keeps the hover step clear of the words.
  */
 .prl-learn-entry {
   /* The containing block for the title link's stretched `::after`. */
@@ -193,19 +144,17 @@
   display: grid;
   gap: var(--prl-space-4) var(--prl-space-6);
   grid-template-columns: auto minmax(0, 1fr);
-  padding: var(--prl-space-7);
-  border: 1px solid var(--prl-line);
-  border-radius: var(--prl-radius-3);
-  background-color: var(--prl-surface-panel);
-  transition:
-    background-color var(--prl-dur-fast) var(--prl-ease-material),
-    border-color var(--prl-dur-fast) var(--prl-ease-material),
-    transform var(--prl-dur-fast) var(--prl-ease-material);
+  min-block-size: var(--prl-target-min);
+  margin: 0;
+  padding: var(--prl-space-6) var(--prl-space-4);
+  transition: background-color var(--prl-dur-fast) var(--prl-ease-material);
 }
 
-.prl-learn-entry:hover,
-.prl-learn-entry:focus-within {
-  border-color: var(--prl-line-strong);
+.prl-learn-entry + .prl-learn-entry {
+  border-block-start: var(--prl-hairline);
+}
+
+.prl-learn-entry:hover {
   background-color: var(--prl-surface-hover);
 }
 
@@ -218,7 +167,7 @@
   display: grid;
   align-content: start;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--prl-space-4);
+  gap: var(--prl-space-2) var(--prl-space-6);
   min-width: 0;
 }
 
@@ -231,8 +180,8 @@
 }
 
 /**
- * The whole card is the title link's target, through the Lab's stretched `::after` (see
- * `.prl-lab-card__link::after` in lab.css). Prerequisite links are lifted above it below.
+ * The whole row is the title link's target, through the Lab's stretched `::after` (see
+ * `.prl-lab-card__link::after` in lab.css).
  */
 .prl-learn-entry__link {
   color: var(--prl-text);
@@ -243,14 +192,13 @@
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: var(--prl-radius-3);
 }
 
 .prl-learn-entry__link:hover {
   color: var(--prl-accent-text);
 }
 
-/** The ring goes on the card, because the card is what the pseudo-element covers. */
+/** The ring goes on the row, because the row is what the pseudo-element covers. */
 .prl-learn-entry:has(.prl-learn-entry__link:focus-visible) {
   outline: var(--prl-focus-width) solid var(--prl-focus-color);
   outline-offset: var(--prl-focus-offset);
@@ -271,14 +219,28 @@
   line-height: var(--prl-leading-body);
 }
 
+/* A row of its own on a phone, under the title. From 37.5em it is the row's last column. */
+.prl-learn-entry__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--prl-space-2) var(--prl-space-4);
+  margin: 0;
+  color: var(--prl-text-muted);
+  font-size: var(--prl-type-body-sm);
+  font-variant-numeric: var(--prl-numeric);
+  line-height: var(--prl-leading-snug);
+}
+
+.prl-learn-entry__read {
+  color: var(--prl-favourable);
+}
+
 /** Meta, not controls: a strong-edged capsule 8px under the summary read as the card's buttons. */
-.prl-learn-entry__chips,
 .prl-learn-lesson__chips {
   gap: var(--prl-space-3);
   margin-block-start: var(--prl-space-2);
 }
 
-.prl-learn-entry__chips .prl-chip[data-tone="neutral"],
 .prl-learn-lesson__chips .prl-chip[data-tone="neutral"],
 .prl-learn-glossary__topics .prl-chip[data-tone="neutral"],
 .prl-learn-start .prl-chip[data-tone="neutral"],
@@ -287,9 +249,7 @@
   border-color: var(--prl-line);
 }
 
-.prl-learn-entry__prereq,
 .prl-learn-entry__pending {
-  display: block;
   margin: 0;
   max-width: var(--prl-measure);
   color: var(--prl-text-muted);
@@ -301,7 +261,6 @@
  * The label hangs in its own column and the links wrap beside it, so a wrapped link starts under the
  * first rather than under the label.
  */
-.prl-learn-entry__prereq,
 .prl-learn-lesson__prereq {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -309,7 +268,6 @@
   column-gap: var(--prl-space-4);
 }
 
-.prl-learn-entry__prereq > .prl-label,
 .prl-learn-lesson__prereq > .prl-label {
   display: flex;
   align-items: center;
@@ -322,27 +280,12 @@
   gap: var(--prl-space-3) var(--prl-space-4);
 }
 
-/**
- * Lifted over the card's stretched link, or a tap opened the card's lesson. A full 44px target
- * (`--prl-target-min`), because they were 17px tall.
- */
-.prl-learn-entry__prereq-link {
-  position: relative;
-  z-index: 1;
-  column-gap: var(--prl-space-3);
-}
-
-.prl-learn-entry__prereq-link,
 .prl-learn-lesson__prereq a,
 .prl-learn-lesson__back,
-.prl-learn-terms__list a {
+.prl-learn-words a {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--prl-target-min);
-}
-
-.prl-learn-entry__prereq-mark {
-  color: var(--prl-favourable);
 }
 
 .prl-learn-entry__pending {
@@ -351,20 +294,6 @@
   border-radius: var(--prl-radius-1);
   background-color: var(--prl-surface-inset);
   color: var(--prl-text);
-}
-
-.prl-learn-terms__list,
-.prl-learn-glossary-cta ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--prl-space-3) var(--prl-space-6);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.prl-learn-terms__list {
-  gap: var(--prl-space-3) var(--prl-space-4);
 }
 
 /* Onboarding. A panel, not an overlay. Nothing dims the page or traps focus. */
@@ -595,26 +524,31 @@
   margin: 0;
 }
 
-.prl-learn-lesson__foot {
+.prl-learn-takeaways {
   display: grid;
-  grid-template-columns: repeat(2, auto);
-  justify-content: start;
-  justify-items: start;
-  gap: var(--prl-space-4);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-5);
+  padding-inline: var(--prl-learn-sheet-x);
+}
+
+.prl-learn-takeaways__title {
+  margin: 0;
+}
+
+/* One line above the ending, and the sheet's text edge, since neither block has a box of its own. */
+.prl-learn-lesson__end {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-6);
   padding-block-start: var(--prl-space-8);
+  padding-inline: var(--prl-learn-sheet-x);
   border-block-start: var(--prl-hairline);
 }
 
-.prl-learn-lesson__foot > .prl-btn--primary {
-  grid-column: 1 / -1;
-}
-
-/* A plain link, so the foot has one primary and one secondary button, with a 44px target. */
-.prl-learn-lesson__foot-link {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  min-block-size: var(--prl-target-min);
+.prl-learn-words {
+  margin: 0;
+  color: var(--prl-text-muted);
+  font-size: var(--prl-type-body-sm);
 }
 
 /**
@@ -721,40 +655,12 @@
   color: var(--prl-accent-text);
 }
 
-.prl-learn-read__actions {
+.prl-learn-read {
   --prl-stack-gap: var(--prl-space-0);
 }
 
-.prl-learn-read__actions > .prl-btn-row {
-  margin-block-end: var(--prl-space-0);
-}
-
 .prl-learn-read__status:not(:empty) {
-  margin-block-start: var(--prl-space-6);
-}
-
-/* Takeaways */
-
-.prl-learn-takeaways__list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--prl-space-5);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.prl-learn-takeaways__item {
-  display: grid;
-  gap: var(--prl-space-2) var(--prl-space-5);
-  grid-template-columns: auto minmax(0, 1fr);
-  margin: 0;
-  max-width: var(--prl-measure);
-}
-
-.prl-learn-takeaways__index {
-  color: var(--prl-text-faint);
-  font-variant-numeric: var(--prl-numeric);
+  margin-block-start: var(--prl-space-4);
 }
 
 /* Scenario link */
@@ -1542,10 +1448,8 @@
 
 /* Each 44px target is drawn as a tile, because bare titles wrapped 44px apart read as two lists. Not a
    pill: a two-line title made a 56px capsule. */
-.prl-learn-entry__prereq-link,
 .prl-learn-lesson__prereq a,
 .prl-learn-glossary__related-btn,
-.prl-learn-terms__list a,
 .prl-term__related-link {
   padding-block: var(--prl-space-3);
   padding-inline: var(--prl-space-5);
@@ -1555,10 +1459,8 @@
   text-decoration: none;
 }
 
-.prl-learn-entry__prereq-link:hover,
 .prl-learn-lesson__prereq a:hover,
 .prl-learn-glossary__related-btn:hover,
-.prl-learn-terms__list a:hover,
 .prl-term__related-link:hover {
   background-color: var(--prl-surface-hover);
 }
@@ -1574,9 +1476,8 @@
     --prl-learn-sheet-x: var(--prl-space-6);
   }
 
-  .prl-learn-lesson__foot {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: stretch;
+  .prl-learn-read .prl-btn {
+    flex: 1 1 100%;
   }
 }
 
@@ -1619,7 +1520,6 @@
   }
 
   /* Beside a 115px label, a prerequisite's title had 83px; the links go under the label instead. */
-  .prl-learn-entry__prereq,
   .prl-learn-lesson__prereq {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1658,19 +1558,22 @@
 }
 
 @media (min-width: 37.5em) {
-  .prl-learn-entry {
-    padding: var(--prl-space-7);
+  /* Capped, not a bare `auto`, so large text wraps the minutes instead of squeezing the title. */
+  .prl-learn-entry__body {
+    grid-template-columns: minmax(0, 1fr) fit-content(8rem);
   }
 
-  .prl-learn-group__entries {
-    gap: var(--prl-space-6);
+  .prl-learn-entry__meta {
+    flex-direction: column;
+    align-items: end;
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
 }
 
-/* Lesson cards and glossary entries are lookup lists, so they go two to a row once a card keeps about
-   44 characters a line (376px at 834). Row-major flow keeps 01 beside 02. */
+/* Glossary entries are a lookup list, so they go two to a row once an entry keeps about 44 characters a
+   line (376px at 834). Lessons are one path, so they stay one to a row. */
 @media (min-width: 48em) {
-  .prl-learn-group__entries,
   .prl-learn-glossary__entries {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--prl-space-6);
@@ -1807,14 +1710,22 @@
     padding-inline: 16px;
   }
 
-  .prl-learn-entry__prereq-link,
+  /* "themselves" at the heading size is wider than the box, and pushed the page 18px sideways. */
+  .prl-learn-scenario__prompt {
+    font-size: var(--prl-type-body);
+  }
+
   .prl-learn-lesson__prereq a,
   .prl-learn-glossary__related-btn,
-  .prl-learn-terms__list a,
   .prl-term__related-link {
     min-width: 0;
     max-width: 100%;
     padding-inline: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .prl-learn-words a {
+    max-width: 100%;
     overflow-wrap: anywhere;
   }
 }

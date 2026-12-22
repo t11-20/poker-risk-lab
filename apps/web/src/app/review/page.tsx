@@ -16,7 +16,6 @@ import {
   netWord,
   parseCardText,
   SelectWithValue,
-  Tip,
 } from '@prl/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
@@ -33,7 +32,6 @@ import { historyCaption } from '../../lib/hand-history-caption.ts';
 import { formatTimestamp } from '../../lib/lab-labels.ts';
 import { historyFallbackOf, historySampleNote } from '../../lib/review-fetch.ts';
 import { readerCallOptions } from '../../lib/server-session.ts';
-import { WEB_TIPS } from '../../lib/tips.ts';
 import '../../styles/page.css';
 import '../../styles/review.css';
 import { SuitMark } from '@/components/SuitMark.tsx';
@@ -305,10 +303,7 @@ export default async function ReviewIndexPage({
           {/* Two forms of one control, the other `display: none`. Below 600px the links wrapped to
               247px at 360x640, so a GET form with a select takes their place and needs no script. */}
           <nav className="prl-review-sorts" aria-label="Sort hand history">
-            <p className="prl-label prl-review-sorts__heading">
-              Order
-              <Tip tip={WEB_TIPS.reviewOrder} />
-            </p>
+            <p className="prl-label prl-review-sorts__heading">Order</p>
             <ul className="prl-review-sorts__list">
               {SORTS.map((candidate) => (
                 <li key={candidate}>
@@ -326,7 +321,6 @@ export default async function ReviewIndexPage({
               <label className="prl-label" htmlFor={SORT_SELECT_ID}>
                 Order
               </label>
-              <Tip tip={WEB_TIPS.reviewOrder} />
               <SelectWithValue id={SORT_SELECT_ID} name="sort" defaultValue={sort}>
                 {SORTS.map((candidate) => (
                   <option key={candidate} value={candidate}>

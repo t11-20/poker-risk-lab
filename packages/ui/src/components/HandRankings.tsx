@@ -23,13 +23,15 @@ export function HandRankings({ current = null, className }: HandRankingsProps): 
       }}
     >
       <summary className="prl-disclose__summary">What beats what</summary>
+      <p className="prl-hand-rankings__order">Strongest first.</p>
       <ol className="prl-hand-rankings__list">
-        {HAND_RANKINGS.map((row) => {
+        {HAND_RANKINGS.map((row, index) => {
           const held = row.category === current;
           return (
             <li key={row.name} className="prl-hand-rankings__row" data-held={held ? 'true' : undefined}>
               <span className="prl-hand-rankings__text">
-                <strong>{row.name}</strong>
+                {/* Written out, because in two columns the order could be read across or down. */}
+                <strong>{`${index + 1}. ${row.name}`}</strong>
                 {held ? <span className="prl-hand-rankings__held">Your hand now</span> : null}
                 <span>{row.meaning}</span>
               </span>

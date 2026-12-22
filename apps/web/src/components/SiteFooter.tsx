@@ -8,7 +8,6 @@
 
 import Link from 'next/link';
 import type { ReactElement } from 'react';
-import { SuitMark } from '@/components/SuitMark.tsx';
 import { CHECKS_PATH } from '@/lib/checks.ts';
 import { ADULT_NOTICE } from '@/lib/legal-config.ts';
 import { DOCUMENT_DESTINATIONS, NAV_DESTINATIONS, RECORD_DESTINATION } from '@/lib/nav.ts';
@@ -27,26 +26,6 @@ export function SiteFooter(): ReactElement {
         <h2 className="prl-visually-hidden" id={FOOTER_HEADING_ID}>
           About Poker Risk Lab
         </h2>
-
-        <nav aria-label="Sections" className="prl-footer__map">
-          <p className="prl-footer__heading prl-label">Sections</p>
-          <ul className="prl-footer__list">
-            {NAV_DESTINATIONS.map((destination) => (
-              <li className="prl-footer__item" key={destination.href}>
-                <Link className="prl-footer__link" href={destination.href}>
-                  <SuitMark area={destination.area ?? null} />
-                  <span className="prl-footer__link-label">{destination.label}</span>
-                </Link>
-              </li>
-            ))}
-            {/* After the five and unmarked, at the list's edge: a blank slot indented it under Review. */}
-            <li className="prl-footer__item">
-              <Link className="prl-footer__link" href={RECORD_DESTINATION.href}>
-                <span className="prl-footer__link-label">{RECORD_DESTINATION.label}</span>
-              </Link>
-            </li>
-          </ul>
-        </nav>
 
         <div className="prl-footer__statement">
           <p className="prl-footer__heading prl-label">What this is</p>
@@ -73,11 +52,9 @@ export function SiteFooter(): ReactElement {
           </p>
         </div>
 
-        {/* No suit marks, because suits belong to the five sections above. */}
-        <nav aria-label="Documents" className="prl-footer__map">
-          <p className="prl-footer__heading prl-label">Documents</p>
+        <nav aria-label="Documents and record" className="prl-footer__map">
           <ul className="prl-footer__list">
-            {DOCUMENT_DESTINATIONS.map((destination) => (
+            {[...DOCUMENT_DESTINATIONS, RECORD_DESTINATION].map((destination) => (
               <li className="prl-footer__item" key={destination.href}>
                 <Link className="prl-footer__link" href={destination.href}>
                   <span className="prl-footer__link-label">{destination.label}</span>
@@ -86,6 +63,21 @@ export function SiteFooter(): ReactElement {
             ))}
           </ul>
         </nav>
+
+        {/* Without scripts the phone menu cannot open, and the bar hides its links there. */}
+        <noscript>
+          <nav aria-label="Sections">
+            <ul className="prl-footer__list">
+              {NAV_DESTINATIONS.map((destination) => (
+                <li className="prl-footer__item" key={destination.href}>
+                  <a className="prl-footer__link" href={destination.href}>
+                    <span className="prl-footer__link-label">{destination.label}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </noscript>
 
         <SessionDuration />
       </div>

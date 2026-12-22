@@ -35,13 +35,11 @@ it('leaves hover as the plain fill, so only the current tab is ringed', () => {
   assert.doesNotMatch(nav, /\.prl-nav__link:hover::after/u);
 });
 
-it('makes the Lab count an outlined tag in secondary ink, the same width as before', () => {
-  const count = declarationsOf(nav, '.prl-nav__count');
-  assert.equal(count.get('background-color'), 'transparent');
-  assert.equal(count.get('color'), 'var(--prl-text-secondary)');
-  assert.equal(count.get('border'), '1px solid var(--prl-line)');
-  // The 1px border comes out of the padding, so the chip and the tab keep their width.
-  assert.equal(count.get('padding-inline'), 'calc(var(--prl-space-3) - 1px)');
+it('shows no figure beside Lab, and asks the API for none on every page', () => {
+  const header = readFileSync(new URL('../src/components/SiteHeader.tsx', import.meta.url), 'utf8');
+  assert.match(header, /className="prl-nav__label">\{destination\.label\}<\/span>\s*<\/Link>/u);
+  assert.doesNotMatch(header, /API_PATHS|apiGet|safeFetch/u);
+  assert.doesNotMatch(nav, /prl-nav__count/u);
 });
 
 for (const theme of themes) {
@@ -91,7 +89,4 @@ it('gives the current destination a forced-color fill and Play a separate button
     assert.equal(declarationsOf(forced, `${selector}:focus-visible`).get('outline-color'), 'HighlightText');
   }
   assert.equal(declarationsOf(forced, `${currentPlay}:not(:focus-visible)`).get('outline'), 'none');
-  const count = declarationsOf(forced, `${current} .prl-nav__count`);
-  assert.equal(count.get('color'), 'HighlightText');
-  assert.equal(count.get('border-color'), 'HighlightText');
 });

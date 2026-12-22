@@ -25,6 +25,7 @@ interface ActionBarProps {
   readonly idleText?: string;
   readonly idleAction?: ReactNode;
   readonly context?: ReactNode;
+  readonly notice?: ReactNode;
   readonly className?: string;
 }
 
@@ -212,7 +213,7 @@ describe('a bet or raise of the whole stack says so on the button', () => {
 
   it('NEGATIVE CONTROL: a raise with chips left behind names no all-in', async () => {
     const markup = await render();
-    assert.match(markup, /<span class="prl-action-btn__label">Raise to 200<\/span>/u, markup);
+    assert.match(markup, /<span class="prl-action-btn__label">Raise to 300<\/span>/u, markup);
     assert.ok(!markup.includes('all in'), markup);
   });
 });
@@ -354,5 +355,37 @@ describe('the sizer readout and the call help', () => {
     });
     assert.ok(!shoveOnly.includes('The pot buttons'), 'only All in is offered');
     assert.match(await render(), /The pot buttons/u);
+  });
+});
+
+describe('the turn reads buttons first, at one weight', () => {
+  it('puts Fold, Call and Raise before the sizer (Fold was eleven Tabs in)', async () => {
+    const markup = await render();
+    const fold = markup.indexOf('aria-label="fold');
+    const raise = markup.indexOf('aria-label="raise to');
+    const sizer = markup.indexOf('class="prl-sizer"');
+    assert.ok(fold >= 0 && raise >= 0 && sizer >= 0, markup);
+    assert.ok(fold < sizer && raise < sizer, 'the buttons must come before the sizer');
+  });
+
+  it('names the row "Your turn" and lets a turn focus it without a tab stop', async () => {
+    assert.match(
+      await render(),
+      /<fieldset aria-label="Your turn" class="prl-action-bar__actions" tabindex="-1">/u,
+    );
+  });
+
+  it('fills none of the three, so Raise does not read as the one to press', async () => {
+    assert.ok(!(await render()).includes('prl-action-btn--primary'));
+  });
+
+  it('starts the raise at half the pot after the call', async () => {
+    assert.match(await render(), /aria-label="raise to 300 units"/u);
+  });
+
+  it('draws a notice between the buttons and the sizer', async () => {
+    const markup = await render({ notice: createElement('p', { id: 'probe-notice' }) });
+    const notice = markup.indexOf('probe-notice');
+    assert.ok(notice > markup.indexOf('</fieldset>') && notice < markup.indexOf('class="prl-sizer"'), markup);
   });
 });

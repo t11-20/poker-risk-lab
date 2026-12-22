@@ -21,6 +21,7 @@ import {
   type TipState,
 } from '../src/tip-state.ts';
 import { TIP_MAX_LENGTH, type TipCopy, tipSentenceProblems, UI_LABELS, UI_TIPS } from '../src/tips.ts';
+import { declarationsOf, withMedia } from './support/css-math.ts';
 import { loadComponent } from './support/render-component.ts';
 
 type Reducer = (state: TipState, event: TipEvent) => TipState;
@@ -145,7 +146,7 @@ describe('the tip is named and described for a screen reader', () => {
         'div',
         null,
         createElement(Tip, { tip: POT_ODDS }),
-        createElement(Tip, { tip: UI_TIPS.equity }),
+        createElement(Tip, { tip: UI_TIPS.method }),
       ),
     );
     const ids = [...markup.matchAll(/aria-describedby="([^"]+)"/gu)].map((match) => match[1]);
@@ -183,6 +184,80 @@ describe('the wiring a document needs (read from the source)', () => {
 
   it('never moves focus, so there is nothing to trap', () => {
     assert.doesNotMatch(CODE, /\.focus\(/u);
+  });
+});
+
+const uncommented = (file: string): string =>
+  readFileSync(new URL(`../src/styles/${file}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+
+/** Each theme's tokens. Dark is `:root`, and light names only what it changes. */
+function themeTokens(): readonly (readonly [string, ReadonlyMap<string, string>])[] {
+  const sheet = withMedia(uncommented('tokens.css'));
+  const dark = declarationsOf(sheet, ':root');
+  const light = declarationsOf(sheet, ':root[data-theme="light"]');
+  assert.ok(dark.size > 50 && light.size > 10, `read ${dark.size} dark and ${light.size} light tokens`);
+  return [
+    ['dark', dark],
+    ['light', new Map([...dark, ...light])],
+  ];
+}
+
+function luminance(hex: string): number {
+  assert.match(hex, /^#[0-9a-f]{6}$/u);
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => {
+    const channel = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+  const [light = 0, dark = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+describe('the mark is quiet until it is pointed at, reached or open', () => {
+  const css = uncommented('tip.css');
+  const BUTTON = '.prl-tip__button';
+  const OPEN = `${BUTTON}[aria-expanded="true"]`;
+  const rest = declarationsOf(withMedia(css), BUTTON);
+
+  it('draws no ring at rest, and keeps the edge so the ring returns without moving the text', () => {
+    assert.equal(rest.get('border'), '1px solid transparent');
+    assert.equal(rest.get('color'), 'var(--prl-text-muted)');
+  });
+
+  it('draws the ring on hover, on keyboard focus and while open', () => {
+    for (const selector of [`${BUTTON}:hover`, `${BUTTON}:focus-visible`, OPEN]) {
+      const rule = declarationsOf(withMedia(css), selector);
+      assert.equal(rule.get('border-color'), 'var(--prl-accent-edge)', selector);
+      assert.equal(rule.get('color'), 'var(--prl-accent-text)', selector);
+    }
+  });
+
+  it('leaves the focus outline of base.css alone', () => {
+    assert.doesNotMatch(css, /outline/u);
+  });
+
+  it('always draws the ring in forced colours', () => {
+    const forced = declarationsOf(withMedia(css, '(forced-colors: active)'), BUTTON);
+    assert.equal(forced.get('border-color'), 'ButtonBorder');
+  });
+
+  it('keeps the mark at 4.5:1 on every surface in both themes', () => {
+    let measured = 0;
+    for (const [theme, tokens] of themeTokens()) {
+      const surfaces = [...tokens].filter(([name]) => name.startsWith('--prl-surface-'));
+      for (const [surface, background] of surfaces) {
+        for (const ink of ['--prl-text-muted', '--prl-accent-text']) {
+          const ratio = contrast(tokens.get(ink) ?? '', background);
+          assert.ok(ratio >= 4.5, `${theme}: ${ink} on ${surface} is ${ratio.toFixed(2)}:1`);
+          measured += 1;
+        }
+      }
+    }
+    assert.ok(measured >= 24, `only ${measured} pairs measured`);
+    assert.ok(contrast('#6b645a', '#282420') < 4.5, 'NEGATIVE CONTROL: the disabled ink must fail');
   });
 });
 

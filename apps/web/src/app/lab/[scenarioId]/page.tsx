@@ -118,7 +118,7 @@ function ScenarioUnavailable({
       <nav className="prl-page-nav" aria-label="Scenario Lab">
         <a href={`/lab/${encodeURIComponent(scenarioId)}`}>Try this scenario again</a>
         <a href="/lab">All scenarios</a>
-        <a href="/learn">The curriculum</a>
+        <a href="/learn">Lessons</a>
       </nav>
     </div>
   );

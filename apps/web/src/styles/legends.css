@@ -844,6 +844,7 @@
   display: grid;
   gap: var(--prl-space-4);
   grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
   align-items: start;
   min-height: var(--prl-target-min);
   padding: var(--prl-space-6);

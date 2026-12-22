@@ -109,14 +109,107 @@ describe('the Lab results rendered from the URL', () => {
   it('shows one clear action in the empty state and keeps the filter-bar action for non-empty results', async () => {
     const { html: empty } = await renderIndex({ topic: 'tournaments', difficulty: 'intro' });
     assert.match(empty, /Showing <[^>]+>0 of /u);
-    assert.deepEqual(empty.match(/<a[^>]*>Clear all filters<\/a>/gu), [
-      '<a class="prl-btn prl-btn--secondary" href="/lab">Clear all filters</a>',
+    assert.deepEqual(empty.match(/<a[^>]*>Clear filters<\/a>/gu), [
+      '<a class="prl-btn prl-btn--secondary" href="/lab">Clear filters</a>',
     ]);
 
     const { html: populated } = await renderIndex({ difficulty: 'intro' });
-    assert.deepEqual(populated.match(/<a[^>]*>Clear all filters<\/a>/gu), [
-      '<a class="prl-btn prl-btn--ghost" href="/lab">Clear all filters</a>',
+    assert.deepEqual(populated.match(/<a[^>]*>Clear filters<\/a>/gu), [
+      '<a class="prl-btn prl-btn--ghost" href="/lab">Clear filters</a>',
     ]);
+  });
+});
+
+/** Each level's heading with the scenario ids listed under it, in page order. */
+function levelGroups(html: string): (readonly [string, readonly string[]])[] {
+  return [...html.matchAll(/<section class="prl-lab-group">([\s\S]*?)<\/section>/gu)].map(([, body = '']) => [
+    /<h2[^>]*>([^<]*)<\/h2>/u.exec(body)?.[1] ?? '',
+    [...body.matchAll(/href="\/lab\/([^"]+)"/gu)].map((match) => match[1] ?? ''),
+  ]);
+}
+
+/** Whether the filters' own disclosure is open, or null when the selects are not inside one. */
+function filtersOpen(html: string): boolean | null {
+  const found = /<details([^>]*)>\s*<summary[^>]*>Filter scenarios<\/summary>([\s\S]*?)<\/details>/u.exec(
+    html,
+  );
+  if (found === null || found[2]?.match(/<select/gu)?.length !== 3) return null;
+  return /\bopen\b/u.test(found[1] ?? '');
+}
+
+describe('the Lab list starts with hands, not filters', () => {
+  it('lists every scenario under its own level, in level order', async () => {
+    const { html } = await renderIndex({});
+    const ids = (level: string) =>
+      SUMMARIES.filter((scenario) => scenario.difficulty === level).map((scenario) => scenario.id);
+    assert.deepEqual(levelGroups(html), [
+      ['Intro', ids('intro')],
+      ['Core', ids('core')],
+      ['Advanced', ids('advanced')],
+    ]);
+  });
+
+  it('heads only the levels a filter leaves, and none when nothing matches', async () => {
+    const { html: core } = await renderIndex({ difficulty: 'core' });
+    assert.deepEqual(
+      levelGroups(core).map(([label]) => label),
+      ['Core'],
+    );
+    const { html: empty } = await renderIndex({ topic: 'tournaments', difficulty: 'intro' });
+    assert.deepEqual(levelGroups(empty), []);
+    assert.match(empty, /No scenarios match those filters\./u);
+  });
+
+  it('keeps a level it has no name for, last, rather than dropping its scenarios', async () => {
+    const stray = { ...SUMMARIES[0], id: 'stray', difficulty: 'expert' } as ScenarioSummary;
+    const { html } = await renderIndex({}, [stray, ...SUMMARIES]);
+    assert.deepEqual(levelGroups(html).at(-1), ['Expert', ['stray']]);
+  });
+
+  it('marks one list for the guided tour, which outlines the first row of it', async () => {
+    const { html } = await renderIndex({});
+    assert.equal(html.match(/data-tour="pick-scenario"/gu)?.length, 1);
+    assert.ok(
+      html.indexOf('data-tour="pick-scenario"') < html.indexOf('>Core</h2>'),
+      'it is not the first list',
+    );
+  });
+
+  it('keeps the filters closed until one is on, and open when the result is empty', async () => {
+    assert.equal(filtersOpen((await renderIndex({})).html), false);
+    assert.equal(
+      filtersOpen((await renderIndex({ topic: 'zzz' })).html),
+      false,
+      'an unknown value is no filter',
+    );
+    for (const query of [{ street: 'turn' }, { topic: 'tournaments', difficulty: 'intro' }]) {
+      assert.equal(filtersOpen((await renderIndex(query)).html), true, JSON.stringify(query));
+    }
+  });
+
+  it('shows the count outside the disclosure, inside the form, before the first card', async () => {
+    const { html } = await renderIndex({});
+    const count = html.indexOf('id="lab-results"');
+    const disclosureEnd = html.indexOf('</details>');
+    assert.ok(disclosureEnd > 0 && count > disclosureEnd, 'the count is not after the disclosure');
+    assert.ok(count < html.indexOf('</form>') && count < html.indexOf('class="prl-lab-card"'));
+  });
+
+  it('gives each card one quiet line, its topic and its street', async () => {
+    const { html } = await renderIndex({});
+    const lines = [...html.matchAll(/<p class="prl-lab-card__chips">([^<]*)<\/p>/gu)].map(
+      (match) => match[1],
+    );
+    const expected = levelGroups(html)
+      .flatMap(([, ids]) => ids)
+      .map((id) => SUMMARIES.find((scenario) => scenario.id === id))
+      .map((scenario) => `${topicLabel(scenario?.topic ?? '')} · ${streetLabel(scenario?.street ?? '')}`);
+    assert.deepEqual(lines, expected);
+    assert.doesNotMatch(html, /class="prl-chip/u);
+  });
+
+  it('puts no tip on a filter', async () => {
+    assert.doesNotMatch((await renderIndex({ street: 'turn' })).html, /class="prl-tip"/u);
   });
 });
 

@@ -128,6 +128,12 @@ describe('"Start a fresh table" and "Start a new match" keep the caret on the pa
     assert.match(live, /<ConnectionPanel[^>]*statusRef=\{statusRef\}[^>]*onStartFresh=\{startFresh\}/u);
   });
 
+  // The sign-up can succeed while the phase is still `preparing`, so the phase alone would miss it.
+  it('rescues the caret when "Try now" leaves, and not while its own press is on the way', () => {
+    assert.match(live, /offersTryNow\(live\) \? 'try-now' : 'no-try-now',/u);
+    assert.match(live, /return busySignup !== null && busySignup\.state !== 'stillBusy';/u);
+  });
+
   it('sends both presses through it', () => {
     assert.match(buttonBefore(live, 'Start a fresh table'), /onClick=\{onStartFresh\}/u);
     assert.match(live, /<TableOverNotice[^>]*onStartFresh=\{startFresh\}/u);

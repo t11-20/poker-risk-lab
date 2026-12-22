@@ -219,7 +219,7 @@ export default async function RecordPage(): Promise<ReactElement> {
       </section>
 
       <p className="prl-page-nav">
-        <Link href={LEARN_PATH}>Back to the curriculum</Link>
+        <Link href={LEARN_PATH}>Back to the lessons</Link>
         <Link href="/play">Open a table</Link>
         <Link href="/review">Your hand history</Link>
       </p>

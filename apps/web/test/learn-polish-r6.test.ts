@@ -25,6 +25,6 @@ it('pads the header units note as a panel, and keeps the shared note’s text-se
   assert.equal(note.get('line-height'), 'var(--prl-leading-body)');
 });
 
-it('holds the home caption to the measure', () => {
-  assert.equal(declarationsOf(sheet('home'), '.prl-spot__caption').get('max-width'), 'var(--prl-measure)');
+it('holds the home answer to the measure', () => {
+  assert.equal(declarationsOf(sheet('home'), '.prl-spot__text').get('max-width'), 'var(--prl-measure)');
 });

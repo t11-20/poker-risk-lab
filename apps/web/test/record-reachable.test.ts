@@ -43,7 +43,6 @@ describe('the reader’s record is in the navigation', () => {
 
   for (const [where, path] of [
     ['the menu sheet', 'components/MobileNav.tsx'],
-    ['the footer’s site map', 'components/SiteFooter.tsx'],
     ['the 404 page', 'app/not-found.tsx'],
   ] as const) {
     it(`is listed after the five in ${where} (REGRESSION)`, () => {
@@ -53,12 +52,19 @@ describe('the reader’s record is in the navigation', () => {
       assert.ok(five >= 0, `${path} no longer renders the five; this assertion needs updating`);
       assert.ok(record > five, `${path} does not link RECORD_DESTINATION after the five`);
       assert.match(source, /\{RECORD_DESTINATION\.label\}/u);
-      // The sheet's blank slot keeps its index column. In the footer and the 404 the slot indented the
-      // record under Review, so there it starts at the list's edge (checks-footer-r6.test.ts).
+      // The sheet's blank slot keeps its index column. In the 404 the slot indented the record
+      // under Review, so there it starts at the list's edge (checks-footer-r6.test.ts).
       if (path === 'components/MobileNav.tsx') assert.match(source, /<SuitMark area=\{null\}/u);
       else assert.doesNotMatch(source, /<SuitMark area=\{null\}/u);
     });
   }
+});
+
+it('is linked from the footer, beside the documents', () => {
+  assert.match(
+    code('components/SiteFooter.tsx'),
+    /\[\.\.\.DOCUMENT_DESTINATIONS, RECORD_DESTINATION\]\.map\(/u,
+  );
 });
 
 describe('the destinations are described in a learner’s words', () => {

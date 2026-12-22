@@ -4,60 +4,13 @@
  * because `var()` is invalid in a media query.
  */
 
-/* Section rhythm. `--prl-section-y` is spent as it is, not trimmed to fit more above the fold. */
-
 /**
  * `60ch` broke lines at 80 to 88 characters at 1440px, past the ~75 where the return sweep loses the
  * line. `52ch` lands at 69 to 72 at every size, because the `ch` ratio belongs to the typeface. It
  * overrides the token so every rule that reads it, `base.css`'s bare `<p>` included, narrows too.
  */
-.prl-home__hero,
-.prl-home__section {
+.prl-home__hero {
   --prl-measure: 52ch;
-}
-
-.prl-home__section {
-  padding-block: var(--prl-section-y);
-  border-block-start: var(--prl-hairline);
-}
-
-/** The gap under the heading is smaller than the seam above, so the heading belongs to its content. */
-.prl-home__section-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--prl-space-5);
-  margin-block-end: var(--prl-space-9);
-}
-
-/** From 1000px the heading and lede sit side by side, the app's one wide breakpoint (`.prl-page-head` in `page.css`). */
-@media (min-width: 62.5em) {
-  .prl-home__section-head {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--prl-space-11);
-    align-items: baseline;
-  }
-}
-
-/**
- * The `ch` cap lives on the children, because the head's `ch` would resolve against its own 17px and
- * hand the 20px lede a 51-character line. 28ch keeps "The loop this is built around" off three lines.
- */
-.prl-home__section-title {
-  margin: 0;
-  max-width: 28ch;
-  font-size: var(--prl-type-display-3);
-  font-weight: var(--prl-weight-semibold);
-  letter-spacing: var(--prl-tracking-display-3);
-  line-height: var(--prl-leading-heading);
-  text-wrap: balance;
-}
-
-.prl-home__section-lede {
-  margin: 0;
-  max-width: var(--prl-measure);
-  color: var(--prl-text-secondary);
-  font-size: var(--prl-type-body-lg);
-  line-height: var(--prl-leading-body);
 }
 
 /* Hero. The pitch on the left, one priced hand on the right. */
@@ -167,56 +120,90 @@
   border-radius: var(--prl-radius-2);
 }
 
-.prl-spot__price {
+/* A legend sits above its fieldset's top padding, so the question carries that space itself. */
+.prl-spot__choice {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0 var(--prl-space-8) var(--prl-space-8);
+}
+
+.prl-spot__question {
+  max-width: var(--prl-measure);
+  margin-block-end: var(--prl-space-6);
+  padding-block-start: var(--prl-space-7);
+  color: var(--prl-text);
+  font-size: var(--prl-type-body-lg);
+  font-weight: var(--prl-weight-semibold);
+  line-height: var(--prl-leading-snug);
+}
+
+.prl-spot__options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--prl-space-5);
+}
+
+/* At 360/200% two columns leave each button about 39px inside its padding, less than one word. */
+@media (width < 20em) {
+  .prl-spot__options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/** Positioned, so focusing the clipped radio scrolls to its own button. */
+.prl-spot__option {
+  position: relative;
+  display: grid;
+  cursor: pointer;
+}
+
+/** The same mark for either choice, so neither reads as the right one. */
+.prl-spot__radio:checked + .prl-spot__button {
+  border-color: var(--prl-accent-edge);
+  border-width: var(--prl-focus-width);
+  background-color: var(--prl-surface-active);
+}
+
+/** The ring the clipped radio cannot draw. Same tokens as `base.css`, on the visible button. */
+.prl-spot__radio:focus-visible + .prl-spot__button {
+  outline: var(--prl-focus-width) solid var(--prl-focus-color);
+  outline-offset: var(--prl-focus-offset);
+}
+
+/* Fill is lost in forced colours, so `Highlight` restates the choice. */
+@media (forced-colors: active) {
+  .prl-spot__radio:checked + .prl-spot__button {
+    border-color: Highlight;
+  }
+}
+
+.prl-spot__line {
+  margin: 0;
+  max-width: var(--prl-measure);
+  padding: 0 var(--prl-space-8) var(--prl-space-5);
+  font-weight: var(--prl-weight-semibold);
+}
+
+.prl-spot__answer {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-6);
-  padding: var(--prl-space-8);
+  padding: 0 var(--prl-space-8) var(--prl-space-8);
 }
 
-.prl-spot__bet {
+.prl-spot__text {
+  max-width: var(--prl-measure);
   margin: 0;
   color: var(--prl-text-secondary);
   line-height: var(--prl-leading-body);
 }
 
-/* End-aligned, so the two figures share a line when only one label wraps (1024px). */
-.prl-spot__figures {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: end;
-  gap: var(--prl-space-6);
-  margin: 0;
-}
-
-/* Below 20em the two figures stack: side by side at 360/200% they broke "25.0%" a digit a line. */
-@media (width < 20em) {
-  .prl-spot__figures {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.prl-spot__figure dt {
-  color: var(--prl-text-muted);
-  font-size: var(--prl-type-body-sm);
-}
-
-.prl-spot__figure dd {
-  margin: 0;
+.prl-spot__text strong {
   color: var(--prl-text);
-  font-family: var(--prl-font-display);
-  font-size: var(--prl-type-display-2);
-  font-stretch: var(--prl-stretch-display);
   font-variant-numeric: var(--prl-numeric);
-  font-weight: 800;
-  line-height: 1;
 }
 
-.prl-spot__figure--have dd {
-  color: var(--prl-accent-text);
-}
-
-/** Redundant with the figures above, so it is hidden from assistive technology. */
+/** Redundant with the sentence above, so it is hidden from assistive technology. */
 .prl-spot__bar {
   position: relative;
   block-size: var(--prl-space-4);
@@ -241,212 +228,77 @@
   background-color: var(--prl-text);
 }
 
-.prl-spot__caption {
-  max-width: var(--prl-measure);
-  color: var(--prl-text-secondary);
-  font-size: var(--prl-type-body-sm);
-  line-height: var(--prl-leading-body);
-}
-
-/* The loop. Scoped to `.prl-home__section .prl-spine*` because the same component is a
-   breadcrumb inside a hand, where a rail would be noise. Overrides `globals.css` at (0,2,0). */
-
-/** The rail moves from the `<ol>` onto each step, so each segment can carry a node. */
-.prl-home__section .prl-spine {
-  gap: var(--prl-space-8);
-  border-block-start: 0;
-}
-
-.prl-home__section .prl-spine__step {
-  gap: var(--prl-space-2);
-  padding-block-start: var(--prl-space-8);
-}
-
-.prl-home__section .prl-spine__detail {
-  margin-block-start: var(--prl-space-4);
-  color: var(--prl-text-secondary);
-  font-size: var(--prl-type-body-sm);
-  line-height: var(--prl-leading-body);
-}
-
-/** `--prl-line-strong`, because the decorative hairline is 1.44:1 on the page ground and disappears. */
-.prl-home__section .prl-spine__step::before {
-  width: 100%;
-  border-block-start: 1px solid var(--prl-line-strong);
-}
-
-/**
- * The node is a border, not a fill, so `forced-colors` repaints it. The page-coloured centre makes the
- * rail pass behind it, and the `-50%` translate centres it on the step's block-start edge.
- */
-.prl-home__section .prl-spine__step::after {
-  content: "";
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  width: var(--prl-space-5);
-  height: var(--prl-space-5);
-  border: var(--prl-space-1) solid var(--prl-accent-edge);
-  border-radius: var(--prl-radius-pill);
-  background-color: var(--prl-surface-page);
-  transform: translateY(-50%);
-}
-
-/**
- * The numeral is an `aria-hidden` index, so it stays quiet and the step name is the heading.
- * `text-transform` and `letter-spacing` are overridden because `ProcessSpine.tsx` gives the label
- * `prl-label prl-label--strong`.
- */
-.prl-home__section .prl-spine__index {
-  color: var(--prl-text-muted);
-  font-size: var(--prl-type-label);
-  font-variant-numeric: var(--prl-numeric);
-  font-weight: var(--prl-weight-regular);
-  letter-spacing: var(--prl-tracking-index);
-  line-height: var(--prl-leading-snug);
-}
-
-.prl-home__section .prl-spine__label {
-  color: var(--prl-text);
+.prl-spot__title {
+  margin: var(--prl-space-5) 0 0;
   font-size: var(--prl-type-heading);
-  font-weight: var(--prl-weight-semibold);
   letter-spacing: var(--prl-tracking-heading);
-  line-height: var(--prl-leading-heading);
-  text-transform: none;
 }
 
-/* Metrics band. Every figure carries its source note. */
-
-.prl-metrics {
+.prl-spot__endings {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--prl-space-9);
-}
-
-.prl-metrics .prl-metric__note {
-  max-width: var(--prl-measure);
-}
-
-/* Three ways in. Columns divided by rules, not three boxed cards. */
-
-.prl-home__ways {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--prl-space-9);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--prl-space-6);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.prl-home__way {
-  display: grid;
-  gap: var(--prl-space-5);
-  align-content: start;
-  padding-block-start: var(--prl-space-7);
-  border-block-start: 2px solid var(--prl-text);
+@media (width < 30em) {
+  .prl-spot__endings {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
-/* A step below the section's h2, as a lesson panel's title is: at the h2's size and 800 the three
-   titles outweighed "Three ways in". */
-.prl-home__way-title {
-  display: flex;
-  gap: var(--prl-space-4);
-  align-items: baseline;
-  margin: 0;
-  font-family: var(--prl-font-display);
-  font-size: var(--prl-type-heading);
-  font-stretch: var(--prl-stretch-display);
-  font-weight: var(--prl-weight-bold);
-  letter-spacing: var(--prl-tracking-heading);
-}
-
-.prl-home__way-text {
-  margin: 0;
-  color: var(--prl-text-secondary);
-  line-height: var(--prl-leading-body);
-}
-
-.prl-home__way-points {
+/** Both endings are drawn alike, so the win is not a reward. */
+.prl-spot__ending {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-4);
   align-content: start;
-  gap: var(--prl-space-3);
-  margin: 0;
-  padding-inline-start: var(--prl-space-7);
-  color: var(--prl-text-muted);
-  font-size: var(--prl-type-body-sm);
-  line-height: var(--prl-leading-snug);
 }
 
-.prl-home__way-link {
-  margin: 0;
-  font-weight: var(--prl-weight-semibold);
+.prl-spot__ending .prl-spot__cards {
+  justify-content: start;
 }
 
-.prl-home__way-link a {
+.prl-spot__ending .prl-card {
+  animation: prl-card-deal var(--prl-dur-in) var(--prl-ease-enter) backwards;
+  animation-delay: calc(var(--prl-deal-index, 0) * var(--prl-dur-deal-stagger));
+}
+
+.prl-spot__ending .prl-card:nth-child(2) {
+  --prl-deal-index: 1;
+}
+
+.prl-spot__lesson {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--prl-target-min);
-  max-inline-size: 100%;
 }
 
-/* Responsive. Two columns at 600px and more at 900px, per design system section 10. */
-
-@media (min-width: 37.5em) {
-  .prl-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+/** Written as what to hide, so a browser without `:has()` drops the rule and shows the answer. */
+.prl-spot:not(:has(.prl-spot__radio:checked)) .prl-spot__answer,
+.prl-spot:not(:has(.prl-spot__radio[value="fold"]:checked)) .prl-spot__line--fold,
+.prl-spot:not(:has(.prl-spot__radio[value="call"]:checked)) .prl-spot__line--call {
+  display: none;
 }
 
-/* One column here drew each way's 2px rule twice as wide as its text, so the title takes a left track.
-   `span 4` is the way's four children: title, text, points and link. */
-@media (37.5em <= width < 56.25em) {
-  .prl-home__way {
-    grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
-    column-gap: var(--prl-space-9);
-  }
+/** `none`, because a paragraph's own measure would centre it narrower than the shell. */
+.prl-home__checks {
+  max-width: none;
+  margin-block-end: 0;
+  padding-block-end: var(--prl-section-y);
+}
 
-  .prl-home__way-title {
-    grid-row: 1 / span 4;
-    align-self: start;
-  }
-
-  .prl-home__way > :not(.prl-home__way-title) {
-    grid-column: 2;
-  }
+.prl-home__checks a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--prl-target-min);
 }
 
 @media (min-width: 56.25em) {
-  .prl-metrics {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    /* The rules between cells stand in for the gap. */
-    gap: var(--prl-space-7);
-  }
-
-  /** `.prl-metrics` is a `<div>` of `Metric` components, so `> *` is exactly the four cells. */
-  .prl-metrics > * {
-    padding-inline-start: var(--prl-space-7);
-    border-inline-start: var(--prl-hairline);
-  }
-
-  .prl-metrics > :first-child {
-    padding-inline-start: 0;
-    border-inline-start: 0;
-  }
-
   .prl-home__hero {
     padding-block: var(--prl-space-11) var(--prl-section-y);
-  }
-
-  .prl-home__ways {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: repeat(4, auto);
-    gap: var(--prl-space-5) var(--prl-space-9);
-  }
-
-  .prl-home__way {
-    grid-row: span 4;
-    grid-template-rows: subgrid;
   }
 }
 

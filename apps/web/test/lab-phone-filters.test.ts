@@ -142,13 +142,14 @@ describe('lab filters on a phone', () => {
       rule(grid.slice(wide), '.prl-grid'),
       /grid-template-columns:\s*repeat\(12,\s*minmax\(0,\s*1fr\)\)/u,
     );
-    // At every width, because 600px at 200% text overflowed too. The nowrap chip set the card's width.
+    // At every width, because 600px at 200% text overflowed too. A word wider than the card may break.
     const card = topLevelRule(code, '.prl-lab-card');
     assert.match(card, /min-inline-size:\s*0/u);
     assert.match(card, /max-inline-size:\s*100%/u);
-    const chip = topLevelRule(code, '.prl-lab-card .prl-chip');
-    assert.match(chip, /white-space:\s*normal/u);
-    assert.match(chip, /overflow-wrap:\s*break-word/u);
+    const line = topLevelRule(code, '.prl-lab-card__chips');
+    assert.match(line, /min-inline-size:\s*0/u);
+    assert.match(line, /overflow-wrap:\s*break-word/u);
+    assert.doesNotMatch(line, /white-space:\s*nowrap/u);
   });
 
   it('sits after every base rule it overrides, because a media query adds no specificity', () => {
