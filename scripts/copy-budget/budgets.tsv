@@ -222,7 +222,7 @@ page/apps/web/src/lib/post-hand-labels.ts	34	0
 page/apps/web/src/lib/quiz-attempts.ts	88	0
 page/apps/web/src/lib/quiz-tolerance.ts	15	0
 page/apps/web/src/lib/quiz-verdict.ts	36	0
-page/apps/web/src/lib/record-data.ts	121	0
+page/apps/web/src/lib/record-data.ts	111	0
 page/apps/web/src/lib/replay-steps.ts	58	0
 page/apps/web/src/lib/review-fetch.ts	27	0
 page/apps/web/src/lib/review-titles.ts	27	0

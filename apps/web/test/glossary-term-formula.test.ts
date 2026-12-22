@@ -39,7 +39,7 @@ it('renders the open popover formula as phrasing content, one line span per writ
   const html = openPanel();
   assert.match(
     html,
-    /<span class="prl-term__definition"><strong>the price of a call compared here<\/strong> The price of a call\.<\/span>/u,
+    /<span class="prl-term__definition"><strong>the price of a call compared here<\/strong>\. The price of a call\.<\/span>/u,
   );
   assert.doesNotMatch(html, /<(?:pre|div)\b/u);
   const wrapper = '<span class="prl-formula__expression prl-term__formula">';
