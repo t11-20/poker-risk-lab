@@ -81,10 +81,6 @@ export const UI_TIPS = {
     term: 'stack after',
     text: 'The chips you would have left once this amount goes in.',
   },
-  equity: {
-    term: 'equity',
-    text: 'Equity is your average share of the pot if every card still to come were dealt out.',
-  },
   method: {
     term: 'exact count and estimate',
     text: 'An exact count checks every possible deal, and an estimate uses a large random sample of deals.',
