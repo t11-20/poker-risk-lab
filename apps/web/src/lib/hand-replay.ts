@@ -103,8 +103,17 @@ interface ForcedBets {
   readonly approximate: boolean;
 }
 
-/** `-net - paid` is exact for a seat that won nothing. Winners share the rest of the first `potBefore`. */
+/**
+ * The API sends what each seat posted. Without it, `-net - paid` is exact for a seat that got nothing
+ * back, and the other seats share the rest of the first `potBefore`.
+ */
 function recoverForcedBets(review: HandReviewResponse): ForcedBets {
+  if (review.forcedBets !== undefined) {
+    return {
+      bySeat: new Map(review.forcedBets.map(({ seat, amount }) => [seat, amount])),
+      approximate: false,
+    };
+  }
   const paid = new Map<number, number>();
   for (const seat of review.seats) paid.set(seat.seat, 0);
   for (const decision of review.decisions) {

@@ -19,6 +19,7 @@ import type {
   AutomaticReason,
   CoachReport,
   HandReviewDecision,
+  HandReviewForcedBet,
   HandReviewResponse,
   HandReviewSeat,
   HandSummary,
@@ -631,6 +632,16 @@ function openReplay(
     openTally(hand, seats, config, dealt, { smallBlindSeat, bigBlindSeat }),
   );
   return candidates.find((state) => potTotal(state) === postedByForcedBets) ?? candidates[0] ?? null;
+}
+
+/** Null unless the blinds explain the first recorded pot exactly. Read before any decision moves the state. */
+function forcedBetsOf(
+  opened: ReplayState | null,
+  first: HandActionRow | undefined,
+): readonly HandReviewForcedBet[] | null {
+  if (opened === null || first === undefined) return null;
+  if (potTotal(opened) !== first.pot_after - first.amount_paid) return null;
+  return [...opened.seats].map(([seat, entry]) => ({ seat, amount: entry.startingStack - entry.stack }));
 }
 
 function closeStreet(state: ReplayState, nextStreet: string): void {
@@ -1375,12 +1386,15 @@ function planHandReview(input: BuildHandReviewInput, options: BuildHandReviewOpt
   // walk starts from.
   const actions = [...input.actions].sort((a, b) => a.sequence - b.sequence);
 
+  const opened = config === null ? null : openReplay(hand, seats, config, actions);
+  const forcedBets = forcedBetsOf(opened, actions[0]);
+
   const planned = planDecisions(actions, {
     hand,
     viewer,
     board: board === null ? [] : board.cards,
     bigBlind: config === null ? 0 : config.bigBlind,
-    state: config === null ? null : openReplay(hand, seats, config, actions),
+    state: opened,
     budget,
   });
 
@@ -1397,6 +1411,7 @@ function planHandReview(input: BuildHandReviewInput, options: BuildHandReviewOpt
       commitmentRoot: hand.commitment_root,
       commitmentContext: hand.commitment_context,
       buttonSeat: hand.button_seat,
+      ...(forcedBets === null ? {} : { forcedBets }),
       reveal: revealCheck.reveal,
       verification: revealCheck.verification,
       seats: seats.map((seat) => toResponseSeat(seat)),

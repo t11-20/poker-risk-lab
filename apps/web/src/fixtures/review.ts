@@ -41,6 +41,11 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
   commitmentRoot: '9e1f07f25216506575ad44f62e0827411aadb092a9a1fe5352df3b69045b1612',
   commitmentContext: 'room-lab-01:42:hand-0042',
   buttonSeat: 0,
+  forcedBets: [
+    { seat: 0, amount: 0 },
+    { seat: 1, amount: 10 },
+    { seat: 2, amount: 20 },
+  ],
   reveal: {
     commitment: {
       algorithm: 'sha256',
@@ -1002,6 +1007,11 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
   commitmentRoot: '3abc00d9db40420086ed9326bbb6036382e1b04bc6ee65442444e55752a7c76f',
   commitmentContext: 'room-lab-01:41:hand-0041',
   buttonSeat: 0,
+  forcedBets: [
+    { seat: 0, amount: 0 },
+    { seat: 1, amount: 10 },
+    { seat: 2, amount: 20 },
+  ],
   reveal: {
     commitment: {
       algorithm: 'sha256',
