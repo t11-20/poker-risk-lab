@@ -18,6 +18,7 @@ import {
   resolveSizedAction,
   SIZING_PRESETS,
   sameBounds,
+  startingBetTo,
 } from '../src/bet-sizing.ts';
 import type { LegalAction } from '../src/view-types.ts';
 
@@ -420,5 +421,28 @@ describe('the invariant: nothing out of range can escape', () => {
       }
     }
     assert.ok(checked > 200, `expected a broad sweep, only checked ${checked}`);
+  });
+});
+
+describe('startingBetTo', () => {
+  const spot = (min: number, max: number, pot: number, toCall = 0) => ({
+    bounds: bounds(min, max),
+    pot,
+    toCall,
+    committedThisStreet: 0,
+  });
+
+  it('starts at half the pot, not the minimum (10 into 715 read as the suggested size)', () => {
+    assert.equal(startingBetTo(spot(10, 990, 716)), 358);
+    // Facing 100 into 300: call 100, then half of the 400 pot after the call.
+    assert.equal(startingBetTo(spot(200, 840, 300, 100)), 300);
+  });
+
+  it('starts at the minimum where half the pot is under it', () => {
+    assert.equal(startingBetTo(spot(200, 840, 100, 100)), 200);
+  });
+
+  it('starts at the minimum, never all in, where half the pot is past the whole stack', () => {
+    assert.equal(startingBetTo(spot(10, 150, 400)), 10);
   });
 });
