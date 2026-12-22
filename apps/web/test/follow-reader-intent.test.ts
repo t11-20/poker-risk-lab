@@ -64,15 +64,32 @@ describe('whether the reader has scrolled away from the band since they last act
   });
 });
 
+describe('a notice above the table moves the page, not the reader', () => {
+  // 844x390: the notice took scrollY from 910 to 1028 between the reader's fold and their next turn.
+  const SIDEWAYS = { maxScroll: 1789, viewHeight: 390 } as const;
+
+  it('says no whether or not the browser scrolled along with the table', () => {
+    assert.equal(readerScrolledAway({ ...SIDEWAYS, anchor: 910, shifted: 118, scrollY: 1028 }), false);
+    assert.equal(readerScrolledAway({ ...SIDEWAYS, anchor: 1043, shifted: -118, scrollY: 925 }), false);
+    assert.equal(readerScrolledAway({ ...SIDEWAYS, anchor: 0, shifted: 118, scrollY: 0 }), false);
+  });
+
+  it('says yes for a reader who scrolled as well', () => {
+    assert.equal(readerScrolledAway({ ...SIDEWAYS, anchor: 910, shifted: 118, scrollY: 728 }), true);
+    assert.equal(readerScrolledAway({ ...SIDEWAYS, anchor: 910, shifted: 0, scrollY: 1028 }), true);
+  });
+});
+
 /** The decision follow asks before it scrolls, and both its own scrolls and the reader's acts re-anchor. */
 const keyedOnIntent = (source: string): boolean => {
   const hook = /function useFollowTheTable\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
   const turn = /useEffect\(\(\) => \{\s*if \(turnEdge === ''\) return;[\s\S]*?\}, \[/u.exec(hook)?.[0] ?? '';
   return (
-    /const away = readerScrolledAway\(/u.test(turn) &&
+    /return anchor\.readerIsAway\(\);/u.test(turn) &&
+    /const away = readerIsAway\(\);/u.test(turn) &&
     /if \(sized !== 0 && !away\) follow\(sized\);/u.test(turn) &&
     /if \(by !== 0 && !away\) follow\(by\);/u.test(turn) &&
-    /acted: \(\) => \{\s*anchor\.current = window\.scrollY;\s*\}/u.test(hook) &&
+    /acted: \(\) => \{\s*anchor\.mark\(\);\s*\}/u.test(hook) &&
     /const act = \(action: TableAction\): void => \{\s*follow\.acted\(\);/u.test(source)
   );
 };
@@ -84,10 +101,10 @@ const keyedOnIntent = (source: string): boolean => {
 const anchorsEachHand = (source: string): boolean => {
   const hook = /function useFollowTheTable\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
   const reset =
-    /useEffect\(\(\) => \{\s*if \(handId === null \|\| handId === anchoredHand\.current\) return;\s*anchoredHand\.current = handId;\s*anchor\.current = window\.scrollY;\s*\}, \[handId\]\);/u.exec(
+    /useEffect\(\(\) => \{\s*if \(handId === null \|\| handId === anchoredHand\.current\) return;\s*anchoredHand\.current = handId;\s*anchor\.mark\(\);\s*\}, \[handId, anchor\]\);/u.exec(
       hook,
     );
-  const turn = hook.indexOf('const away = readerScrolledAway(');
+  const turn = hook.indexOf('anchor.readerIsAway()');
   return reset !== null && turn > reset.index;
 };
 
@@ -139,11 +156,11 @@ describe('a new hand starts the reader afresh', () => {
     const old = `function useFollowTheTable(live: LiveTableModel, band: Band): void {
   useEffect(() => {
     if (turnEdge === '') return;
-    const away = readerScrolledAway({ anchor: anchor.current });
+    const away = anchor.readerIsAway();
   }, [turnEdge]);
   useEffect(() => {
     if (watchEdge === null) return;
-    if (dealt) anchor.current = window.scrollY;
+    if (dealt) anchor.mark();
   }, [watchEdge]);
 }
 `;

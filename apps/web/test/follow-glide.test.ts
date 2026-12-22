@@ -18,6 +18,7 @@ const GLIDE_MS = 400;
 class Page {
   y = 0;
   rowTop = 700;
+  stageTop = 0;
   bandHeight = 220;
   /** How far the page still runs on after a stop, because the browser scrolls on another thread. */
   slip = 0;
@@ -82,7 +83,11 @@ class Page {
     const bar = { ...row, querySelector: () => row };
     const band = {
       style: {},
-      parentElement: null,
+      parentElement: {
+        getBoundingClientRect: () => box(this.stageTop, 800)(),
+        querySelector: () => null,
+        querySelectorAll: () => [],
+      },
       contains: () => true,
       getBoundingClientRect: () => box(560, this.bandHeight)(),
       querySelector: (selector: string) =>
@@ -124,6 +129,12 @@ class Page {
     this.fire('scroll');
   }
 
+  /** The page coasts on after the finger lifts, with no input event. */
+  coastTo(y: number): void {
+    this.y = y;
+    this.fire('scroll');
+  }
+
   /** A finger on the page ends a running smooth scroll and moves nothing. */
   tap(): void {
     this.glide = null;
@@ -132,6 +143,7 @@ class Page {
   /** A layout change above the view moves the page. Chrome keeps the running scroll's end. */
   shift(by: number, movesEnd = false): void {
     this.y += by;
+    this.stageTop += by;
     this.rowTop += by;
     if (movesEnd && this.glide !== null)
       this.glide = { ...this.glide, from: this.glide.from + by, to: this.glide.to + by };
@@ -357,6 +369,74 @@ describe('the follow while its own scroll is still running', () => {
       assert.equal(page.y, back);
     });
   }
+
+  const moves: readonly [string, (page: Page) => void][] = [
+    ['still coasting from a flick', (page) => page.coastTo(page.y - 60)],
+    ['pushed by a notice', (page) => page.shift(119)],
+  ];
+  for (const [name, move] of moves) {
+    it(`leaves a reader who scrolled away where they are when the turn finds the page ${name}`, (t) => {
+      const page = new Page(t);
+      page.firstTurn();
+      page.wait(2_000);
+      page.press('Enter');
+      page.frame('');
+      page.wheelTo(page.y - 200);
+      page.wait(500);
+      page.frame('Your turn again');
+      page.wait(40);
+      move(page);
+      const { y } = page;
+      page.wait(2_000);
+      assert.equal(page.y, y);
+    });
+  }
+
+  for (const by of [119, -119]) {
+    it(`follows a turn after a notice moved a page at rest ${String(by)}px`, (t) => {
+      const page = new Page(t);
+      page.firstTurn();
+      page.wait(2_000);
+      page.press('Enter');
+      page.wait(20);
+      page.frame('');
+      page.wait(2_000);
+      page.shift(by);
+      page.wait(500);
+      page.rowTop = page.y + VIEW;
+      page.frame('Your turn again');
+      page.wait(1_500);
+      assert.ok(page.seesRow(), `row at ${String(page.rowTop)}, page at ${String(page.y)}`);
+    });
+  }
+
+  it('leaves a reader who scrolled away from a page a notice had moved', (t) => {
+    const page = new Page(t);
+    page.firstTurn();
+    page.wait(2_000);
+    page.press('Enter');
+    page.wait(20);
+    page.frame('');
+    page.wait(1_500);
+    page.shift(119);
+    page.wheelTo(page.y - 300);
+    page.wait(500);
+    const { y } = page;
+    page.frame('Your turn again');
+    page.wait(1_500);
+    assert.equal(page.y, y);
+  });
+
+  it('leaves the page where Tab took it', (t) => {
+    const page = new Page(t);
+    page.firstTurn();
+    page.wait(600);
+    page.fire('keydown', { key: 'Tab', target: null });
+    page.coastTo(page.y - 300);
+    const { y } = page;
+    page.wait(2_000);
+    assert.equal(page.y, y);
+  });
 
   it('jumps, and has nothing to stop, for a reader with reduced motion', (t) => {
     const page = new Page(t, true);

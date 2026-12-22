@@ -142,6 +142,8 @@ function roundToHeaderRows(by: number, geometry: InFlowGeometry, low: number, hi
 export interface ReaderPosition {
   /** `scrollY` at the reader's last act, carried along by the follow's own scrolls. Null before one. */
   readonly anchor: number | null;
+  /** How far the table has moved on the page since then, down being positive. */
+  readonly shifted?: number;
   readonly scrollY: number;
   /** A page that shrank below the anchor clamps `scrollY` without the reader moving. */
   readonly maxScroll: number;
@@ -190,9 +192,14 @@ export function glideAfterScroll(glide: Glide, scrollY: number, now: number): Gl
 }
 
 /** The turn region still announces the next turn when the reader has moved away from the band. */
-export function readerScrolledAway({ anchor, scrollY, maxScroll, viewHeight }: ReaderPosition): boolean {
+export function readerScrolledAway(position: ReaderPosition): boolean {
+  const { anchor, shifted = 0, scrollY, maxScroll, viewHeight } = position;
   if (anchor === null) return false;
-  return Math.abs(Math.min(anchor, maxScroll) - scrollY) > viewHeight / 4;
+  // Chrome mostly scrolls along with content that moves, but not at the top of the page. Either way the
+  // reader is still in place.
+  return [anchor, anchor + shifted].every(
+    (place) => Math.abs(Math.min(place, maxScroll) - scrollY) > viewHeight / 4,
+  );
 }
 
 /**
