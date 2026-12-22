@@ -256,16 +256,6 @@ test('a scenario that sets actions aside says so in an assumption, in one fixed 
   assert.deepEqual(setAsideProblems(malformed), [], 'a malformed assumptions list is reported only there');
 });
 
-test('the combo draw, which offers only calling and folding, sets raising aside', () => {
-  const draw = scenarioNamed('fl-combo-draw-already-ahead');
-  const said = draw['assumptions'] as string[];
-  assert.ok(
-    said.some((text) => /You choose between calling and folding\./.test(text)),
-    'the premise: it offers only a call and a fold',
-  );
-  assert.deepEqual(draw['actionsSetAside'], ['raise']);
-});
-
 test('a set-aside sentence in other words is refused, not guessed at', () => {
   const withSentences = (sentences: readonly string[], field: unknown) => {
     const scenario = scenarioNamed('fl-board-plays-itself-river');

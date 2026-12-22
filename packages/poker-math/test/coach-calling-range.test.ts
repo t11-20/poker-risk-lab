@@ -347,6 +347,27 @@ test('a spot that says nobody folds and also states a fold rate above 0 is refus
   assert.doesNotThrow(() => buildCoachReport(both(0)));
 });
 
+test('with several callers possible, a spot where nobody folds says only one is counted (REGRESSION)', () => {
+  const range = parseRange('99, AK, KQ, KT, QQ, 88', parseCards(`${HERO} ${BOARD}`));
+  const report = buildCoachReport(
+    river(50, {
+      wholeRangeContinues: true,
+      opponents: [
+        { label: 'the bettor', range },
+        { label: 'the caller', range },
+      ],
+      opponentStacks: [
+        { behind: 250, committedThisStreet: 50 },
+        { behind: 250, committedThisStreet: 50 },
+      ],
+    }),
+  );
+  const stated = report.assumptions.filter((line) => line.startsWith('Bet and raise figures assume'));
+  assert.deepEqual(stated, [
+    'Bet and raise figures assume nobody folds, but count the units of one caller only.',
+  ]);
+});
+
 test('beside an all-in seat, a spot where nobody folds says every bet is called and nothing of a guess', () => {
   const range = parseRange('99, AK, KQ, KT, QQ, 88', parseCards(`${HERO} ${BOARD}`));
   const report = buildCoachReport(
