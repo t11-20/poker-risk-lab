@@ -272,9 +272,16 @@ export interface CoachSuggestion {
    * Defensible sizes for this action, as street totals ("raise to"). Both ends, and every candidate
    * between them, are priced within one big blind of the best candidate and accepted by the engine.
    * `min === max` when only one size qualifies. Absent for fold and check.
+   * From the starting guide, a raise runs from the half-pot size to the pot size, whatever they are worth.
    */
   readonly sizeRange?: { readonly min: number; readonly max: number };
   readonly confidence: 'low' | 'moderate' | 'reasonable';
+  /**
+   * What the action rests on. `starting-guide` is a rule of thumb for before the flop, so no client may
+   * show a units figure as its worth or score a decision against it. Absent means `units`, which is all
+   * an older report could mean.
+   */
+  readonly basis?: 'units' | 'starting-guide';
   readonly reason: string;
   /** What would change this suggestion. Always populated. */
   readonly whatWouldChangeIt: readonly string[];

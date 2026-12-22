@@ -13,6 +13,7 @@
  * Every probability that leaves this file is a fraction in 0..1. Percentage points appear only in fields
  * named for them (`errorPoints`, `confidenceHalfWidthPoints`).
  * It does not solve the spot. It evaluates the available actions against one stated range assumption.
+ * Before the flop the live Coach may name an action from the starting guide instead (`starting-guide.ts`).
  */
 
 import type {
@@ -50,6 +51,7 @@ import { computeOuts, type OutsResult, standingPhraseOf } from './outs.ts';
 import { exactRange, type ParsedRange } from './ranges.ts';
 import { sprBandFor, sprPlaces } from './spr-band.ts';
 import { effectiveStack, type SizingOption, sizingOptionAt, stackToPotRatio } from './stacks.ts';
+import { guideSuggestion, startingGuideFor } from './starting-guide.ts';
 import {
   type OfferedSize,
   offeredSizes,
@@ -251,6 +253,11 @@ export interface CoachInput {
    * opponent does not fold. No row is then priced against part of it, and every row assumes no folds.
    */
   readonly wholeRangeContinues?: boolean;
+  /**
+   * Read a paid preflop decision with players still to act from the starting guide, not the units table.
+   * Only the live Coach asks: a Lab scenario teaches the units table, so its reading stays that table's.
+   */
+  readonly preflopGuide?: boolean;
   /** Caps Monte Carlo work when the exact path does not fit. */
   readonly samples?: number;
   readonly seed?: number;
@@ -1935,6 +1942,28 @@ function buildSuggestion(
   };
 }
 
+/** The starting guide's reading, or null where it was not asked for or does not apply. */
+function guideReading(
+  input: CoachInput,
+  candidates: readonly ActionCandidate[],
+  unitsReading: CoachSuggestion,
+): CoachSuggestion | null {
+  const guide = input.preflopGuide === true ? startingGuideFor(input) : null;
+  if (guide === null) return null;
+  const context = sizingContextFor(input);
+  const sizeOf = (id: 'half' | 'pot'): number => {
+    const preset = TABLE_SIZING_PRESETS.find((entry) => entry.id === id);
+    if (preset === undefined) throw new CoachError(`internal: the bar has no ${id} size`);
+    return presetTo(preset, context);
+  };
+  const canRaise = candidates.some((row) => row.action === 'raise');
+  return guideSuggestion(guide, {
+    callTo: betLevelOf(input),
+    raiseSizes: canRaise ? { min: sizeOf('half'), max: sizeOf('pot') } : null,
+    tableRaises: unitsReading.action === 'raise',
+  });
+}
+
 /** A tie measured against the hands that call holds only against them, so it says so. */
 function nearTie(rival: { readonly byCallers?: boolean } | undefined): string {
   const against = rival?.byCallers === true ? ' against those hands' : '';
@@ -2217,7 +2246,8 @@ export function buildCoachReport(input: CoachInput): CoachReport {
   const candidates = buildCandidates(input, hero.equity, foldEquity, split);
   const heroCallIsAllIn = callIsAllIn(candidates);
   const stackContext = buildStackContext(input, heroCallIsAllIn);
-  const suggestion = buildSuggestion(candidates, input, equitySummary, outs, split, behind);
+  const unitsReading = buildSuggestion(candidates, input, equitySummary, outs, split, behind);
+  const suggestion = guideReading(input, candidates, unitsReading) ?? unitsReading;
   const uncertainty = buildUncertainty(
     equityResult,
     input,
