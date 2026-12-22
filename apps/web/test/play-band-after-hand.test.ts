@@ -72,7 +72,9 @@ describe('"Deal the next hand" is in the band once the hand is complete', () => 
 /** The callout's sentence, with the review offered as a button in the band rather than a link here. */
 const cardRecommendsOnly = (source: string): boolean => {
   const card =
-    /<Callout tone="note" title="How the hand ended">([\s\S]*?)<\/Callout>/u.exec(source)?.[1] ?? '';
+    /function HandSummary\([\s\S]*?\n\}\n/u.exec(source)?.[0] ??
+    /<Callout tone="note" title="How the hand ended">([\s\S]*?)<\/Callout>/u.exec(source)?.[1] ??
+    '';
   return card.includes('The hand’s review checks each decision.') && !card.includes('<Link');
 };
 

@@ -226,17 +226,10 @@ function CoachUnavailable({
 }
 
 /** What the panel says once the hand is over, in place of any analysis. See `lib/coach-body.ts`. */
-function CoachHandOver({
-  reviewHref,
-  outcome,
-}: {
-  readonly reviewHref: string | undefined;
-  readonly outcome: string | null;
-}): ReactElement {
+function CoachHandOver({ reviewHref }: { readonly reviewHref: string | undefined }): ReactElement {
   return (
     <div className="prl-empty">
       <p className="prl-label">Hand over</p>
-      {outcome === null ? null : <p>{outcome}</p>}
       {reviewHref === undefined ? (
         <p>Nothing left to decide.</p>
       ) : (
@@ -401,7 +394,20 @@ function TableRegion(props: TableRegionProps): ReactElement {
   );
 }
 
-function HandSummary({ summary }: { readonly summary: readonly string[] }): ReactElement {
+/** Pot by pot only when the bar's one sentence cannot tell it all: several pots, or no sentence. */
+function HandSummary({
+  summary,
+  told,
+}: {
+  readonly summary: readonly string[];
+  readonly told: boolean;
+}): ReactElement {
+  const note = (
+    <p className="prl-play__summary-note">
+      One result says little about how well you chose. The hand’s review checks each decision.
+    </p>
+  );
+  if (told) return note;
   return (
     <Callout tone="note" title="How the hand ended">
       <ul className="prl-play__summary">
@@ -409,11 +415,13 @@ function HandSummary({ summary }: { readonly summary: readonly string[] }): Reac
           <li key={line}>{line}</li>
         ))}
       </ul>
-      <p className="prl-play__summary-note">
-        One result says little about how well you chose. The hand’s review checks each decision.
-      </p>
+      {note}
     </Callout>
   );
+}
+
+function contestedPots(result: NonNullable<PlayerView['result']>): PlayerView['pots'] {
+  return result.pots.filter((pot) => pot.eligibleSeats.length >= 2);
 }
 
 /** No idle line: the lobby says how to start once, above the table. */
@@ -494,7 +502,7 @@ function listed(names: readonly string[]): string {
  * because two seats both marked "won" did not say who won what. A pot only one seat could win is no win.
  */
 function winsBySeat(result: NonNullable<PlayerView['result']>): ReadonlyMap<number, string> {
-  const contested = result.pots.filter((pot) => pot.eligibleSeats.length >= 2);
+  const contested = contestedPots(result);
   const potName = (index: number): string => {
     if (contested.length === 1) return 'the pot';
     return index === 0 ? 'the main pot' : `side pot ${String(index)}`;
@@ -811,7 +819,6 @@ interface CoachSheetProps {
   readonly coachUnavailableReason: string | undefined;
   readonly onRetryCoach: (() => void) | undefined;
   readonly reviewHref: string | undefined;
-  readonly outcome: string | null;
 }
 
 function CoachSheet({
@@ -820,7 +827,6 @@ function CoachSheet({
   coachUnavailableReason,
   onRetryCoach,
   reviewHref,
-  outcome,
 }: CoachSheetProps): ReactElement {
   const [open, setOpen] = useState(false);
   const [dragPx, setDragPx] = useState<number | null>(null);
@@ -979,7 +985,7 @@ function CoachSheet({
 
       <div className="prl-play__coach-body" ref={bodyRef} tabIndex={-1} onBlurCapture={focus.onBlurCapture}>
         {body === 'hand-over' ? (
-          <CoachHandOver reviewHref={reviewHref} outcome={outcome} />
+          <CoachHandOver reviewHref={reviewHref} />
         ) : body === 'report' && report !== null ? (
           <CoachPanel report={report} readingFirst />
         ) : body === 'skeleton' ? (
@@ -1074,7 +1080,14 @@ export function TableStage(props: TableStageProps): ReactElement {
           reviewHref={props.reviewHref}
         />
         {status === 'complete' && summary !== undefined && summary.length > 0 ? (
-          <HandSummary summary={summary} />
+          <HandSummary
+            summary={summary}
+            told={
+              view?.result != null &&
+              contestedPots(view.result).length < 2 &&
+              tableStory(view, seatNames) !== null
+            }
+          />
         ) : null}
       </div>
 
@@ -1084,7 +1097,6 @@ export function TableStage(props: TableStageProps): ReactElement {
         coachUnavailableReason={props.coachUnavailableReason}
         onRetryCoach={props.onRetryCoach}
         reviewHref={props.reviewHref}
-        outcome={tableStory(view, seatNames)}
       />
     </div>
   );

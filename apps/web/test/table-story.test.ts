@@ -136,14 +136,14 @@ describe('what the band says when a hand ends', () => {
     });
   }
 
-  it('is in one live region, and once more as plain text on the Coach card', () => {
+  it('is said once, in a live region, and not again on the Coach card', () => {
     const html = render(viewOf(playHand({ ...HAND, actions: CHECKED_DOWN }).state, 0));
     const sentence = 'You won 15 units. You had a pair of sevens.';
-    assert.equal(html.split(sentence).length - 1, 2);
+    assert.equal(html.split(sentence).length - 1, 1);
     const live = [...html.matchAll(/<(p|div)[^>]*\srole="status"[^>]*>([\s\S]*?)<\/\1>/gu)];
     assert.ok(live.length >= 3, 'the regions were not found');
     assert.equal(live.filter(([, , text = '']) => text.includes(sentence)).length, 1);
-    assert.match(html, new RegExp(`Hand over</p><p>${sentence}`, 'u'));
+    assert.match(html, /Hand over<\/p><p>Nothing left to decide/u, 'the Coach card was not found');
   });
 
   it('says only that the hand is over to a reader with no result in it', () => {
