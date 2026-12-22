@@ -172,11 +172,14 @@ describe('what a guide reading carries', () => {
       return [holds, assumptions.slice(0, ends).join(' ')];
     };
     assert.deepEqual(words('ATo', [raiseTo(900)]), [
-      'It assumes the player who raised holds one of the strongest 5% of hands. A bigger bet means fewer ' +
-        'hands, down to 5%.',
+      'It assumes the player who raised holds one of the strongest 5% of hands. A bigger bet means fewer hands.',
       'The starting guide assumes the player who raised holds one of the strongest 5% of hands. It assumes ' +
         'each of the 4 other players holds any two cards.',
     ]);
+    assert.match(
+      String(words('ATo', [raiseTo(80)])[0]),
+      /^It assumes the player who raised holds one of the strongest (?!40|5%)\d+% of hands\. A bigger bet means fewer hands, down to 5%\.$/u,
+    );
     assert.deepEqual(words('JJ', [raiseTo(20), call]), [
       'It assumes each player who raised or called a raise holds one of the strongest 40% of hands.',
       'The starting guide assumes each of the 2 players who raised or called a raise holds one of the ' +
