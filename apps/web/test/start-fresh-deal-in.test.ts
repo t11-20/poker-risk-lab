@@ -6,7 +6,13 @@
 import assert from 'node:assert/strict';
 import { describe, it, type TestContext } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { API_PATHS, type RoomSummary, WS_PROTOCOL_VERSION, type WsServerMessage } from '@prl/contracts';
+import {
+  API_PATHS,
+  type RoomMember,
+  type RoomSummary,
+  WS_PROTOCOL_VERSION,
+  type WsServerMessage,
+} from '@prl/contracts';
 import type { RawSocketHandlers } from '../src/lib/table-socket.ts';
 import type { UseLiveTableOptions, useLiveTable as useLiveTableType } from '../src/lib/use-live-table.ts';
 import { ClientHooks, importWithClientHooks, stubBrowserGlobal } from './client-hooks.ts';
@@ -18,13 +24,15 @@ const { useLiveTable } = await importWithClientHooks<{ useLiveTable: typeof useL
 
 const reader = { id: 'user-reader', displayName: 'Reader', kind: 'guest', units: 0 };
 
-function member(userId: string, seat: number | null, isBot: boolean) {
-  const bot = isBot ? { botProfile: 'nit', botDifficulty: null } : { botProfile: null, botDifficulty: null };
+function member(userId: string, seat: number | null, isBot: boolean, stack = 1000): RoomMember {
+  const bot = isBot
+    ? { botProfile: 'nit', botDifficulty: 'realistic' as const }
+    : { botProfile: null, botDifficulty: null };
   return {
     userId,
     displayName: userId,
     seat,
-    stack: 1000,
+    stack,
     isBot,
     ...bot,
     connected: true,
@@ -32,7 +40,7 @@ function member(userId: string, seat: number | null, isBot: boolean) {
   };
 }
 
-function botTable(id: string, readerSeat: number | null): RoomSummary {
+function botTable(id: string, readerSeat: number | null, botStack = 1000): RoomSummary {
   return {
     id,
     name: 'Bot table',
@@ -47,16 +55,27 @@ function botTable(id: string, readerSeat: number | null): RoomSummary {
     visibility: 'invite_only',
     members: [
       member(reader.id, readerSeat, false),
-      ...[1, 2, 3, 4, 5].map((seat) => member(`bot-${String(seat)}`, seat, true)),
+      ...[1, 2, 3, 4, 5].map((seat) => member(`bot-${String(seat)}`, seat, true, botStack)),
     ],
     createdAt: '2026-01-01T00:00:00Z',
+  };
+}
+
+const LEGEND = { profileId: 'nit', difficulty: 'realistic' } as const;
+
+function legendTable(id: string, readerSeat: number | null): RoomSummary {
+  return {
+    ...botTable(id, readerSeat),
+    name: 'Legends match',
+    maxSeats: 2,
+    members: [member(reader.id, readerSeat, false), member('bot-1', 1, true)],
   };
 }
 
 const busy = (): Response =>
   json(503, { error: { code: 'service_unavailable', message: 'The server is busy.', requestId: 'r' } });
 
-function mount(t: TestContext) {
+function mount(t: TestContext, legendMatch?: typeof LEGEND) {
   const stored = new Map<string, string>();
   stubBrowserGlobal(t, 'window', {
     sessionStorage: {
@@ -76,6 +95,7 @@ function mount(t: TestContext) {
       return { send: (data) => sent.push(JSON.parse(data).type as string), close: () => undefined };
     },
     scheduler: { now: () => 1000, delay: () => () => undefined },
+    ...(legendMatch === undefined ? {} : { legendMatch }),
   };
   const draw = () => {
     const live = hooks.render(() => useLiveTable(options));
@@ -92,13 +112,14 @@ function mount(t: TestContext) {
   return { draw, settle, receive, sent, open: () => transport?.onOpen() };
 }
 
-function network(createRoom: () => Response) {
+function network(createRoom: () => Response, rooms: () => readonly RoomSummary[] = () => []) {
   return (call: FetchCall): Response => {
     if (call.url.endsWith(API_PATHS.session())) {
       return json(200, { user: reader, csrfToken: 'token', protocolVersion: 1, oidcEnabled: false });
     }
     if (call.url.endsWith(API_PATHS.rooms()) && call.method === 'POST') return createRoom();
-    if (call.url.endsWith(API_PATHS.rooms())) return json(200, { rooms: [] });
+    if (call.url.endsWith(API_PATHS.legendMatches())) return createRoom();
+    if (call.url.endsWith(API_PATHS.rooms())) return json(200, { rooms: rooms() });
     return json(404, { error: { code: 'not_found', message: call.url, requestId: 'r' } });
   };
 }
@@ -125,7 +146,24 @@ const state = (room: RoomSummary, revision: number): WsServerMessage =>
   }) as unknown as WsServerMessage;
 
 const creates = (calls: readonly FetchCall[]): number =>
-  calls.filter((call) => call.method === 'POST' && call.url.endsWith(API_PATHS.rooms())).length;
+  calls.filter(
+    (call) =>
+      call.method === 'POST' &&
+      (call.url.endsWith(API_PATHS.rooms()) || call.url.endsWith(API_PATHS.legendMatches())),
+  ).length;
+
+/** Opens the socket on the new room and plays the frames that seat the reader. */
+function seatAndDeal(table: ReturnType<typeof mount>, room: (seat: number | null) => RoomSummary): void {
+  table.open();
+  table.receive(welcome(room(null)));
+  table.draw();
+  table.receive(state(room(null), 1));
+  table.draw();
+  table.draw();
+  table.receive(state(room(0), 2));
+  table.draw();
+  table.draw();
+}
 
 describe('a fresh table is one press, like "Deal me in"', () => {
   it('opens one table for a double press, then sits and deals without another press', async (t) => {
@@ -225,6 +263,69 @@ describe('a fresh table is one press, like "Deal me in"', () => {
         assert.equal(creates(calls), 2, 'the second press must reach the server');
         assert.equal(table.draw().phase, 'ready');
       },
+    );
+  });
+  it('starts a new Legends match and deals it in one press', async (t) => {
+    const table = mount(t, LEGEND);
+    let created = false;
+    await withStubbedFetch(
+      network(
+        () => {
+          created = true;
+          return json(201, { roomId: 'match-new', seats: [] });
+        },
+        () => (created ? [legendTable('match-new', null)] : []),
+      ),
+      async (calls) => {
+        table.draw();
+        await table.settle();
+        table.draw().startFreshTable();
+        await table.settle();
+        assert.equal(creates(calls), 1);
+        assert.ok(
+          calls.some((call) => call.url.endsWith(API_PATHS.legendMatches())),
+          'a match, not a table',
+        );
+        assert.equal(table.draw().phase, 'ready');
+      },
+    );
+    seatAndDeal(table, (seat) => legendTable('match-new', seat));
+    assert.deepEqual(
+      table.sent.filter((type) => type !== 'hello'),
+      ['sit', 'startHand'],
+    );
+  });
+
+  it('retries a failed fresh start as fresh, without asking about the finished table', async (t) => {
+    const table = mount(t);
+    let refuse = true;
+    const finished = botTable('room-finished', 0, 0);
+    await withStubbedFetch(
+      network(
+        () => (refuse ? busy() : json(201, { room: botTable('room-new', null), inviteCode: null })),
+        () => [finished],
+      ),
+      async (calls) => {
+        table.draw();
+        await table.settle();
+        table.draw().startFreshTable();
+        await table.settle();
+        assert.equal(table.draw().phase, 'failed');
+
+        refuse = false;
+        // "Try again" is the button a failed start leaves.
+        table.draw().start();
+        await table.settle();
+        const after = table.draw();
+        assert.equal(after.switchWarning, null, 'the finished table is not a table to keep');
+        assert.equal(after.phase, 'ready');
+        assert.equal(creates(calls), 2);
+      },
+    );
+    seatAndDeal(table, (seat) => botTable('room-new', seat));
+    assert.deepEqual(
+      table.sent.filter((type) => type !== 'hello'),
+      ['sit', 'startHand'],
     );
   });
 });

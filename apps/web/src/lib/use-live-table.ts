@@ -1106,10 +1106,14 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
     return () => controller.abort();
   }, [legendMatch]);
 
+  /** Set by the last fresh press, so "Try again" after it fails does not ask about the table it replaces. */
+  const retryFresh = useRef(false);
+
   const start = useCallback((): void => {
     if (phase === 'preparing' || phase === 'ready') return;
+    if (phase !== 'failed') retryFresh.current = false;
     setDealIn('wantSeat');
-    prepare({});
+    prepare(retryFresh.current ? { fresh: true } : {});
   }, [phase, prepare]);
 
   const confirmSwitch = useCallback((): void => {
@@ -1152,11 +1156,15 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
   const startFreshTable = useCallback((): void => {
     if (freshPress.current) return;
     freshPress.current = true;
+    retryFresh.current = true;
     buildFresh(BOT_TABLE_REQUEST, 'wantSeat');
   }, [buildFresh]);
 
   /** Never reuses a room, because a code is issued once, only on creation. */
-  const startPrivateTable = useCallback(() => buildFresh(FRIENDS_TABLE_REQUEST, 'off'), [buildFresh]);
+  const startPrivateTable = useCallback(() => {
+    retryFresh.current = false;
+    buildFresh(FRIENDS_TABLE_REQUEST, 'off');
+  }, [buildFresh]);
 
   /**
    * Session (often a new guest), then `POST /rooms/join`, then the socket. Shares `setupRef`, so the
