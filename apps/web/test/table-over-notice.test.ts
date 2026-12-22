@@ -50,8 +50,23 @@ describe('the table says who won and what to do next', () => {
   });
 
   it('says nothing while somebody can still play, or when the reader only waits for a person', () => {
-    assert.equal(render({ over: null, inLegendMatch: true }), '');
-    assert.equal(render({ over: { kind: 'alone' }, inLegendMatch: false }), '');
+    for (const html of [
+      render({ over: null, inLegendMatch: true }),
+      render({ over: { kind: 'alone' }, inLegendMatch: false }),
+    ]) {
+      assert.equal(text(html), '');
+      assert.doesNotMatch(html, /<button|prl-callout/u);
+    }
+  });
+
+  it('keeps a polite region mounted empty, so the win is announced when it arrives', () => {
+    const region = /<p aria-live="polite" class="prl-visually-hidden" role="status">([^<]*)<\/p>/u;
+    assert.equal(region.exec(render({ over: null, inLegendMatch: true }))?.[1], '');
+    const won = { kind: 'won', opponents: ['The Rock'] } as const;
+    assert.equal(region.exec(render({ over: won, inLegendMatch: true }))?.[1], 'You won the match');
+    assert.equal(region.exec(render({ over: won, inLegendMatch: false }))?.[1], 'You won the table');
+    // The button leaving while a new match is set up must not change what was announced.
+    assert.equal(region.exec(render({ over: won, inLegendMatch: true }, false))?.[1], 'You won the match');
   });
 
   it('keeps every sentence short', () => {
