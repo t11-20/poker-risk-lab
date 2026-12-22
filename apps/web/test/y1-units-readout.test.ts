@@ -132,7 +132,6 @@ describe('the units badge shows no figure when it has not been told one', () => 
   });
 
   it('no longer lets a failed session read leave the bundled figure standing', () => {
-    // Scoped to the session read. The same early return is correct in the scenario-count effect.
     assert.doesNotMatch(
       code,
       /fetchSession\([\s\S]{0,400}?if \(!result\.ok\) return;/u,
@@ -154,16 +153,6 @@ describe('the units badge shows no figure when it has not been told one', () => 
     assert.match(code, /state: 'known'; readonly units: number/u);
     assert.match(code, /state: 'assumed'; readonly units: number/u);
     assert.match(code, /state: 'unknown'/u);
-  });
-
-  it('leaves the sibling that was already honest alone', () => {
-    assert.match(code, /if \(cachedScenarioCount !== null\) return;/u);
-    assert.match(
-      code,
-      /apiGet<ScenarioListResponse>[\s\S]{0,300}?if \(!result\.ok\) return;/u,
-      'The scenario count must still render nothing at all when the request fails.',
-    );
-    assert.match(header, /the badge stays absent rather than inventing a number/u);
   });
 
   it('re-reads the session when a mutation is accepted, instead of trusting the mutation', () => {

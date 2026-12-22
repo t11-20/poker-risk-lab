@@ -123,7 +123,7 @@ The light value of each is declared twice (the `prefers-color-scheme` block and
   colour. A red heart or green club there would read as a risk or a result, and the shape plus the
   word already name the place. The header bar no longer carries them: the words name each place, and
   their width is what the theme switch needed to stay on one row at 860px. They remain in the phone
-  menu, the footer, page heads and the home page.
+  menu, page heads and the home page.
 
 ### 2.3 Measured contrast
 
@@ -807,14 +807,14 @@ Five destinations, in learning order, with the numbered-system motif:
   sentinel — no scroll listener). §9.3.
 * The current destination uses the neutral active fill, a `::after` ring in `--prl-line-strong`,
   semibold weight and `aria-current="page"`. Play has its own accent fill and carries an inset
-  ring when current. The Lab count stays outlined so it reads as supporting information.
+  ring when current.
 * **The theme switch** — Light, Dark, System, three native radios in a fieldset named "Colour
   theme" — sits in the header bar from 860px and in the menu sheet below it, so exactly one copy is
   rendered. System is the default; a choice is saved under `prl-theme` in `localStorage` and applied
   before first paint. The checked word uses semibold weight and an inset `::before` with a neutral
   active fill and a `--prl-line-strong` ring. Arrow keys move between options.
-* In forced colors the current bar destination uses the `Highlight` and `HighlightText` pair,
-  including the current Lab tab's count. Play has a `ButtonText` border when another destination
+* In forced colors the current bar destination uses the `Highlight` and `HighlightText` pair.
+  Play has a `ButtonText` border when another destination
   is current. The checked theme word has an inset 2px `Highlight` ring in the bar and menu sheet.
 * Below 860px: a full-screen sheet, focus-trapped, `Escape` to close, opening with an accent
   wipe on `--prl-dur-in`.

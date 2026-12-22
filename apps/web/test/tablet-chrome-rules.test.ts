@@ -1,8 +1,7 @@
 /**
  * Shared chrome at tablet widths, held as the rules that fixed it. Each was measured in Chrome at 600
- * to 1180: a head-to-content gap of 0, 2, 20 or 48px by route, a footer one column to 899 and 3+2
- * from 900, tour steps split 4+1 and 3+2, a double rule in the menu sheet and a 3px strip under the
- * header above the replay transport.
+ * to 1180: a head-to-content gap of 0, 2, 20 or 48px by route, tour steps split 4+1 and 3+2, a double
+ * rule in the menu sheet and a 3px strip under the header above the replay transport.
  */
 
 import assert from 'node:assert/strict';
@@ -59,38 +58,23 @@ describe('the page head', () => {
 
 describe('the footer', () => {
   const footer = read('../src/components/SiteFooter.tsx');
-  /** Boxes the footer always renders. `SessionDuration` adds a fifth until it is hidden. */
-  const boxes = (footer.match(/className="prl-footer__(?:map|statement)"/gu) ?? []).length;
+  const statements = (footer.match(/className="prl-footer__statement"/gu) ?? []).length;
 
-  it('pairs the four from 600px and gives the reminder its own row, so neither state leaves a hole', () => {
-    assert.equal(boxes, 4);
+  it('pairs its two statements from 600px and gives the links and the reminder rows of their own', () => {
+    assert.equal(statements, 2);
     assert.match(footer, /<SessionDuration \/>\s*<\/div>\s*<\/footer>/u);
-    assert.match(
-      read('../src/components/SessionDuration.tsx'),
-      /<div className="prl-footer__statement prl-footer__sitting">/u,
-    );
     const tablet = blocks(SHELL, '@media (min-width: 37.5em)').join('\n');
     assert.match(
       rule(tablet, '.prl-footer__inner'),
       /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/u,
     );
     assert.match(
-      rule(tablet, '.prl-footer__inner > .prl-footer__statement:last-child'),
-      /grid-column: 1 \/ -1;/u,
+      tablet,
+      /\.prl-footer__inner > :not\(\.prl-footer__statement\),\s*\.prl-footer__inner > \.prl-footer__sitting \{\s*grid-column: 1 \/ -1;/u,
     );
-    assert.match(rule(tablet, '.prl-footer__inner .prl-select-wrap'), /max-inline-size: /u);
   });
 
-  it('puts all four on one row from 1000px', () => {
-    const wide = rule(blocks(SHELL, '@media (min-width: 62.5em)').join('\n'), '.prl-footer__inner');
-    const tracks = /grid-template-columns: max-content repeat\((\d+), minmax\(0, 1fr\)\) max-content;/u.exec(
-      wide,
-    );
-    assert.ok(tracks !== null, 'the wide footer is not lists-at-the-edges, prose between');
-    assert.equal(Number(tracks[1]) + 2, boxes);
-  });
-
-  it('keeps no three-track footer, which left a hole beside the fourth and fifth boxes', () => {
+  it('keeps no three-track footer, which would leave a hole beside two statements', () => {
     assert.doesNotMatch(SHELL, /\.prl-footer__inner \{[^}]*repeat\(3,/u);
   });
 });

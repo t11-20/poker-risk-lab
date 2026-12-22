@@ -759,13 +759,14 @@ function inFlowRowScroll(band: HTMLElement): number {
 
 function showdownGeometry(band: HTMLElement): WatchGeometry['showdown'] {
   const glance = band.querySelector('.prl-play__showdown');
-  const box = glance?.getBoundingClientRect();
+  const listed = (glance?.getBoundingClientRect().height ?? 0) > 0;
+  const bar = band.querySelector('.prl-action-bar');
   const centre = band.parentElement?.querySelector('.prl-table__field .prl-table__centre');
   const revealed = band.parentElement?.querySelectorAll(
     '.prl-table__field .prl-table__opponents .prl-seat__cards .prl-card:not(.prl-card--face-down)',
   );
   return showdownKeep({
-    glanceTop: box !== undefined && box.height > 0 ? box.top : null,
+    barTop: listed && bar !== null ? bar.getBoundingClientRect().top : null,
     glanceHasBoard: (glance?.querySelector('.prl-play__showdown-pot')?.getClientRects().length ?? 0) > 0,
     centreTop: centre == null ? null : centre.getBoundingClientRect().top,
     revealedTops: Array.from(revealed ?? [], (card) => card.getBoundingClientRect().top),
