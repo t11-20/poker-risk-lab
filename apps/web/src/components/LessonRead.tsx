@@ -8,7 +8,6 @@ import { type ReactElement, useEffect, useRef, useState } from 'react';
 import {
   formatLessonReadTime,
   LESSON_READ_CONFIRMATION,
-  LESSON_READ_GUEST_NOTE,
   type LessonReadOutcome,
   lessonReadNote,
   shouldFocusLessonReadStatus,
@@ -23,7 +22,6 @@ export interface LessonReadProps {
 }
 
 const IDLE: LessonReadOutcome = { state: 'idle' };
-const [guestNotice, tableAction, tableResult] = LESSON_READ_GUEST_NOTE;
 
 /** A fresh object per press, so the send effect can guard on identity and a retry posts again. */
 interface Press {
@@ -108,13 +106,7 @@ export function LessonRead(props: LessonReadProps): ReactElement {
         </p>
         {/* Keep the region mounted so a subsequent result is announced. */}
         <p className="prl-note prl-learn-read__status" role="status" ref={statusRef} tabIndex={-1}>
-          {outcome.state === 'anonymous' ? (
-            <>
-              {guestNotice}
-              <Link href="/play">{tableAction}</Link>
-              {tableResult}
-            </>
-          ) : done ? (
+          {done ? (
             <>
               {LESSON_READ_CONFIRMATION}
               {completedAt === null || readTime === null ? null : (

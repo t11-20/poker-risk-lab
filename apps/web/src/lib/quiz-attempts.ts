@@ -7,7 +7,8 @@
  */
 
 import type { ContentId, QuizAttemptRequest, QuizAttemptResponse, QuizQuestion } from '@prl/contracts';
-import { API_PATHS, apiSend, fetchSession, safeFetch } from './api.ts';
+import { API_PATHS, apiSend, safeFetch } from './api.ts';
+import { writeToken } from './guest-session.ts';
 
 /** `raw` is the text as typed and never leaves the browser. The wire type carries the number. */
 export type QuizAnswer =
@@ -77,9 +78,8 @@ export function verdictFor(response: QuizAttemptResponse): QuizVerdict {
 }
 
 /**
- * The session read comes first because every mutation needs its double-submit CSRF token, which
- * `GET /auth/session` issues to anybody. Sent from the browser only, because a server render holds
- * neither the token nor its paired cookie.
+ * Mints a guest first when there is no session, so the answer is kept (`guest-session.ts`). Sent from
+ * the browser only, because a server render holds neither the CSRF token nor its paired cookie.
  */
 export async function submitQuizAttempt(
   quizId: ContentId,
@@ -87,8 +87,7 @@ export async function submitQuizAttempt(
   signal?: AbortSignal,
 ): Promise<QuizVerdict> {
   const options = signal === undefined ? {} : { signal };
-  const session = await fetchSession(options);
-  const token = session.ok ? session.data.csrfToken : null;
+  const token = await writeToken(signal);
   if (token === null) return { state: 'unavailable' };
 
   const attempt = await safeFetch<QuizAttemptResponse>(() =>
@@ -125,12 +124,12 @@ export type VerdictSource = 'server' | 'anonymous' | 'local' | 'pending';
 
 /**
  * Never claims a recording that did not happen. Said once, beside the verdict, with no banner or
- * prompt, because the app is guest-first on purpose.
+ * prompt. `anonymous` is now only the fallback for a guest that could not be minted.
  */
 export const VERDICT_SOURCE_NOTE: Readonly<Record<VerdictSource, string>> = {
   server: 'Recorded on your record as a question you have answered.',
   anonymous:
-    'Nothing was recorded, because this browser has no guest session to keep it on. Answers count towards your record once it has one — opening a table starts a guest session straight away, with no email and no password.',
+    'Nothing was recorded, because a guest session could not be started. Your next answer will try again.',
   pending: 'Checking your answer. What is shown was worked out in your browser, the same way.',
   local:
     'Your answer could not be sent, so this was worked out in your browser and nothing was recorded. It is the same comparison either way.',
