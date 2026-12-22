@@ -35,7 +35,7 @@ import {
   type PlayerView,
   type SeatView,
 } from '@prl/poker-engine';
-import { effectiveStackOf } from '@prl/poker-math';
+import { effectiveStackOf, readsFromStartingGuide } from '@prl/poker-math';
 import { assertNoImpersonation, type ProfileDisclosure } from './labelling.ts';
 import {
   DIFFICULTY_SETTINGS,
@@ -731,6 +731,13 @@ function headSentence(input: {
 }
 
 function analysisSentence(analysis: CoachReport, action: Action, isUser: boolean): string {
+  if (readsFromStartingGuide(analysis)) {
+    return (
+      'Not scored. Before the flop with players still to act, the Coach uses a starting guide, not a ' +
+      `calculation. The guide said ${analysis.suggestion.action}. ${isUser ? 'You' : 'This model'} ` +
+      `${describeActionTaken(action)}.`
+    );
+  }
   const best = bestCandidate(analysis);
   const chosen = candidateForAction(analysis, action);
   const subject = isUser ? 'The review analysis' : 'The review analysis of that spot';

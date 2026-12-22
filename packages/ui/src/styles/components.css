@@ -3468,7 +3468,8 @@ td.prl-candidates__ev,
 /* StatTile in a Coach section */
 
 /** A supporting figure is a ruled row, not a box in a box. The note is a sibling, so it stays under it. */
-.prl-coach__section .prl-stat {
+.prl-coach__section .prl-stat,
+.prl-suggestion .prl-stat {
   gap: var(--prl-space-2);
   padding: var(--prl-space-5) var(--prl-space-0) var(--prl-space-0);
   border: 0;

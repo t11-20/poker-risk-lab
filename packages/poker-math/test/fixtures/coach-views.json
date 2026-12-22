@@ -447,7 +447,8 @@
       "minimumRaiseTo": 20,
       "legalActions": ["fold", "check", "raise"],
       "samples": 2000,
-      "seed": 1
+      "seed": 1,
+      "preflopGuide": true
     }
   },
   {
@@ -833,7 +834,8 @@
       "minimumRaiseTo": 30,
       "legalActions": ["fold", "call", "raise"],
       "samples": 2000,
-      "seed": 1
+      "seed": 1,
+      "preflopGuide": true
     }
   },
   {
@@ -1141,7 +1143,8 @@
       "minimumRaiseTo": 590,
       "legalActions": ["fold", "call"],
       "samples": 2000,
-      "seed": 1
+      "seed": 1,
+      "preflopGuide": true
     }
   },
   {
@@ -1527,7 +1530,8 @@
       "minimumRaiseTo": 80,
       "legalActions": ["fold", "call", "raise"],
       "samples": 2000,
-      "seed": 1
+      "seed": 1,
+      "preflopGuide": true
     }
   },
   {
@@ -1922,7 +1926,8 @@
       "minimumRaiseTo": 10,
       "legalActions": ["fold", "check", "bet"],
       "samples": 2000,
-      "seed": 1
+      "seed": 1,
+      "preflopGuide": true
     }
   }
 ]

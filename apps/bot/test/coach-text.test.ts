@@ -158,8 +158,11 @@ describe('the Coach in chat', () => {
   });
 
   test('a call names what its button names, a check or fold no amount, a bet or raise its size', () => {
-    const report = reports.find((entry) => entry.toCall > 0);
-    assert.ok(report, 'a report with a price');
+    const priced = reports.find((entry) => entry.toCall > 0);
+    assert.ok(priced, 'a report with a price');
+    // Read from units, so the span sentence applies.
+    const { basis: _guide, ...unitsReading } = priced.suggestion;
+    const report: CoachReport = { ...priced, suggestion: unitsReading };
     const suggesting = (suggestion: Partial<CoachReport['suggestion']>, toCall = report.toCall): string => {
       const { sizeRange: _dropped, ...rest } = report.suggestion;
       return coachWhy({
@@ -196,6 +199,28 @@ describe('the Coach in chat', () => {
     const single = suggesting({ action: 'bet', sizeRange: { min: 40, max: 40 } });
     assert.match(single, /^One reading: Bet to 40 units \(/m);
     for (const text of [single, call]) assert.doesNotMatch(text, /priced from/, 'one size has no span');
+  });
+
+  test('a starting guide reading says what it is and ranks no size by worth', () => {
+    const guided = reports.filter((report) => report.suggestion.basis === 'starting-guide');
+    assert.ok(guided.length > 0, 'the bot asks for the guide');
+    for (const report of guided) {
+      const why = coachWhy({ kind: 'report', at: 'x', report });
+      assert.match(why, /^One reading: (?:Fold|Call|Raise)[^\n]* \(low confidence\)\.\nStarting guide: /m);
+      assert.doesNotMatch(why, /worth the most|is ahead by/);
+    }
+    const [report] = guided;
+    assert.ok(report);
+    const raise: CoachReport = {
+      ...report,
+      candidates: [23, 35].map((to) => ({ action: 'raise', to, cost: to, ev: to, derivation: '.' })),
+      suggestion: { ...report.suggestion, action: 'raise', sizeRange: { min: 23, max: 35 } },
+    };
+    const text = (shown: CoachReport): string => coachWhy({ kind: 'report', at: 'x', report: shown });
+    assert.match(text(raise), /^One reading: Raise to 23–35 units \(low confidence\)\.$/m);
+    assert.doesNotMatch(text(raise), /worth the most/);
+    const { basis: _dropped, ...older } = raise.suggestion;
+    assert.match(text({ ...raise, suggestion: older }), /worth the most/, 'with no basis it reads as units');
   });
 
   test('a reading that is all in says so, as its button does', () => {

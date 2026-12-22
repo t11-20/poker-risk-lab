@@ -341,14 +341,14 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
         ],
         suggestion: {
           action: 'fold',
-          confidence: 'moderate',
+          confidence: 'low',
+          basis: 'starting-guide',
           reason:
-            'Folding is ahead by 5.0 units over calling. Raising to 40 looks better only on a guess that they fold 35% of the time. It beats folding only if they fold more than 30.3% of the time.',
+            'Starting guide: fold. Your hand is in the top 49% of starting hands. With 2 players still in, the guide plays the top 29%. This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the strongest among the players still in.',
           whatWouldChangeIt: [
-            'A wider opponent range would raise your equity and can flip a fold into a call.',
-            'A narrower, stronger range does the opposite.',
-            'The equity figure is sampled, ±2.00 points at 95% confidence. A close decision could sit either side of that.',
-            'The gap to calling is only 5.0 units. That is under a big blind, so this is close to a tie.',
+            'Fewer players still in means the guide plays more hands.',
+            'The ranking is all-in strength against a random hand. It undervalues small pairs and suited connected cards.',
+            'The guide ignores the price, the stacks and how these players play.',
           ],
         },
         stackContext: {
@@ -1202,14 +1202,14 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
         ],
         suggestion: {
           action: 'fold',
-          confidence: 'moderate',
+          confidence: 'low',
+          basis: 'starting-guide',
           reason:
-            'Folding is ahead by 5.0 units over calling. Raising to 40 looks better only on a guess that they fold 35% of the time. It beats folding only if they fold more than 30.3% of the time.',
+            'Starting guide: fold. Your hand is in the top 49% of starting hands. With 2 players still in, the guide plays the top 29%. This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the strongest among the players still in.',
           whatWouldChangeIt: [
-            'A wider opponent range would raise your equity and can flip a fold into a call.',
-            'A narrower, stronger range does the opposite.',
-            'The equity figure is sampled, ±2.00 points at 95% confidence. A close decision could sit either side of that.',
-            'The gap to calling is only 5.0 units. That is under a big blind, so this is close to a tie.',
+            'Fewer players still in means the guide plays more hands.',
+            'The ranking is all-in strength against a random hand. It undervalues small pairs and suited connected cards.',
+            'The guide ignores the price, the stacks and how these players play.',
           ],
         },
         stackContext: {

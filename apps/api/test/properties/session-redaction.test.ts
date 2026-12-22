@@ -544,6 +544,7 @@ function coachTaskShape(names: readonly string[]): Shape {
       legalActions: arrayOf(oneOf('fold', 'check', 'call', 'bet', 'raise')),
       samples: 'nonNegative',
       seed: 'nonNegative',
+      preflopGuide: oneOf(true),
     },
     optional: ['minimumRaiseTo'],
   };

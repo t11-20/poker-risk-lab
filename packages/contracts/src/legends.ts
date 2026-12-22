@@ -168,7 +168,7 @@ export interface ComparedDecision {
   /** The maths at this decision point, computed at review time. */
   readonly analysis: CoachReport | null;
 
-  /** Other available actions with their EV, to show the shape of the decision. */
+  /** Other available actions with their EV. Empty where the Coach read its starting guide, not units. */
   readonly alternatives: readonly {
     readonly action: string;
     readonly to: number | null;
@@ -176,7 +176,7 @@ export interface ComparedDecision {
     readonly note: string;
   }[];
 
-  /** Quality of the learner's decision, from the maths only. */
+  /** Quality of the learner's decision, from the maths only. Null when nothing could be scored. */
   readonly userDecisionQuality: DecisionQuality | null;
 
   /** Decision-by-decision commentary for the replay view. */

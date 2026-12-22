@@ -20,6 +20,7 @@ import {
   coachInputFor,
   coachSpotForView,
   LIVE_COACH_POLICY,
+  readsFromStartingGuide,
   SCENARIO_LAB_POINTER,
   type SeatNamer,
   suggestedCandidate,
@@ -172,8 +173,12 @@ function actionText(report: CoachReport): string {
     : `${words} to ${sizeRange.min.toLocaleString('en-US')}–${units(sizeRange.max)}`;
 }
 
-/** What a span of sizes means, as the web panel says it. One size needs no sentence. */
+/**
+ * What a span of sizes means, as the web panel says it. One size needs no sentence, and a starting
+ * guide's span is not ranked by worth.
+ */
 function sizeSpanText(report: CoachReport): string[] {
+  if (readsFromStartingGuide(report)) return [];
   const { action, sizeRange } = report.suggestion;
   const named = suggestedCandidate(report)?.to;
   if (
