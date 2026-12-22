@@ -6,7 +6,7 @@
 
 import { lessonById, lessonsInReadingOrder, scenarioById, scenarios } from '@prl/content';
 import type { Lesson, ProgressResponse, Scenario } from '@prl/contracts';
-import { DIFFICULTY_ORDER } from './lab-labels.ts';
+import { inLevelOrder } from './lab-labels.ts';
 import { buildCurriculum, topicLabel } from './learn-curriculum.ts';
 
 export interface RecordEntry {
@@ -43,9 +43,8 @@ export function recordUpNext(progress: ProgressResponse): RecordUpNext {
     lessons.map((lesson) => ({ ...lesson, completed: progress.lessonsCompleted.includes(lesson.id) })),
     { bundledOrder: lessons.map((lesson) => lesson.id), completionKnown: true },
   );
-  const untried = scenarios().filter((scenario) => !progress.scenariosAttempted.includes(scenario.id));
-  const [scenario] = DIFFICULTY_ORDER.flatMap((level) =>
-    untried.filter((candidate) => candidate.difficulty === level),
+  const [scenario] = inLevelOrder(scenarios()).filter(
+    (candidate) => !progress.scenariosAttempted.includes(candidate.id),
   );
   return {
     lesson: startHere === null ? null : lessonEntry(startHere.summary),
