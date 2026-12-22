@@ -41,9 +41,10 @@ would have in after calling.
   and the call needs 15% of the pot or less. There the price decides. Both prices are compared as the
   panel prints them, to one decimal.
 * When the reader's call ends the betting against one opponent and needs more than 15% and at most 25% of
-  the pot, the guide plays every hand that opponent is taken to hold, the top `R`, and not only the top
-  half of it. The extra hands call. A minimum re-raise over the reader's own raise always needs less than
-  25%, and a hand inside `R` has at least 30% of the pot against it.
+  the pot, the guide plays every hand that opponent is taken to hold, and not only the top half of them.
+  That range is the top `R` as the reason prints it, a whole percent. The extra hands call. A minimum
+  re-raise over the reader's own raise always needs less than 25%, and a hand inside `R` has at least 30%
+  of the pot against it.
 * An opponent all in, or a call for the reader's whole stack, does not switch it off.
 * Its confidence is always `low`, and the reason says it is a rule of thumb.
 * It names no units figure as its worth, and no decision is scored against it. The table of priced

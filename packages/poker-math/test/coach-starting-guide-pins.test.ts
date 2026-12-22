@@ -268,6 +268,13 @@ const ROWS: readonly Row[] = [
     },
   },
   {
+    name: 'the same, re-raise to 56: the range the rule uses is the range the reason prints',
+    actions: [...OPENED_30, raiseTo(56)],
+    percent: '28.8',
+    raiser: '29',
+    reads: { 'guide call': 'K8o' },
+  },
+  {
     name: 'the same, re-raise to 62',
     actions: [...OPENED_30, raiseTo(62)],
     percent: '25.5',
@@ -302,7 +309,7 @@ const ROWS: readonly Row[] = [
     name: 'heads-up, hero opened 30, big blind re-raises to 60',
     actions: [raiseTo(30), raiseTo(60)],
     stacks: each(2, 1_000),
-    percent: '26.4',
+    percent: '26.7',
     reads: { 'guide call': 'QJo 44', 'guide fold': 'K8o' },
   },
   {

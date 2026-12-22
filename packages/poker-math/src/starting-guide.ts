@@ -109,7 +109,8 @@ export function startingGuideFor(input: CoachInput): StartingGuide | null {
   if (handPercent > strongest && price <= CHEAP_CALL_PERCENT) return null;
   const callsOnPrice =
     closes && opponentStacks.length === 1 && price > CHEAP_CALL_PERCENT && price <= CLOSING_CALL_PERCENT;
-  const playedPercent = callsOnPrice ? Math.max(strongest, raiserPercent) : strongest;
+  // The range as the reason prints it, so "could hold" can be checked against the figure beside it.
+  const playedPercent = callsOnPrice ? Math.max(strongest, Number(raiserPercent.toFixed(0))) : strongest;
   const plays = handPercent <= playedPercent;
   const chance = chanceStrongest(handPercent, strong, others, raiserPercent);
   return { plays, handPercent, playedPercent, chance, strong, raiserPercent, others, callsOnPrice };
@@ -198,13 +199,15 @@ export function guideSuggestion(
   const action = !guide.plays ? 'fold' : raises ? 'raise' : 'call';
   const reason = [
     plainLine(guide, action),
-    'This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the ' +
-      'strongest among the players still in.',
+    guide.callsOnPrice
+      ? 'This is a rule of thumb, not a calculation.'
+      : 'This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the ' +
+        'strongest among the players still in.',
     ...raisersLine(guide),
     ...(guide.callsOnPrice
       ? [
-          `Your call ends the betting, and its break-even share is ${CLOSING_CALL_PERCENT}% or less. So the ` +
-            'guide also calls with any hand the player who raised could hold.',
+          'Your call ends the betting before the flop, and its break-even share is ' +
+            `${CLOSING_CALL_PERCENT}% or less. So the guide plays any hand the raiser could hold.`,
         ]
       : []),
   ];

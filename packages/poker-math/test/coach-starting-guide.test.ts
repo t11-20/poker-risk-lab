@@ -223,8 +223,8 @@ describe('what a guide reading carries', () => {
   describe('a cheap call that ends the betting against one player', () => {
     const reraised = (to: number): Action[] => [...folds(3), raiseTo(30), fold, raiseTo(to)];
     const ENDS =
-      'Your call ends the betting, and its break-even share is 25% or less. So the guide also calls with ' +
-      'any hand the player who raised could hold.';
+      'Your call ends the betting before the flop, and its break-even share is 25% or less. So the guide ' +
+      'plays any hand the raiser could hold.';
     const FOLDS_ABOVE = 'If the break-even share were more than 25%, the guide would fold this hand.';
 
     it('says why it calls, in the accepted words', () => {
@@ -232,8 +232,7 @@ describe('what a guide reading carries', () => {
       assert.equal(
         suggestion.reason,
         'Starting guide: call. Your hand is in the top 19%. Against a raise, the guide plays the top 32%. ' +
-          'This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the ' +
-          'strongest among the players still in. It assumes the player who raised holds one of the ' +
+          'This is a rule of thumb, not a calculation. It assumes the player who raised holds one of the ' +
           `strongest 32% of hands. A bigger bet means fewer hands, down to 5%. ${ENDS}`,
       );
       assert.deepEqual(suggestion.whatWouldChangeIt, [
@@ -262,7 +261,7 @@ describe('what a guide reading carries', () => {
         const { action, reason } = readHand(label, reraised(50)).suggestion;
         calls += action === 'call' ? 1 : 0;
         for (const sentence of reason.split(/(?<=[.!?])\s+/u)) {
-          assert.ok(sentence.split(' ').length <= 25, `${label}: ${sentence}`);
+          assert.ok(sentence.split(' ').length <= 19, `${label}: ${sentence}`);
         }
         assert.doesNotMatch(reason, /aces and kings against any bet/u, label);
       }
