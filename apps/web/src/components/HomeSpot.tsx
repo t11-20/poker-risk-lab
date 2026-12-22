@@ -75,7 +75,7 @@ export function HomeSpot({ spot }: { readonly spot: Spot }): ReactElement {
         </div>
       </fieldset>
 
-      {/* Always in the page, so the line the stylesheet reveals inside it is announced. */}
+      {/* Always in the page, so a screen reader can announce the line the stylesheet reveals in it. */}
       <div className="prl-spot__picked" role="status">
         <p className="prl-spot__line prl-spot__line--fold">
           You fold. It costs nothing more. See what a call could meet.
