@@ -51,7 +51,12 @@ import { computeOuts, type OutsResult, standingPhraseOf } from './outs.ts';
 import { exactRange, type ParsedRange } from './ranges.ts';
 import { sprBandFor, sprPlaces } from './spr-band.ts';
 import { effectiveStack, type SizingOption, sizingOptionAt, stackToPotRatio } from './stacks.ts';
-import { guideSuggestion, startingGuideFor } from './starting-guide.ts';
+import {
+  guidePlaysPercent,
+  guideSuggestion,
+  startingGuideFor,
+  startingHandPercent,
+} from './starting-guide.ts';
 import {
   type OfferedSize,
   offeredSizes,
@@ -1942,6 +1947,33 @@ function buildSuggestion(
   };
 }
 
+const WEAK_HAND_CAUTION = 'A weak hand often folds to a later bet, so it wins less than this share suggests.';
+
+/**
+ * A preflop call can be ahead on price with any two cards, because the share counts five free cards. For a
+ * hand the starting guide plays at no table, the reading says so and claims no more than low confidence.
+ */
+function withWeakHandCaution(
+  reading: CoachSuggestion,
+  input: CoachInput,
+  bettingCanFollow: boolean,
+): CoachSuggestion {
+  if (input.street !== 'preflop' || reading.action !== 'call' || !bettingCanFollow) return reading;
+  const widestGuide = guidePlaysPercent(0, 1);
+  if (startingHandPercent(input.heroCards) <= widestGuide) return reading;
+  const firstEnds = reading.reason.indexOf('. ');
+  const [first, rest] =
+    firstEnds === -1
+      ? [reading.reason, '']
+      : [reading.reason.slice(0, firstEnds + 1), reading.reason.slice(firstEnds + 1)];
+  return {
+    ...reading,
+    confidence: 'low',
+    reason: `${first} ${WEAK_HAND_CAUTION}${rest}`,
+    whatWouldChangeIt: [...reading.whatWouldChangeIt, WEAK_HAND_CAUTION],
+  };
+}
+
 /** The starting guide's reading, or null where it was not asked for or does not apply. */
 function guideReading(
   input: CoachInput,
@@ -2247,14 +2279,11 @@ export function buildCoachReport(input: CoachInput): CoachReport {
   const heroCallIsAllIn = callIsAllIn(candidates);
   const stackContext = buildStackContext(input, heroCallIsAllIn);
   const unitsReading = buildSuggestion(candidates, input, equitySummary, outs, split, behind);
-  const suggestion = guideReading(input, candidates, unitsReading) ?? unitsReading;
-  const uncertainty = buildUncertainty(
-    equityResult,
-    input,
-    outs,
-    behind,
-    stackContext.effectiveStack > 0 && !heroCallIsAllIn,
-  );
+  const bettingCanFollow = stackContext.effectiveStack > 0 && !heroCallIsAllIn;
+  const suggestion =
+    guideReading(input, candidates, unitsReading) ??
+    withWeakHandCaution(unitsReading, input, bettingCanFollow);
+  const uncertainty = buildUncertainty(equityResult, input, outs, behind, bettingCanFollow);
 
   // The Coach's own list, not the equity calculator's: the method is stated under "How certain is
   // this?", and a range shared by several seats is stated once.
