@@ -968,9 +968,9 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           oddsRatio: 3,
           equitySurplus: 0.424125,
           summary:
-            'Calling costs 10 to win the 30 in the pot. You break even with an average share of 25.0% of the pot after your call. Yours is 67.4%, 42.4 points more.',
+            'Calling costs 10 to win the 30 in the pot. You break even with an average share of 25.0% of the pot after your call. The starting guide does not set your share against this price, because the share assumes every opponent stays in with a top 40% hand.',
           explanation:
-            'Calling costs 10 to win the 30 in the middle, which does not count your own call. You break even at 10 / (30 + 10) = 25.0% equity. Below that, calling loses over many hands like this one, and above it a call gains. Your 67.4% clears it by 42.4 points.',
+            'Calling costs 10 to win the 30 in the middle, which does not count your own call. You break even at 10 / (30 + 10) = 25.0% equity. The starting guide does not set your share against this price, because the share assumes every opponent stays in with a top 40% hand.',
         },
         candidates: [
           {
@@ -1043,7 +1043,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           whatWouldChangeIt: [
             'Fewer players still in means the guide plays more hands.',
             'The ranking is all-in strength against a random hand. It undervalues small pairs and suited connected cards.',
-            'The guide ignores the price, the stacks and how these players play.',
+            'The guide does not know how these players play.',
           ],
         },
         stackContext: {
@@ -1054,6 +1054,8 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             'Chips already bet this street are still in play. The deepest opponent has 380 behind and 10 more than you in front of them, so 390 can still come against you. Yours is the shorter stack: you have 390 and the deepest opponent has 390, so at most 390 can change hands. SPR = effective stack / pot = 390 / 30 = 13. There are 13 pots behind, which is the "high" band. Several streets of betting fit before the stacks are in. This decision mostly sets up the next one. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
         },
         assumptions: [
+          'The starting guide assumes the other player holds any two cards.',
+          'The lines below are for your share and the units figures. The starting guide does not use them.',
           'Your share assumes no more betting before the showdown.',
           'You hold exactly AhKh.',
           'Opponent 1 holds one of 380 two-card combinations, each equally likely: the top 35% of hands, as ordered by the measured strength table.',
@@ -1081,7 +1083,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
       alternatives: [],
       userDecisionQuality: null,
       commentary:
-        'Preflop, pot 30, 10 to call, 25.0% needed to break even: you raised to 60. Not scored. Before the flop with players still to act, the Coach uses a starting guide, not a calculation. The guide said raise. You raised to 60.',
+        'Preflop, pot 30, 10 to call, 25.0% needed to break even: you raised to 60. Not scored. Before the flop the Coach read this spot from a starting guide, not a calculation. The guide said raise. You raised to 60.',
     },
     {
       sequence: 2,

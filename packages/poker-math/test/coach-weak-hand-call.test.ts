@@ -1,6 +1,6 @@
 /**
- * A call that closes the action before the flop. The price can favour any two cards, so a hand in the weaker
- * half says what its share leaves out and claims no more than low confidence.
+ * A call read on price before the flop. The price can favour any two cards, so a hand in the weaker half
+ * says what its share leaves out and claims no more than low confidence.
  */
 
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import type { Action } from '@prl/poker-engine';
 import { buildCoachReport } from '../src/coach.ts';
 import { type CoachSpot, coachInputFor } from '../src/coach-view.ts';
 import { strengthOf } from '../src/hand-ranking.ts';
-import { cardsOf, fold, HANDS, raiseTo, spotOf, viewAfter } from './support/live-preflop.ts';
+import { call, cardsOf, fold, HANDS, raiseTo, spotOf, viewAfter } from './support/live-preflop.ts';
 
 const CAUTION = 'A weak hand often folds to a later bet, so it wins less than this share suggests.';
 
@@ -50,6 +50,27 @@ describe('a weak hand calling before the flop', () => {
       }
     }
     assert.ok(weak >= 50, `${weak} weak calls`);
+  });
+
+  it('follows the whole claim about the call, not the first half of a near tie', () => {
+    const { reason } = read('J4s').suggestion;
+    assert.ok(
+      reason.startsWith(
+        'Calling is ahead of raising to 30 (if always called) by only 2.5 units. That is a near tie, under ' +
+          `a quarter of a big blind. ${CAUTION} Raising to 30 `,
+      ),
+      reason,
+    );
+  });
+
+  it('rides on a cheap call behind three limpers, and only on the weaker half', () => {
+    const limped = spotOf(viewAfter([fold, call, call, call]));
+    for (const label of ['JTs', '33', '76s', '72o', '32o']) {
+      const { suggestion } = read(label, limped);
+      const weak = !['JTs', '33'].includes(label);
+      assert.equal(suggestion.confidence, weak ? 'low' : 'moderate', label);
+      assert.equal(suggestion.reason.includes(CAUTION), weak, label);
+    }
   });
 
   it('leaves a call no bet can follow, where the share is the whole story', () => {

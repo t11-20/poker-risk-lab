@@ -40,6 +40,9 @@ const BANNED = /\b(?:correct|optimal|best play|GTO)\b/i;
 /** The engine's line for a range, which names every seat that holds it. */
 const RANGE_LINE = /^(.+?) (?:holds|each hold) one of \d+ two-card combinations\b/u;
 
+const GUIDE_NOTE =
+  /^Price: .+\nThe reading below is the starting guide's\. It does not use the equity or the price above\.\n\n/m;
+
 /** Every Coach reading and every message of a few real hands, with the real Coach. */
 function playWithCoach(): { readings: CoachReading[]; texts: string[]; whys: string[]; tables: string[] } {
   const deps = testDeps(21, realCoach);
@@ -207,7 +210,8 @@ describe('the Coach in chat', () => {
     for (const report of guided) {
       const why = coachWhy({ kind: 'report', at: 'x', report });
       assert.match(why, /^One reading: (?:Fold|Call|Raise)[^\n]* \(low confidence\)\.\nStarting guide: /m);
-      assert.doesNotMatch(why, /worth the most|is ahead by/);
+      assert.doesNotMatch(why, /worth the most|is ahead by|units table/);
+      assert.match(why, GUIDE_NOTE);
     }
     const [report] = guided;
     assert.ok(report);
@@ -221,6 +225,7 @@ describe('the Coach in chat', () => {
     assert.doesNotMatch(text(raise), /worth the most/);
     const { basis: _dropped, ...older } = raise.suggestion;
     assert.match(text({ ...raise, suggestion: older }), /worth the most/, 'with no basis it reads as units');
+    assert.doesNotMatch(text({ ...raise, suggestion: older }), GUIDE_NOTE);
   });
 
   test('a reading that is all in says so, as its button does', () => {
@@ -363,6 +368,34 @@ describe('the longest Why?', () => {
       why,
       /^- .*CO Patient Technician 2.* each hold one of \d+ two-card combinations from the strongest 40%/m,
     );
+  });
+});
+
+describe('the longest guide Why?', () => {
+  test('a raise and a re-raise with five opponents still in fits in one Telegram message', () => {
+    // The longest of 240 guide readings (four deals, every button, six betting shapes) was 2,509 characters.
+    let { state } = startHand({
+      handId: 'longest-guide',
+      roomId: 'longest',
+      handNumber: 1,
+      config: TABLE_CONFIG,
+      buttonSeat: 1,
+      seats: [0, 1, 2, 3, 4, 5].map((seat) => ({
+        seat,
+        playerId: `p${seat}`,
+        stack: seat === 4 ? 35 : 1_000,
+      })),
+      random: createDeterministicRandomForTests(2),
+    });
+    for (const to of [35, 105]) state = applyAction(state, state.toAct ?? -1, { type: 'raise', to }).state;
+    assert.equal(state.toAct, READER_SEAT);
+    const view = redactFor(state, { viewerSeat: READER_SEAT });
+    const random = () => createDeterministicRandomForTests(1);
+    const table = newTable('longest', { dealRandom: random, decisionRandom: random });
+    const why = coachWhy({ kind: 'report', at: 'x', report: coachReportFor(view, coachNamer(table, view)) });
+    assert.match(why, /each of the 2 players who raised or called a raise/);
+    assert.match(why, /each of the 3 other players/);
+    assert.equal(splitForChat(why).length, 1, `${why.length} characters`);
   });
 });
 

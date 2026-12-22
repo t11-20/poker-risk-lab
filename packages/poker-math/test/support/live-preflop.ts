@@ -15,13 +15,18 @@ export const fold: Action = { type: 'fold' };
 export const call: Action = { type: 'call' };
 export const raiseTo = (to: number): Action => ({ type: 'raise', to });
 
-/** The view of the seat to act once `actions` have been played at 5/10, first to act first. */
-export function viewAfter(actions: readonly Action[], stacks: readonly number[] = Array(6).fill(1_000)) {
+/** The view of the seat to act once `actions` have been played, first to act first. Seat 0 has the button. */
+export function viewAfter(
+  actions: readonly Action[],
+  stacks: readonly number[] = Array(6).fill(1_000),
+  smallBlind = 5,
+  ante = 0,
+) {
   let { state } = startHand({
     handId: 'hand_guide',
     roomId: 'room_guide',
     handNumber: 1,
-    config: { smallBlind: 5, bigBlind: 10, ante: 0, maxSeats: 6, actionTimeoutSeconds: 30 },
+    config: { smallBlind, bigBlind: 10, ante, maxSeats: 6, actionTimeoutSeconds: 30 },
     buttonSeat: 0,
     seats: stacks.map((stack, seat) => ({ seat, playerId: `p${seat}`, stack })),
     random: createDeterministicRandomForTests(1),

@@ -1,6 +1,6 @@
 /**
- * A rule of thumb for paying to play before the flop with players still to act, where the units table
- * counts none of their later chips. It says nothing about units, so nothing may score against it (ADR 0015).
+ * A rule of thumb for paying to play before the flop, where the units table reads the same range into any
+ * bet and counts no later chips. It says nothing about units, so nothing may score against it (ADR 0015).
  */
 
 import type { CoachSuggestion } from '@prl/contracts';
@@ -10,8 +10,16 @@ import { strengthOf } from './hand-ranking.ts';
 import { LIVE_COACH_POLICY } from './live-policy.ts';
 import { classOfCombo } from './ranges.ts';
 
-/** What a player who put in more than one big blind is taken to hold, as the live Coach assumes. */
-const RAISER_PERCENT = LIVE_COACH_POLICY.range.percent;
+/** What a player who put in a normal raise is taken to hold, as the live Coach assumes. */
+const NORMAL_RAISER_PERCENT = LIVE_COACH_POLICY.range.percent;
+/** The largest bet read at the full range. Above it the range shrinks in proportion to the bet. */
+const NORMAL_RAISE_BIG_BLINDS = 4;
+const TIGHTEST_RAISER_PERCENT = 5;
+/** At this price or less, a hand the guide would fold is left to the units table. */
+const CHEAP_CALL_PERCENT = 15;
+const RAISE_AGAIN_CHANCE = 0.9;
+/** Aces and kings, which several large bets would otherwise fold. */
+const PLAYS_AT_LEAST_PERCENT = 1;
 
 export interface StartingGuide {
   readonly plays: boolean;
@@ -19,28 +27,42 @@ export interface StartingGuide {
   readonly handPercent: number;
   /** The share of starting hands the guide plays here, in percent. */
   readonly playedPercent: number;
+  /** The chance that no opponent is stronger, 0..1, on the guide's own assumptions. */
+  readonly chance: number;
   /** Opponents who raised or called a raise. */
   readonly strong: number;
+  /** The share of starting hands each of them is taken to hold, in percent. */
+  readonly raiserPercent: number;
   /** The other opponents still in, counted as holding any hand. */
   readonly others: number;
 }
 
+/** What a player in for `betLevel` is taken to hold, in percent. */
+export function raiserPercentAt(betLevel: number, bigBlind: number): number {
+  const shrunk = (NORMAL_RAISER_PERCENT * NORMAL_RAISE_BIG_BLINDS * bigBlind) / betLevel;
+  return Math.min(NORMAL_RAISER_PERCENT, Math.max(TIGHTEST_RAISER_PERCENT, shrunk));
+}
+
 /** The chance that no opponent is stronger. Floored, because an even power hides a negative base. */
-function chanceStrongest(percent: number, strong: number, others: number): number {
-  return Math.max(0, 1 - percent / RAISER_PERCENT) ** strong * (1 - percent / 100) ** others;
+function chanceStrongest(percent: number, strong: number, others: number, raiserPercent: number): number {
+  return Math.max(0, 1 - percent / raiserPercent) ** strong * (1 - percent / 100) ** others;
 }
 
 /** The weakest hand the guide plays against these opponents, as a percent of starting hands. */
-export function guidePlaysPercent(strong: number, others: number): number {
+export function guidePlaysPercent(
+  strong: number,
+  others: number,
+  raiserPercent: number = NORMAL_RAISER_PERCENT,
+): number {
   let low = 0;
   let high = 100;
   // The chance falls as the percent rises, and 60 halvings pass the precision of a double.
   for (let step = 0; step < 60; step += 1) {
     const middle = (low + high) / 2;
-    if (chanceStrongest(middle, strong, others) >= 0.5) low = middle;
+    if (chanceStrongest(middle, strong, others, raiserPercent) >= 0.5) low = middle;
     else high = middle;
   }
-  return low;
+  return Math.max(PLAYS_AT_LEAST_PERCENT, low);
 }
 
 /** The share of starting hands at least as strong as this one, in percent. */
@@ -54,40 +76,44 @@ export function startingHandPercent(heroCards: readonly Card[]): number {
 }
 
 /**
- * The guide for this decision, or null where the units table can settle it: later streets, a free check,
- * an all-in, a call that ends the betting, or one range standing for several seats.
+ * The guide for this decision, or null where the units table reads it: later streets, a free check, one
+ * range standing for several seats, a normal bet nobody can raise after hero, or a cheap call with a hand
+ * the guide would fold.
  */
 export function startingGuideFor(input: CoachInput): StartingGuide | null {
-  const { opponentStacks, toCall, bigBlind } = input;
-  // `toCall` is capped at hero's stack, so an equal one may be all in for less.
-  if (input.street !== 'preflop' || toCall === 0 || toCall >= input.heroStack) return null;
+  const { opponentStacks, bigBlind } = input;
+  const toCall = Math.min(input.toCall, input.heroStack);
+  if (input.street !== 'preflop' || toCall === 0) return null;
   if (opponentStacks.length !== input.opponents.length) return null;
-  if (opponentStacks.some((opponent) => opponent.behind === 0)) return null;
+
   const betLevel = input.heroCommittedThisStreet + toCall;
-  const owes = (opponent: OpponentStack) => opponent.committedThisStreet < betLevel;
-  if (betLevel > bigBlind && !opponentStacks.some(owes)) return null;
+  const mayAct = (opponent: OpponentStack) =>
+    opponent.behind > 0 && (opponent.committedThisStreet < betLevel || betLevel <= bigBlind);
+  if (!opponentStacks.some(mayAct) && betLevel <= NORMAL_RAISE_BIG_BLINDS * bigBlind) return null;
 
   const strong = opponentStacks.filter((opponent) => opponent.committedThisStreet > bigBlind).length;
   const others = opponentStacks.length - strong;
+  const raiserPercent = raiserPercentAt(betLevel, bigBlind);
   const handPercent = startingHandPercent(input.heroCards);
-  return {
-    plays: chanceStrongest(handPercent, strong, others) >= 0.5,
-    handPercent,
-    playedPercent: guidePlaysPercent(strong, others),
-    strong,
-    others,
-  };
+  const playedPercent = guidePlaysPercent(strong, others, raiserPercent);
+  const plays = handPercent <= playedPercent;
+  // Whole numbers, so 15 to win 85 is cheap on every machine.
+  const cheap = toCall * 100 <= CHEAP_CALL_PERCENT * (input.contestablePot + toCall);
+  if (!plays && cheap) return null;
+  const chance = chanceStrongest(handPercent, strong, others, raiserPercent);
+  return { plays, handPercent, playedPercent, chance, strong, raiserPercent, others };
 }
 
 /** Whole percents, or the fewest decimals that tell the two apart, so a fold never shows equal figures. */
 function shownPercents(guide: StartingGuide): readonly [hand: string, played: string] {
+  // The guide's floor is aces and kings, so neither figure needs more than the 1% that names them.
+  if (guide.plays && guide.playedPercent === PLAYS_AT_LEAST_PERCENT) return ['1', '1'];
   const shown = (places: number) =>
     // AA is the top 0.45% of hands, which would print as none of them.
     [Math.max(1, guide.handPercent).toFixed(places), guide.playedPercent.toFixed(places)] as const;
-  const [hand, played] = shown(0);
-  if (hand !== played) return [hand, played];
-  const [closerHand, closerPlayed] = shown(1);
-  return closerHand === closerPlayed ? shown(2) : [closerHand, closerPlayed];
+  let places = 0;
+  while (places < 4 && shown(places)[0] === shown(places)[1]) places += 1;
+  return shown(places);
 }
 
 function playersWord(count: number, word = 'player'): string {
@@ -109,36 +135,70 @@ function plainLine(guide: StartingGuide, action: CoachSuggestion['action']): str
   return `${opening}. Against ${against}${still}, the guide plays the top ${played}%.`;
 }
 
-/**
- * `raiseSizes` is null where the table offers no raise. `tableRaises` is the units table's own reading,
- * which assumes nobody folds, so a raise that leads there is ahead even when called.
- */
+function raisersHold(guide: StartingGuide): string {
+  return `holds one of the strongest ${guide.raiserPercent.toFixed(0)}% of hands.`;
+}
+
+/** What a raiser holds, as the reason says it. The other players are left to the assumptions. */
+function raisersLine(guide: StartingGuide): string[] {
+  if (guide.strong === 0) return [];
+  const who = guide.strong === 1 ? 'the player who raised' : 'each player who raised or called a raise';
+  const line = `It assumes ${who} ${raisersHold(guide)}`;
+  return guide.raiserPercent < NORMAL_RAISER_PERCENT
+    ? [line, `A bigger bet means fewer hands, down to ${TIGHTEST_RAISER_PERCENT}%.`]
+    : [line];
+}
+
+/** Who holds what, for the report's assumptions, then which reading the rest of that list belongs to. */
+export function guideAssumptions(guide: StartingGuide): string[] {
+  const lines: string[] = [];
+  if (guide.strong > 0) {
+    const who =
+      guide.strong === 1
+        ? 'the player who raised'
+        : `each of the ${guide.strong} players who raised or called a raise`;
+    lines.push(`The starting guide assumes ${who} ${raisersHold(guide)}`);
+  }
+  if (guide.others > 0) {
+    const who = guide.others === 1 ? 'the other player' : `each of the ${guide.others} other players`;
+    lines.push(`${guide.strong > 0 ? 'It' : 'The starting guide'} assumes ${who} holds any two cards.`);
+  }
+  return [
+    ...lines,
+    'The lines below are for your share and the units figures. The starting guide does not use them.',
+  ];
+}
+
+/** Why the guide leaves the price beside it alone: the share there is not the guide's. */
+export const GUIDE_PRICE_NOTE =
+  'The starting guide does not set your share against this price, because the share assumes every opponent ' +
+  `stays in with a top ${NORMAL_RAISER_PERCENT}% hand.`;
+
+/** `raiseSizes` is null where the table offers no raise. */
 export function guideSuggestion(
   guide: StartingGuide,
   spot: {
     readonly callTo: number;
     readonly raiseSizes: NonNullable<CoachSuggestion['sizeRange']> | null;
-    readonly tableRaises: boolean;
   },
 ): CoachSuggestion {
   const raised = guide.strong > 0;
-  const raises = guide.plays && spot.raiseSizes !== null && (!raised || spot.tableRaises);
+  const raises = guide.plays && spot.raiseSizes !== null && (!raised || guide.chance >= RAISE_AGAIN_CHANCE);
   const action = !guide.plays ? 'fold' : raises ? 'raise' : 'call';
   const reason = [
     plainLine(guide, action),
     'This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the ' +
       'strongest among the players still in.',
+    ...raisersLine(guide),
   ];
-  if (raised) {
-    const who = guide.strong === 1 ? 'a player who raised' : 'each player who raised or called a raise';
-    reason.push(`It treats ${who} as holding one of the strongest ${RAISER_PERCENT}% of hands.`);
-  }
   if (raises) {
     reason.push(
       raised
-        ? 'The units table puts a raise ahead of a call here, even if it is called.'
+        ? "By the guide's count your hand is the strongest at least 9 times in 10, so it raises again."
         : 'The guide raises when it enters. A raise can win the pot at once, and a call cannot.',
     );
+  } else if (guide.plays && guide.chance < 0.5) {
+    reason.push('The guide plays aces and kings against any bet.');
   }
   const sizeRange = raises ? spot.raiseSizes : guide.plays ? { min: spot.callTo, max: spot.callTo } : null;
   return {
@@ -151,7 +211,14 @@ export function guideSuggestion(
       'Fewer players still in means the guide plays more hands.',
       'The ranking is all-in strength against a random hand. It undervalues small pairs and suited ' +
         'connected cards.',
-      'The guide ignores the price, the stacks and how these players play.',
+      // False for a hand the guide plays, which it reads at any price.
+      ...(guide.plays
+        ? []
+        : [
+            `If the break-even share were ${CHEAP_CALL_PERCENT}% or less, the price would decide and not ` +
+              'the guide.',
+          ]),
+      'The guide does not know how these players play.',
     ],
   };
 }

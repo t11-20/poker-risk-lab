@@ -13,6 +13,7 @@ import type {
   HandComparison,
   ModelReasoning,
 } from '@prl/contracts';
+import { readsFromStartingGuide } from '@prl/poker-math';
 import {
   AssumptionList,
   Callout,
@@ -126,6 +127,9 @@ function DecisionMaths({
       <div className="prl-legend-maths">
         {split ? (
           <Metric {...equity} note={`${equity.note} ${SPLIT_POTS.equity}`} />
+        ) : readsFromStartingGuide(report) ? (
+          // The guide does not set the share against the price, so no margin is shown for its reading.
+          <Metric {...equity} />
         ) : (
           <Metric
             {...equity}

@@ -267,9 +267,9 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           oddsRatio: 1.5,
           equitySurplus: -0.10050000000000009,
           summary:
-            'Calling costs 20 to win the 30 in the pot. You break even with an average share of 40.0% of the pot after your call. Yours is 29.9%, 10.1 points short. 1 player after you still has to match the bet. If they call too, you would call 20 to win 40, and you need 33.3%.',
+            'Calling costs 20 to win the 30 in the pot. You break even with an average share of 40.0% of the pot after your call. The starting guide does not set your share against this price, because the share assumes every opponent stays in with a top 40% hand.',
           explanation:
-            'Calling costs 20 to win the 30 in the middle, which does not count your own call. You break even at 20 / (30 + 20) = 40.0% equity. Below that, calling loses over many hands like this one, and above it a call gains. Your 29.9% is 10.1 points short of it. 1 player after you has yet to match the bet. Your equity assumes they stay to the showdown, but this price leaves out their chips. If they call too, you play for 60 and need 33.3%. A raise behind you is not modelled, and it can cost the whole call.',
+            'Calling costs 20 to win the 30 in the middle, which does not count your own call. You break even at 20 / (30 + 20) = 40.0% equity. 1 player after you has yet to match the bet. Your equity assumes they stay to the showdown, but this price leaves out their chips. If they call too, you play for 60 and need 33.3%. A raise behind you is not modelled, and it can cost the whole call. The starting guide does not set your share against this price, because the share assumes every opponent stays in with a top 40% hand.',
         },
         candidates: [
           {
@@ -348,7 +348,8 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           whatWouldChangeIt: [
             'Fewer players still in means the guide plays more hands.',
             'The ranking is all-in strength against a random hand. It undervalues small pairs and suited connected cards.',
-            'The guide ignores the price, the stacks and how these players play.',
+            'If the break-even share were 15% or less, the price would decide and not the guide.',
+            'The guide does not know how these players play.',
           ],
         },
         stackContext: {
@@ -359,6 +360,8 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             'Chips already bet this street are still in play. The deepest opponent has 990 behind and 10 more than you in front of them, so 1000 can still come against you. Yours is the shorter stack: you have 1000 and the deepest opponent has 1000, so at most 1000 can change hands with any one opponent. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 1000 is the largest of them, and the most you can lose. SPR = effective stack / pot = 1000 / 30 = 33.33. There are 33.33 pots behind, which is the "very-high" band. Almost all of the money is still behind. A later mistake can cost far more than what is in the pot now. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
         },
         assumptions: [
+          'The starting guide assumes each of the 2 other players holds any two cards.',
+          'The lines below are for your share and the units figures. The starting guide does not use them.',
           'Your share assumes no more betting before the showdown.',
           'You hold exactly 9h8h.',
           'Ledger and Quartile each hold one of 500 two-card combinations from the strongest 40%, each equally likely.',
@@ -1128,9 +1131,9 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
           oddsRatio: 1.5,
           equitySurplus: -0.10050000000000009,
           summary:
-            'Calling costs 20 to win the 30 in the pot. You break even with an average share of 40.0% of the pot after your call. Yours is 29.9%, 10.1 points short. 1 player after you still has to match the bet. If they call too, you would call 20 to win 40, and you need 33.3%.',
+            'Calling costs 20 to win the 30 in the pot. You break even with an average share of 40.0% of the pot after your call. The starting guide does not set your share against this price, because the share assumes every opponent stays in with a top 40% hand.',
           explanation:
-            'Calling costs 20 to win the 30 in the middle, which does not count your own call. You break even at 20 / (30 + 20) = 40.0% equity. Below that, calling loses over many hands like this one, and above it a call gains. Your 29.9% is 10.1 points short of it. 1 player after you has yet to match the bet. Your equity assumes they stay to the showdown, but this price leaves out their chips. If they call too, you play for 60 and need 33.3%. A raise behind you is not modelled, and it can cost the whole call.',
+            'Calling costs 20 to win the 30 in the middle, which does not count your own call. You break even at 20 / (30 + 20) = 40.0% equity. 1 player after you has yet to match the bet. Your equity assumes they stay to the showdown, but this price leaves out their chips. If they call too, you play for 60 and need 33.3%. A raise behind you is not modelled, and it can cost the whole call. The starting guide does not set your share against this price, because the share assumes every opponent stays in with a top 40% hand.',
         },
         candidates: [
           {
@@ -1209,7 +1212,8 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
           whatWouldChangeIt: [
             'Fewer players still in means the guide plays more hands.',
             'The ranking is all-in strength against a random hand. It undervalues small pairs and suited connected cards.',
-            'The guide ignores the price, the stacks and how these players play.',
+            'If the break-even share were 15% or less, the price would decide and not the guide.',
+            'The guide does not know how these players play.',
           ],
         },
         stackContext: {
@@ -1220,6 +1224,8 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
             'Chips already bet this street are still in play. The deepest opponent has 990 behind and 10 more than you in front of them, so 1000 can still come against you. Yours is the shorter stack: you have 1000 and the deepest opponent has 1000, so at most 1000 can change hands with any one opponent. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 1000 is the largest of them, and the most you can lose. SPR = effective stack / pot = 1000 / 30 = 33.33. There are 33.33 pots behind, which is the "very-high" band. Almost all of the money is still behind. A later mistake can cost far more than what is in the pot now. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
         },
         assumptions: [
+          'The starting guide assumes each of the 2 other players holds any two cards.',
+          'The lines below are for your share and the units figures. The starting guide does not use them.',
           'Your share assumes no more betting before the showdown.',
           'You hold exactly 9h8h.',
           'Ledger and Quartile each hold one of 500 two-card combinations from the strongest 40%, each equally likely.',

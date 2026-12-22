@@ -52,8 +52,11 @@ import { exactRange, type ParsedRange } from './ranges.ts';
 import { sprBandFor, sprPlaces } from './spr-band.ts';
 import { effectiveStack, type SizingOption, sizingOptionAt, stackToPotRatio } from './stacks.ts';
 import {
+  GUIDE_PRICE_NOTE,
+  guideAssumptions,
   guidePlaysPercent,
   guideSuggestion,
+  type StartingGuide,
   startingGuideFor,
   startingHandPercent,
 } from './starting-guide.ts';
@@ -259,7 +262,7 @@ export interface CoachInput {
    */
   readonly wholeRangeContinues?: boolean;
   /**
-   * Read a paid preflop decision with players still to act from the starting guide, not the units table.
+   * Read a paid preflop decision from the starting guide, wherever `startingGuideFor` says it applies.
    * Only the live Coach asks: a Lab scenario teaches the units table, so its reading stays that table's.
    */
   readonly preflopGuide?: boolean;
@@ -597,15 +600,16 @@ function priceExplanation(
   contestablePot: number,
   toCall: number,
   breakEvenEquity: number,
+  guided: boolean,
 ): string {
   const winnable =
     pot > contestablePot ? `${chips(contestablePot)} of the ${chips(pot)}` : `the ${chips(contestablePot)}`;
-  return (
+  const price =
     `Calling costs ${chips(toCall)} to win ${winnable} in the middle, which does not ` +
     `count your own call. You break even at ${chips(toCall)} / (${chips(contestablePot)} + ` +
-    `${chips(toCall)}) = ${tilePercent(breakEvenEquity)} equity. Below that, calling loses over many ` +
-    'hands like this one, and above it a call gains.'
-  );
+    `${chips(toCall)}) = ${tilePercent(breakEvenEquity)} equity.`;
+  if (guided) return price;
+  return `${price} Below that, calling loses over many hands like this one, and above it a call gains.`;
 }
 
 /**
@@ -668,6 +672,7 @@ function priceSummary(
   breakEvenEquity: number,
   pricedPotByPot: boolean,
   behind: CallIfTheyCall | null,
+  guided: boolean,
 ): string {
   if (toCall === 0) return 'Nothing to call, so checking is free.';
   // Equity against the whole table does not price a call into pots with different players in them.
@@ -685,6 +690,7 @@ function priceSummary(
   const price =
     `Calling costs ${chips(toCall)} to win ${winnable}. You break even ` +
     `with an average share of ${tilePercent(breakEvenEquity)} of the pot after your call.`;
+  if (guided) return `${price} ${GUIDE_PRICE_NOTE}`;
   // The difference of the two figures as printed, so it always agrees with them.
   const shown = (fraction: number) => Number((fraction * 100).toFixed(1));
   const gap = Math.abs(shown(heroEquity) - shown(breakEvenEquity)).toFixed(1);
@@ -716,14 +722,20 @@ function buildPotOddsSummary(
   pricedPotByPot: boolean,
   behind: CallIfTheyCall | null,
   outOfReach: CoachReport['outOfReach'],
+  guided: boolean,
 ): PotOddsSummary {
   const odds = potOdds(contestablePot, toCall);
   // Equity against the whole table is not the share of a pot an all-in seat is not in.
   const gap = pricedPotByPot
-    ? `Your ${percent(heroEquity)} is against the whole table. An opponent all in for less splits the ` +
+    ? ` Your ${percent(heroEquity)} is against the whole table. An opponent all in for less splits the ` +
       'middle into pots with different players, so no single share prices this call. The call row ' +
       'prices each pot.'
-    : describePriceGap(heroEquity, odds.breakEvenEquity);
+    : guided
+      ? ''
+      : ` ${describePriceGap(heroEquity, odds.breakEvenEquity)}`;
+  const working = pricedPotByPot
+    ? `Calling costs ${chips(toCall)} into the ${chips(contestablePot)} in the middle.`
+    : priceExplanation(pot, contestablePot, toCall, odds.breakEvenEquity, guided);
   return {
     pot: contestablePot,
     toCall,
@@ -739,11 +751,12 @@ function buildPotOddsSummary(
       odds.breakEvenEquity,
       pricedPotByPot,
       behind,
+      guided,
     ),
     explanation:
       toCall === 0
         ? 'Nothing to call, so there is no price to beat. Checking keeps you in for free.'
-        : `${pricedPotByPot ? `Calling costs ${chips(toCall)} into the ${chips(contestablePot)} in the middle.` : priceExplanation(pot, contestablePot, toCall, odds.breakEvenEquity)} ${gap}${behind === null ? '' : theyCallSentence(behind)}${outOfReachNote(pot, contestablePot, toCall, outOfReach)}`,
+        : `${working}${gap}${behind === null ? '' : theyCallSentence(behind)}${outOfReachNote(pot, contestablePot, toCall, outOfReach)}${guided && !pricedPotByPot ? ` ${GUIDE_PRICE_NOTE}` : ''}`,
   };
 }
 
@@ -1839,6 +1852,7 @@ function buildSuggestion(
   outs: OutsResult | null,
   split: PotSplit,
   behind: CallIfTheyCall | null,
+  bettingCanFollow: boolean,
 ): CoachSuggestion {
   const ranked = [...candidates].sort(byExpectedValue);
   const top = ranked[0];
@@ -1910,6 +1924,8 @@ function buildSuggestion(
   }
   whatWouldChangeIt.push(...seatsBehindNotes(best.action, input.toCall, behind, equitySummary.heroEquity));
   whatWouldChangeIt.push(...closeGapNotes(margin, input.bigBlind, rivalName, cappedAhead));
+  const caution = weakHandCaution(best.action, input, bettingCanFollow);
+  whatWouldChangeIt.push(...caution);
   if (whatWouldChangeIt.length === 0) {
     whatWouldChangeIt.push('A different assumption about the opponent range would change the numbers.');
   }
@@ -1931,7 +1947,7 @@ function buildSuggestion(
             : ahead;
   const bar = { name: barRow === undefined ? 'folding' : lineName(barRow), ev: measuredBest };
   const reason =
-    (cappedAhead ?? byMargin) +
+    [cappedAhead ?? byMargin, ...caution].join(' ') +
     aheadOfCallersNote(best, bar, input, split) +
     (setAside === '' ? readsCloserNote(ranked, best, rival, input, split) : setAside) +
     abovePotNote(ranked, best, setAsideBy, input);
@@ -1941,47 +1957,28 @@ function buildSuggestion(
     ...(sameActionSizes.length > 0
       ? { sizeRange: { min: Math.min(...sameActionSizes), max: Math.max(...sameActionSizes) } }
       : {}),
-    confidence,
+    confidence: caution.length > 0 ? 'low' : confidence,
     reason,
     whatWouldChangeIt,
   };
 }
 
-const WEAK_HAND_CAUTION = 'A weak hand often folds to a later bet, so it wins less than this share suggests.';
-
 /**
- * A preflop call can be ahead on price with any two cards, because the share counts five free cards. For a
- * hand the starting guide plays at no table, the reading says so and claims no more than low confidence.
+ * A preflop call can be ahead on price with any two cards, because the share counts five free cards. So a
+ * hand the starting guide plays at no table says so, and claims no more than low confidence.
  */
-function withWeakHandCaution(
-  reading: CoachSuggestion,
-  input: CoachInput,
-  bettingCanFollow: boolean,
-): CoachSuggestion {
-  if (input.street !== 'preflop' || reading.action !== 'call' || !bettingCanFollow) return reading;
-  const widestGuide = guidePlaysPercent(0, 1);
-  if (startingHandPercent(input.heroCards) <= widestGuide) return reading;
-  const firstEnds = reading.reason.indexOf('. ');
-  const [first, rest] =
-    firstEnds === -1
-      ? [reading.reason, '']
-      : [reading.reason.slice(0, firstEnds + 1), reading.reason.slice(firstEnds + 1)];
-  return {
-    ...reading,
-    confidence: 'low',
-    reason: `${first} ${WEAK_HAND_CAUTION}${rest}`,
-    whatWouldChangeIt: [...reading.whatWouldChangeIt, WEAK_HAND_CAUTION],
-  };
+function weakHandCaution(action: CoachAction, input: CoachInput, bettingCanFollow: boolean): string[] {
+  if (input.street !== 'preflop' || action !== 'call' || !bettingCanFollow) return [];
+  if (startingHandPercent(input.heroCards) <= guidePlaysPercent(0, 1)) return [];
+  return ['A weak hand often folds to a later bet, so it wins less than this share suggests.'];
 }
 
-/** The starting guide's reading, or null where it was not asked for or does not apply. */
+/** The starting guide's reading. A raise is offered at the bar's own sizes, and only where it is priced. */
 function guideReading(
+  guide: StartingGuide,
   input: CoachInput,
   candidates: readonly ActionCandidate[],
-  unitsReading: CoachSuggestion,
-): CoachSuggestion | null {
-  const guide = input.preflopGuide === true ? startingGuideFor(input) : null;
-  if (guide === null) return null;
+): CoachSuggestion {
   const context = sizingContextFor(input);
   const sizeOf = (id: 'half' | 'pot'): number => {
     const preset = TABLE_SIZING_PRESETS.find((entry) => entry.id === id);
@@ -1992,7 +1989,6 @@ function guideReading(
   return guideSuggestion(guide, {
     callTo: betLevelOf(input),
     raiseSizes: canRaise ? { min: sizeOf('half'), max: sizeOf('pot') } : null,
-    tableRaises: unitsReading.action === 'raise',
   });
 }
 
@@ -2144,6 +2140,7 @@ function buildTeachingNotes(
   stacks: StackContext,
   cardsToCome: 1 | 2 | null,
   heroCallIsAllIn: boolean,
+  guided: boolean,
 ): string[] {
   const notes: string[] = [];
 
@@ -2209,6 +2206,7 @@ function buildTeachingNotes(
   // Keyed to hero's equity under 50%, the only case where a profitable call loses more often than it
   // wins. Keyed to `equitySurplus > 0` alone, it was false on 15 of the 23 Lab scenarios it fired on.
   if (
+    !guided && // The guide sets no share against the price.
     potOddsSummary.equitySurplus > 0 &&
     potOddsSummary.toCall > 0 &&
     potOddsSummary.splitAcrossPots !== true &&
@@ -2263,6 +2261,8 @@ export function buildCoachReport(input: CoachInput): CoachReport {
   const behind = callIfTheyCall(input, hero.equity, split);
   const cappedCall = Math.min(input.toCall, input.heroStack);
   const outOfReach = outOfReachOf(input);
+  // First, because a price is not set against hero's share where the guide reads the spot.
+  const guide = input.preflopGuide === true ? startingGuideFor(input) : null;
   // Priced as the call row is, at what the stack can put in.
   const potOddsSummary = buildPotOddsSummary(
     input.pot,
@@ -2272,22 +2272,24 @@ export function buildCoachReport(input: CoachInput): CoachReport {
     input.toCall > 0 && layeredShowdown('call', split, input, cappedCall) !== null,
     behind,
     outOfReach,
+    guide !== null,
   );
   const neverFolds = input.wholeRangeContinues === true;
   const foldEquity = input.assumedFoldEquity ?? (neverFolds ? 0 : DEFAULT_ASSUMED_FOLD_EQUITY);
   const candidates = buildCandidates(input, hero.equity, foldEquity, split);
   const heroCallIsAllIn = callIsAllIn(candidates);
   const stackContext = buildStackContext(input, heroCallIsAllIn);
-  const unitsReading = buildSuggestion(candidates, input, equitySummary, outs, split, behind);
   const bettingCanFollow = stackContext.effectiveStack > 0 && !heroCallIsAllIn;
   const suggestion =
-    guideReading(input, candidates, unitsReading) ??
-    withWeakHandCaution(unitsReading, input, bettingCanFollow);
+    guide === null
+      ? buildSuggestion(candidates, input, equitySummary, outs, split, behind, bettingCanFollow)
+      : guideReading(guide, input, candidates);
   const uncertainty = buildUncertainty(equityResult, input, outs, behind, bettingCanFollow);
 
   // The Coach's own list, not the equity calculator's: the method is stated under "How certain is
   // this?", and a range shared by several seats is stated once.
   const assumptions = [
+    ...(guide === null ? [] : guideAssumptions(guide)),
     'Your share assumes no more betting before the showdown.',
     `You hold exactly ${heroRange.notation}.`,
     ...rangeAssumptions(input),
@@ -2338,6 +2340,7 @@ export function buildCoachReport(input: CoachInput): CoachReport {
         stackContext,
         cardsToCome,
         heroCallIsAllIn,
+        guide !== null,
       ),
       ...worked,
     ],

@@ -733,8 +733,8 @@ function headSentence(input: {
 function analysisSentence(analysis: CoachReport, action: Action, isUser: boolean): string {
   if (readsFromStartingGuide(analysis)) {
     return (
-      'Not scored. Before the flop with players still to act, the Coach uses a starting guide, not a ' +
-      `calculation. The guide said ${analysis.suggestion.action}. ${isUser ? 'You' : 'This model'} ` +
+      'Not scored. Before the flop the Coach read this spot from a starting guide, not a calculation. ' +
+      `The guide said ${analysis.suggestion.action}. ${isUser ? 'You' : 'This model'} ` +
       `${describeActionTaken(action)}.`
     );
   }

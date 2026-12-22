@@ -700,15 +700,19 @@ test('a starting guide reading is labelled as one and shows no units as its wort
   assert.match(guide, />No units figure</u);
   assert.ok(
     guide.includes(
-      'The table below assumes every player stays to the end and adds nothing, so it cannot settle this spot.',
+      'The figures under &quot;What each choice is worth&quot; assume nobody bets again and each opponent ' +
+        'holds a top 40% hand. That is too rough here.',
     ),
   );
   assert.doesNotMatch(guide, /One reading of this spot|4\.2|9\.7|compared with folding|worth the most/u);
   assert.ok(markup.includes('not a claim about the best play'), 'the standing line stays');
   assert.match(markup, /What each choice is worth \(3 choices\)/u, 'and so does the units table');
+  assert.doesNotMatch(markup, /(?:over|under|at) break-even/u, 'the share is not set against the price');
 
   const { basis: _dropped, ...older } = spot.suggestion;
-  const units = block(await render({ ...spot, suggestion: older }, { readingFirst: true }));
+  const olderMarkup = await render({ ...spot, suggestion: older }, { readingFirst: true });
+  assert.match(olderMarkup, /(?:over|under|at) break-even/u);
+  const units = block(olderMarkup);
   assert.match(units, /One reading of this spot/u, 'a report with no basis is a units reading');
   assert.match(units, /compared with folding/u);
   assert.doesNotMatch(units, /No units figure|>Starting guide</u);

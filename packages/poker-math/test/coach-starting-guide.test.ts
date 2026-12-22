@@ -1,6 +1,6 @@
 /**
- * What the live Coach says about paying to play before the flop with players still to act. It imports only
- * modules older than the guide, so it can be run against the Coach that folded JJ and AK first to act.
+ * What the live Coach says about paying to play before the flop. It imports only modules older than the
+ * guide, so it can be run against the Coach that folded JJ and AK first to act.
  */
 
 import assert from 'node:assert/strict';
@@ -85,12 +85,17 @@ describe('named hands', () => {
     for (const between of [0, 1, 2]) {
       const { suggestion } = readHand('AA', [raiseTo(20), ...folds(between)]);
       assert.equal(suggestion.action, 'raise', `AA, ${4 - between} behind`);
-      assert.match(suggestion.reason, /The units table puts a raise ahead of a call here/u);
+      assert.ok(
+        suggestion.reason.endsWith(
+          "By the guide's count your hand is the strongest at least 9 times in 10, so it raises again.",
+        ),
+        suggestion.reason,
+      );
     }
     const jacks = readHand('JJ', [raiseTo(20)]);
     assert.equal(jacks.suggestion.action, 'call');
     assert.deepEqual(jacks.suggestion.sizeRange, { min: 20, max: 20 });
-    assert.doesNotMatch(jacks.suggestion.reason, /units table/u);
+    assert.doesNotMatch(jacks.suggestion.reason, /raises again/u);
   });
 });
 
@@ -105,16 +110,29 @@ describe('what a guide reading carries', () => {
       reason:
         'Starting guide: raise. Your hand is in the top 2% of starting hands. With 5 players still in, the ' +
         'guide plays the top 13%. This is a rule of thumb, not a calculation. It plays a hand that is more ' +
-        'likely than not the strongest among the players still in. The guide raises when it enters. A raise ' +
-        'can win the pot at once, and a call cannot.',
+        'likely than not the strongest among the players still in. The guide raises when it enters. A ' +
+        'raise can win the pot at once, and a call cannot.',
       whatWouldChangeIt: [
         'Fewer players still in means the guide plays more hands.',
         'The ranking is all-in strength against a random hand. It undervalues small pairs and suited ' +
           'connected cards.',
-        'The guide ignores the price, the stacks and how these players play.',
+        'The guide does not know how these players play.',
       ],
     });
     assert.deepEqual(readHand('JJ', [call]).suggestion.sizeRange, { min: 28, max: 45 }, 'after one limper');
+  });
+
+  it('says a better price would decide on a fold only', () => {
+    const PRICE = 'If the break-even share were 15% or less, the price would decide and not the guide.';
+    const changes = (label: string, actions: readonly Action[]) => {
+      const { suggestion } = readHand(label, actions);
+      assert.equal(suggestion.basis, 'starting-guide', label);
+      return suggestion.whatWouldChangeIt.includes(PRICE);
+    };
+    assert.equal(changes('72o', []), true);
+    assert.equal(changes('ATo', [raiseTo(900)]), true);
+    assert.equal(changes('JJ', [raiseTo(20)]), false);
+    assert.equal(changes('AA', [raiseTo(20), call, call, call]), false, 'a guide raise at 13.6%');
   });
 
   it('says a fold, a call against a raise and a call among several raisers', () => {
@@ -140,8 +158,57 @@ describe('what a guide reading carries', () => {
       'Starting guide: raise. Your hand is in the top 29% of starting hands. With 1 player still in, the ' +
         'guide plays the top 50%.',
     );
-    const treated = readHand('JJ', [raiseTo(20)]).suggestion.reason;
-    assert.match(treated, /It treats a player who raised as holding one of the strongest 40% of hands\./u);
+  });
+
+  it('says what a raiser holds in the reason, and who holds what in the assumptions', () => {
+    const words = (label: string, actions: readonly Action[]) => {
+      const { suggestion, assumptions } = readHand(label, actions);
+      const [, holds] = suggestion.reason.split(
+        ' more likely than not the strongest among the players still in. ',
+      );
+      const ends = assumptions.indexOf(
+        'The lines below are for your share and the units figures. The starting guide does not use them.',
+      );
+      return [holds, assumptions.slice(0, ends).join(' ')];
+    };
+    assert.deepEqual(words('ATo', [raiseTo(900)]), [
+      'It assumes the player who raised holds one of the strongest 5% of hands. A bigger bet means fewer ' +
+        'hands, down to 5%.',
+      'The starting guide assumes the player who raised holds one of the strongest 5% of hands. It assumes ' +
+        'each of the 4 other players holds any two cards.',
+    ]);
+    assert.deepEqual(words('JJ', [raiseTo(20), call]), [
+      'It assumes each player who raised or called a raise holds one of the strongest 40% of hands.',
+      'The starting guide assumes each of the 2 players who raised or called a raise holds one of the ' +
+        'strongest 40% of hands. It assumes each of the 3 other players holds any two cards.',
+    ]);
+    assert.deepEqual(words('72o', folds(4)), [
+      undefined,
+      'The starting guide assumes the other player holds any two cards.',
+    ]);
+    const [kings] = words('KK', [raiseTo(1_000), call, call, call]);
+    assert.ok(kings?.endsWith('The guide plays aces and kings against any bet.'), kings);
+  });
+
+  it('sets no share against the price, in the short form, the long form or the notes', () => {
+    const NOTE =
+      'The starting guide does not set your share against this price, because the share assumes every ' +
+      'opponent stays in with a top 40% hand.';
+    const { potOdds } = readHand('ATo', [raiseTo(900)]);
+    assert.equal(
+      potOdds.summary,
+      'Calling costs 900 to win the 915 in the pot. You break even with an average share of 49.6% of the ' +
+        `pot after your call. ${NOTE}`,
+    );
+    assert.ok(potOdds.explanation.endsWith(` ${NOTE}`), potOdds.explanation);
+    let checked = 0;
+    for (const { cards } of HANDS) {
+      const report = read({ ...spotOf(viewAfter(folds(4))), heroCards: cards }, 100);
+      const said = [report.potOdds.summary, report.potOdds.explanation, ...report.teachingNotes].join(' ');
+      assert.doesNotMatch(said, /Yours is|clears it|short of it|a call gains|A profitable call/u);
+      checked += report.potOdds.equitySurplus > 0 ? 1 : 0;
+    }
+    assert.ok(checked > 50, `${checked} hands whose share is over the price`);
   });
 
   it('offers only sizes the bar has', () => {
@@ -175,6 +242,20 @@ describe('what a guide reading carries', () => {
   });
 });
 
+describe('an all-in does not switch the guide off', () => {
+  const stackOf = (seat: number, stack: number) =>
+    Array.from({ length: 6 }, (_, at) => (at === seat ? stack : 1_000));
+
+  it('reads an all-in opponent, and a call for the whole stack', () => {
+    for (const seat of [3, 4]) {
+      const { suggestion } = readHand('AKo', [raiseTo(60)], stackOf(seat, 60));
+      assert.equal(suggestion.basis, 'starting-guide', `seat ${seat} has 60`);
+      assert.equal(suggestion.action, 'call');
+      assert.deepEqual(suggestion.sizeRange, { min: 60, max: 60 });
+    }
+  });
+});
+
 describe('where the units table stays the reading', () => {
   const unitsAt = (name: string, spot: CoachSpot): CoachReport => {
     const report = read(spot, 100);
@@ -191,16 +272,12 @@ describe('where the units table stays the reading', () => {
     }
   });
 
-  it('a call that closes the action, an all-in opponent, a call for the whole stack and the flop', () => {
+  it('a normal bet nobody can raise after hero, and the flop', () => {
     unitsAt('closes the action', spotOf(viewAfter([...folds(3), raiseTo(20), fold])));
     const flop = viewAfter([...Array<Action>(5).fill(call), { type: 'check' }, { type: 'bet', to: 20 }]);
     assert.equal(flop.street, 'flop');
     assert.ok(flop.seats.filter((seat) => seat.status === 'active').length > 2, 'somebody acts after hero');
     unitsAt('a flop bet with players behind', spotOf(flop));
-    const shortFirst = [1_000, 1_000, 1_000, 60, 1_000, 1_000];
-    unitsAt('an opponent all in', spotOf(viewAfter([raiseTo(60)], shortFirst)));
-    const shortHero = [1_000, 1_000, 1_000, 1_000, 60, 1_000];
-    unitsAt('hero cannot cover', spotOf(viewAfter([raiseTo(60)], shortHero)));
     const pinned = JSON.parse(
       readFileSync(new URL('./fixtures/coach-views.json', import.meta.url), 'utf8'),
     ) as readonly { readonly view: PlayerView }[];

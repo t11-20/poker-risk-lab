@@ -4,8 +4,15 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { CoachInput } from '../src/coach.ts';
 import { coachInputFor } from '../src/coach-view.ts';
-import { guidePlaysPercent, guideSuggestion, startingGuideFor } from '../src/starting-guide.ts';
-import { HANDS, spotOf, viewAfter } from './support/live-preflop.ts';
+import {
+  GUIDE_PRICE_NOTE,
+  guideAssumptions,
+  guidePlaysPercent,
+  guideSuggestion,
+  raiserPercentAt,
+  startingGuideFor,
+} from '../src/starting-guide.ts';
+import { cardsOf, fold, HANDS, raiseTo, spotOf, viewAfter } from './support/live-preflop.ts';
 
 /** Every table of one to five opponents, `strong` of them in for a raise. */
 const TABLES = [1, 2, 3, 4, 5].flatMap((opponents) =>
@@ -16,16 +23,23 @@ const BASE: CoachInput = coachInputFor(spotOf(viewAfter([])));
 const [anyone] = BASE.opponents;
 assert.ok(anyone !== undefined);
 
-function guideAt(cards: (typeof HANDS)[number]['cards'], strong: number, others: number) {
+/** Bets at the full range, on the way down and at the floor. */
+const BETS = [30, 90, 1_000];
+
+function guideAt(cards: (typeof HANDS)[number]['cards'], strong: number, others: number, bet = 30) {
   const stacks = (count: number, committedThisStreet: number) =>
-    Array.from({ length: count }, () => ({ behind: 900, committedThisStreet }));
+    Array.from({ length: count }, () => ({ behind: 5_000, committedThisStreet }));
   return startingGuideFor({
     ...BASE,
     heroCards: cards,
-    // Above what the raisers put in, so a table of only raisers still has somebody to act.
-    toCall: strong === 0 ? 10 : 90,
+    toCall: strong === 0 ? 10 : bet,
+    heroStack: 5_000,
+    // No more than the call, so the price is never cheap enough to pass a fold to the units table.
+    pot: strong === 0 ? 10 : bet,
+    contestablePot: strong === 0 ? 10 : bet,
     opponents: Array(strong + others).fill(anyone),
-    opponentStacks: [...stacks(strong, 30), ...stacks(others, 0)],
+    // Short of the bet, so a table of only raisers still has somebody to act.
+    opponentStacks: [...stacks(strong, 20), ...stacks(others, 0)],
   });
 }
 
@@ -35,6 +49,46 @@ describe('the rule', () => {
       others.map((count) => guidePlaysPercent(strong, count).toFixed(1));
     assert.deepEqual(shown(0, [1, 2, 3, 4, 5]), ['50.0', '29.3', '20.6', '15.9', '12.9']);
     assert.deepEqual(shown(1, [0, 1, 2, 3, 4]), ['20.0', '16.1', '13.4', '11.3', '9.8']);
+  });
+
+  it('narrows a raiser from 40% at 4 big blinds to 5%, and never past either', () => {
+    const at = [10, 40, 41, 60, 90, 100, 200, 250, 320, 321, 1_000];
+    assert.deepEqual(
+      at.map((bet) => raiserPercentAt(bet, 10).toFixed(1)),
+      ['40.0', '40.0', '39.0', '26.7', '17.8', '16.0', '8.0', '6.4', '5.0', '5.0', '5.0'],
+    );
+    const plays = (bet: number, strong: number, others: number) =>
+      guidePlaysPercent(strong, others, raiserPercentAt(bet, 10)).toFixed(2);
+    assert.deepEqual(
+      [
+        plays(900, 1, 4),
+        plays(60, 1, 4),
+        plays(400, 1, 1),
+        plays(90, 2, 3),
+        plays(250, 2, 0),
+        plays(1_000, 4, 1),
+      ],
+      ['2.26', '8.03', '2.44', '4.34', '1.87', '1.00'],
+    );
+  });
+
+  it('plays no more hands as the bet grows, in any seat', () => {
+    const SEATS = [[], [fold], [fold, fold], [fold, fold, fold]].map((before) => ({ before }));
+    let steps = 0;
+    for (const { before } of SEATS) {
+      let last = 100;
+      for (let bet = 20; bet <= 1_000; bet += 1) {
+        const spot = coachInputFor({
+          ...spotOf(viewAfter([raiseTo(bet), ...before])),
+          heroCards: cardsOf('AA'),
+        });
+        const guide = startingGuideFor(spot);
+        assert.ok(guide !== null && guide.playedPercent <= last, `${before.length} folds, a raise to ${bet}`);
+        last = guide.playedPercent;
+        steps += 1;
+      }
+    }
+    assert.equal(steps, 4 * 981);
   });
 
   it('never widens when a player joins, or when a player still in raises', () => {
@@ -68,13 +122,14 @@ describe('the rule', () => {
 });
 
 describe('the words', () => {
-  const SPOT = { callTo: 90, raiseSizes: { min: 100, max: 200 }, tableRaises: true };
+  const SPOT = { callTo: 90, raiseSizes: { min: 100, max: 200 } };
+  const EVERY = BETS.flatMap((bet) => TABLES.map((table) => ({ ...table, bet })));
 
   it('never prints 0%, or figures that disagree with the action', () => {
     let decimals = 0;
-    for (const { strong, others } of TABLES) {
+    for (const { strong, others, bet } of EVERY) {
       for (const { cards, label } of HANDS) {
-        const guide = guideAt(cards, strong, others);
+        const guide = guideAt(cards, strong, others, bet);
         assert.ok(guide !== null);
         const { action, reason } = guideSuggestion(guide, SPOT);
         const [hand, played] = [...reason.matchAll(/the top ([\d.]+)%/gu)].map((match) => match[1] ?? '');
@@ -89,18 +144,16 @@ describe('the words', () => {
   });
 
   it('keeps every sentence to 25 words and inside the guardrail', () => {
-    const banned = /\b(?:correct|optimal|gto|solved|always|never|best|money|chips)\b/iu;
-    for (const { strong, others } of TABLES) {
+    const banned = /\b(?:correct|optimal|gto|solved|always|never|best|money|chips|units table)\b/iu;
+    for (const { strong, others, bet } of EVERY) {
       for (const { cards } of HANDS) {
-        const guide = guideAt(cards, strong, others);
+        const guide = guideAt(cards, strong, others, bet);
         assert.ok(guide !== null);
-        for (const tableRaises of [true, false]) {
-          const { reason, whatWouldChangeIt } = guideSuggestion(guide, { ...SPOT, tableRaises });
-          for (const text of [reason, ...whatWouldChangeIt]) {
-            assert.doesNotMatch(text, banned);
-            for (const sentence of text.split(/(?<=\.)\s/u))
-              assert.ok(sentence.split(/\s+/u).length <= 25, sentence);
-          }
+        const { reason, whatWouldChangeIt } = guideSuggestion(guide, SPOT);
+        for (const text of [reason, ...whatWouldChangeIt, ...guideAssumptions(guide), GUIDE_PRICE_NOTE]) {
+          assert.doesNotMatch(text, banned);
+          for (const sentence of text.split(/(?<=\.)\s/u))
+            assert.ok(sentence.split(/\s+/u).length <= 25, sentence);
         }
       }
     }

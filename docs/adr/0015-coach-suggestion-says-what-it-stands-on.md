@@ -7,10 +7,11 @@
 Guardrail 3 lists the fields of `CoachSuggestion`, because the type is how the product avoids claiming
 to be right. This record covers two additions to that type, so the list changes once for both.
 
-The first comes from a gap in the units table. Before the flop, with players still to act, the table
-gives every opponent a hand and counts none of the units they add later. First to act with 5 players
-behind, it plays 0.9% of starting hands, which is aces and kings, and folds jacks. The arithmetic is
-right on its assumptions. The assumptions do not fit a decision that most of the table has yet to join.
+The first comes from two gaps in the units table before the flop. It gives every opponent a hand and
+counts none of the units they add later. First to act with 5 players behind, it plays 0.9% of starting
+hands, which is aces and kings, and folds jacks. It also gives a player who bets the same range at any
+size, so it calls a 1,000-unit all-in with ace-nine. The arithmetic is right on its assumptions. The
+assumptions do not fit a decision that most of the table has yet to join, or a bet far above a normal raise.
 
 The second is that the panel opens with a paragraph of figures, and a new player has to find the
 sentence that says what the reading means.
@@ -26,11 +27,19 @@ among the opponents still in:
     (1 - p/R)^strong x (1 - p)^others >= 0.5
 
 `p` is the share of starting hands at least as strong, from the app's own all-in ranking. `strong` counts
-opponents with more than one big blind in, each taken to hold a hand from the live policy's range, `R`.
-`others` counts the rest, each taken to hold any hand.
+opponents with more than one big blind in. `others` counts the rest, each taken to hold any hand. `R` is
+what a strong opponent is taken to hold. It is the live policy's range, 40%, for a bet of up to 4 big
+blinds, and shrinks in proportion above that, to no less than 5%. The bet is measured as what the reader
+would have in after calling.
 
-* It applies before the flop when the reader must pay to continue, can cover the price, nobody is all in,
-  and either nobody has raised or somebody behind still owes units. Everywhere else the units table reads.
+* The guide plays at least the top 1% of hands, so aces and kings are played against any bet.
+* It raises when nobody has raised. Against a raise it raises again only when that chance is 0.9 or
+  more, and otherwise calls.
+* It reads before the flop whenever the reader must pay, with two exceptions that stay with the units
+  table. One: the reader's call ends the betting and the bet is 4 big blinds or less. There the two
+  readings assume the same range and the units table also counts the price. Two: the guide would fold
+  and the call needs 15% of the pot or less. There the price decides.
+* An opponent all in, or a call for the reader's whole stack, does not switch it off.
 * Its confidence is always `low`, and the reason says it is a rule of thumb.
 * It names no units figure as its worth, and no decision is scored against it. The table of priced
   actions stays on screen, with a line that says why it cannot settle the spot.
@@ -55,14 +64,23 @@ needs help with.
 **C. A stated starting guide, left out of the score (chosen).** It gives ranges that widen as fewer
 players remain, and it can be explained in one sentence.
 
+**D. Keep the units table wherever the reader's call ends the betting.** Rejected. It gives a player who
+re-raised or moved all in the strongest 40%, and called a 1,000-unit all-in with ace-nine. Shrinking
+that table's range with the bet was measured too: it removes the step at 4 big blinds, and still calls a
+re-raise to 90 with 67.7% of hands.
+
 ## Consequences
 
 * A hand folded before the flop often has no scored decision, and the review says so. The guide is a
   convention, and marking a reader down against a convention would claim more than it knows.
 * All-in strength is not how well a hand plays. On the button the guide plays K8 offsuit and folds ten-nine
   suited. The panel states that limit. If it proves too crude, change the ranking, not the rule.
-* `R` is wide for a player who raised, so against a raise the guide continues a little wider than a tighter
-  read would.
+* Against a bet above 4 big blinds the Coach is tight on purpose. With stacks under about 20 big blinds
+  it folds hands a short-stack chart would call.
+* Two steps exist and are pinned by tests: at a price of 15%, and at 4 big blinds where the reader's
+  call ends the betting.
+* The ranking puts sevens above ace-king offsuit, so against a raise and a re-raise the guide can call
+  with sevens and fold ace-king. Queens fold only to three or more large bets.
 * Any new reader of a suggestion must call `readsFromStartingGuide()` before it prints a worth or a gap.
-  Reversing this record means removing the flag from the policy. The units reading is still built first.
+  Reversing this record means removing the flag from the policy. The units table is still built for every spot.
 * The bots do not read Coach reports, so their play does not depend on this record.

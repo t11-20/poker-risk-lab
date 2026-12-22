@@ -750,7 +750,7 @@ test('a starting guide decision is not scored, says why, and states no units for
   assert.ok(guided !== undefined && scored !== undefined);
   assert.match(
     guided.commentary,
-    / Not scored\. Before the flop with players still to act, the Coach uses a starting guide, not a calculation\. The guide said raise\. You (?:called|raised to \d+)\.$/u,
+    / Not scored\. Before the flop the Coach read this spot from a starting guide, not a calculation\. The guide said raise\. You (?:called|raised to \d+)\.$/u,
   );
   assert.doesNotMatch(guided.commentary, /[+-]\d|units|worth|priced/u);
   assert.deepEqual(guided.alternatives, [], 'the list would rank the choices by units');

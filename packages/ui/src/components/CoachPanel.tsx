@@ -31,7 +31,7 @@ import type {
   PotOddsSummary,
   StackContext,
 } from '@prl/contracts';
-import { callIsAllIn, readsFromStartingGuide, suggestedCandidate } from '@prl/poker-math';
+import { callIsAllIn, LIVE_COACH_POLICY, readsFromStartingGuide, suggestedCandidate } from '@prl/poker-math';
 import { type ReactElement, type ReactNode, useId } from 'react';
 import { parseCardText } from '../cards.ts';
 import { cx } from '../cx.ts';
@@ -276,6 +276,8 @@ interface EquitySectionProps {
   readonly surplus: number;
   /** No single break-even, so no margin over it either. */
   readonly splitAcrossPots: boolean;
+  /** The guide does not set the share against the price, so no margin is shown for its reading. */
+  readonly guided: boolean;
 }
 
 /**
@@ -287,7 +289,14 @@ function surplusPreposition(surplus: number): 'over' | 'under' | 'at' {
   return surplus > 0 ? 'over' : 'under';
 }
 
-function EquitySection({ id, equity, interval, surplus, splitAcrossPots }: EquitySectionProps): ReactElement {
+function EquitySection({
+  id,
+  equity,
+  interval,
+  surplus,
+  splitAcrossPots,
+  guided,
+}: EquitySectionProps): ReactElement {
   const method = METHOD_CHIP[equity.method];
   const intervalProps = interval === null ? {} : { interval };
 
@@ -297,7 +306,7 @@ function EquitySection({ id, equity, interval, surplus, splitAcrossPots }: Equit
    */
   const deltaProps = splitAcrossPots
     ? { note: SPLIT_POTS.equity }
-    : isProbabilityDifference(surplus)
+    : !guided && isProbabilityDifference(surplus)
       ? { delta: { value: surplus, label: `${surplusPreposition(surplus)} break-even` } }
       : {};
 
@@ -556,6 +565,7 @@ function allInWords(candidate: ActionCandidate | null, words: string): string {
 }
 
 const WORTH_LABEL = 'What this choice is worth';
+const WORTH_TABLE = 'What each choice is worth';
 
 interface SuggestionBlockProps {
   readonly id: string;
@@ -605,7 +615,7 @@ function SuggestionBlock({ id, suggestion, candidate }: SuggestionBlockProps): R
           className="prl-suggestion__ev"
           label={WORTH_LABEL}
           value="No units figure"
-          note="The table below assumes every player stays to the end and adds nothing, so it cannot settle this spot."
+          note={`The figures under "${WORTH_TABLE}" assume nobody bets again and each opponent holds a top ${LIVE_COACH_POLICY.range.percent}% hand. That is too rough here.`}
         />
       ) : candidate === null ? null : (
         <Metric
@@ -778,6 +788,7 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
           interval={intervalText}
           surplus={report.potOdds.equitySurplus}
           splitAcrossPots={report.potOdds.splitAcrossPots === true}
+          guided={readsFromStartingGuide(report)}
         />
         <PriceSection
           id={ids.price}
@@ -800,7 +811,7 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
       </div>
 
       <div id={ids.details} tabIndex={-1} className="prl-coach__disclosures">
-        <Disclose summary={`What each choice is worth (${pluralise(report.candidates.length, 'choice')})`}>
+        <Disclose summary={`${WORTH_TABLE} (${pluralise(report.candidates.length, 'choice')})`}>
           <CandidateTable candidates={report.candidates} />
         </Disclose>
 

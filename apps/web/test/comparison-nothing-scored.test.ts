@@ -1,4 +1,4 @@
-/** A hand with no scored decision shows no score: the aggregate is a zero, which reads as a perfect hand. */
+/** What it leaves out: a score where nothing was scored, and a margin the guide does not claim. */
 
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
@@ -28,4 +28,20 @@ it('shows the score only when a decision was scored', () => {
   });
   assert.doesNotMatch(unscored, /Expected value given up|onsistent with the analysis/u);
   assert.ok(unscored.includes(note));
+});
+
+it('sets the share against the price on a units reading, and not on a starting guide reading', () => {
+  const [preflop] = HAND_COMPARISON_FIXTURE.decisions.filter((entry) => entry.analysis !== null);
+  assert.ok(preflop?.analysis);
+  const { basis, ...units } = preflop.analysis.suggestion;
+  assert.equal(basis, 'starting-guide', 'the fixture opens on a guide reading');
+  const shown = (analysis: typeof preflop.analysis): string =>
+    markup(
+      createElement(PostHandComparison, {
+        comparison: { ...HAND_COMPARISON_FIXTURE, decisions: [{ ...preflop, analysis }] },
+        bigBlind: 2,
+      }),
+    );
+  assert.doesNotMatch(shown(preflop.analysis), /against the [\d.]+% this price needs/u);
+  assert.match(shown({ ...preflop.analysis, suggestion: units }), /against the 25\.0% this price needs/u);
 });

@@ -194,6 +194,10 @@ function sizeSpanText(report: CoachReport): string[] {
   ];
 }
 
+/** Without it the two figures above a guide reading look like its grounds. */
+const GUIDE_NOTE =
+  "The reading below is the starting guide's. It does not use the equity or the price above.";
+
 /** The message "Why?" sends. Suggestion, disclaimer and assumptions are one block, never split. */
 export function coachWhy(reading: CoachReading): string {
   if (reading.kind === 'unavailable') {
@@ -206,6 +210,7 @@ export function coachWhy(reading: CoachReading): string {
     '',
     `Equity: ${equityText(report)}, against ${RANGE_WORDS}.`,
     `Price: ${priceText(report)}.`,
+    ...(readsFromStartingGuide(report) ? [GUIDE_NOTE] : []),
     '',
     `One reading: ${actionText(report)} (${CONFIDENCE_WORDS[suggestion.confidence]}).`,
     ...sizeSpanText(report),

@@ -26,6 +26,12 @@ const { HandReplay: Replay } = await importPage<{
   }): ReactElement;
 }>('../src/components/HandReplay.tsx');
 
+/** A starting guide reading shows no margin at all, so the sweeps below read every report from units. */
+const fromUnits = (report: CoachReport): CoachReport => {
+  const { basis: _guide, ...suggestion } = report.suggestion;
+  return { ...report, suggestion };
+};
+
 const split = (report: CoachReport): CoachReport => ({
   ...report,
   potOdds: { ...report.potOdds, splitAcrossPots: true },
@@ -56,7 +62,7 @@ describe('the Legends post-hand maths', () => {
     ...HAND_COMPARISON_FIXTURE,
     decisions: HAND_COMPARISON_FIXTURE.decisions.map((decision, index) =>
       index === 0 && decision.analysis !== null
-        ? { ...decision, analysis: first(decision.analysis) }
+        ? { ...decision, analysis: first(fromUnits(decision.analysis)) }
         : decision,
     ),
   });
@@ -79,7 +85,13 @@ describe('the Legends post-hand maths', () => {
 });
 
 describe('the hand replay', () => {
-  const replay = buildHandReplay(REVIEW_HAND_SHOWDOWN);
+  const built = buildHandReplay(REVIEW_HAND_SHOWDOWN);
+  const replay: HandReplay = {
+    ...built,
+    steps: built.steps.map((step) =>
+      step.analysis === null ? step : { ...step, analysis: fromUnits(step.analysis) },
+    ),
+  };
   const index = replay.steps.findIndex((step) => step.analysis !== null && step.analysis.toCall > 0);
   assert.ok(index >= 0, 'a priced decision to read');
   const render = (steps: HandReplay): string =>
