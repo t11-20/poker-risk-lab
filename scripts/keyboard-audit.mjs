@@ -2765,7 +2765,13 @@ export async function auditTurnInView(page) {
           continue;
         }
         await settled();
-        const seen = await page.evaluate(TURN_IN_VIEW);
+        let seen = await page.evaluate(TURN_IN_VIEW);
+        // The follow can start after a still page has been read, so a miss is measured once more.
+        if (seen.hidden.length > 0) {
+          await delay(1000);
+          await settled();
+          seen = await page.evaluate(TURN_IN_VIEW);
+        }
         if (seen.hole === 0 || seen.buttons === 0) {
           faults.push(
             `a turn drew ${seen.hole} hole card(s) and ${seen.buttons} button(s), so nothing was measured`,

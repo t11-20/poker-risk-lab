@@ -369,7 +369,8 @@ export function ActionBar(props: ActionBarProps): ReactElement {
   const wasDisabled = useRef(disabled);
   const acting = legalActions.length > 0;
   const spot = spotSignature(legalActions, toCall, pot, committedThisStreet);
-  const lastSpot = useRef<string | null>(null);
+  // Undefined until the first render, so a page that opens on a decision keeps its skip link first.
+  const lastSpot = useRef<string | null | undefined>(undefined);
 
   const onFocusCapture = (event: ReactFocusEvent<HTMLDivElement>): void => {
     focus.onFocusCapture();
@@ -385,7 +386,7 @@ export function ActionBar(props: ActionBarProps): ReactElement {
   useEffect(() => {
     const left = wasActing.current && !acting;
     // A bot can act inside one frame, so a new spot is a new turn even when the bar never went idle.
-    const entered = acting && spot !== lastSpot.current;
+    const entered = acting && lastSpot.current !== undefined && spot !== lastSpot.current;
     wasActing.current = acting;
     lastSpot.current = acting ? spot : null;
     // The idle line unmounts as the turn arrives. Only a caret the browser dropped is moved.
