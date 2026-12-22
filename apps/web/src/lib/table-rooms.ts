@@ -187,7 +187,7 @@ export function chooseRoom(
  * Every other member is a bot and none has units. Bots are never topped up, so the server refuses
  * every deal there. Not mid-hand, where an all-in bot shows 0 and the hand must still be played out.
  */
-function botsOutOfUnits(room: RoomSummary, userId: string): boolean {
+export function botsOutOfUnits(room: RoomSummary, userId: string): boolean {
   const others = room.members.filter((member) => member.userId !== userId);
   return (
     room.status !== 'playing' &&

@@ -120,6 +120,27 @@ describe('the table a press would close', () => {
     assert.equal(practiceTableToRetire([LEGEND_MATCH, FRIENDS_TABLE], READER, FRIENDS_TABLE), null);
   });
 
+  it('is not a table where one side has won every unit, unless a hand is still running there', () => {
+    const won = (table: RoomSummary, status: RoomSummary['status']): RoomSummary => ({
+      ...table,
+      status,
+      members: table.members.map((entry) => ({ ...entry, stack: entry.isBot ? 0 : 2_000 })),
+    });
+    for (const table of [BOT_TABLE, LEGEND_MATCH]) {
+      assert.equal(practiceTableToRetire([won(table, 'open')], READER, null), null, table.name);
+      assert.equal(practiceTableToRetire([won(table, 'playing')], READER, null)?.stack, 2_000, table.name);
+    }
+    const lost = room('room-lost', 2, 1, { readerStack: 0 });
+    assert.equal(practiceTableToRetire([lost], READER, null), null, 'a lost match');
+    assert.notEqual(practiceTableToRetire([{ ...lost, status: 'playing' }], READER, null), null);
+    // The bot table gives a reader with no units new ones, so it is still theirs to go back to.
+    assert.notEqual(
+      practiceTableToRetire([room('room-broke', 6, 5, { readerStack: 0 })], READER, null),
+      null,
+    );
+    assert.equal(practiceTableToRetire([won(LEGEND_MATCH, 'open'), BOT_TABLE], READER, null)?.stack, 904);
+  });
+
   it('gives no figure for a reader who stood up, since a live table reports 0 for them', () => {
     const standing = room('room-standing', 2, 1, { readerSeat: null, readerStack: 0 });
     assert.deepEqual(practiceTableToRetire([standing], READER, null), {
@@ -350,7 +371,7 @@ describe('the button that leaves the other table alone', () => {
     );
   });
 
-  it('promises nothing for a finished match, which it can only leave as it is', () => {
+  it('promises nothing for a match an older API does not name', () => {
     for (const starting of ['botTable', 'legendMatch'] as const) {
       assert.equal(
         keepLabel({ roomId: 'r', stack: 0, kind: 'legendMatch', match: null }, starting),
