@@ -36,7 +36,7 @@ const THEIRS = 'Kh Qc';
 const BOARD = 'Ks 7d 2s';
 const POT = 120;
 const TO_CALL = 40;
-const ENDINGS = ['9s 4d', '8h 3c'];
+const ENDINGS = ['9s4d', '8h3c'];
 
 /** Refuses any set but one win and one loss, because the page says both can follow the same call. */
 export function homeEndings(
