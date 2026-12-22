@@ -17,6 +17,11 @@ const NORMAL_RAISE_BIG_BLINDS = 4;
 const TIGHTEST_RAISER_PERCENT = 5;
 /** At this price or less, a hand the guide would fold is left to the units table. */
 const CHEAP_CALL_PERCENT = 15;
+/**
+ * A call that ends the betting against one player, at this price or less, is made with any hand that
+ * player could hold. A minimum re-raise over hero's own raise is always under it.
+ */
+const CLOSING_CALL_PERCENT = 25;
 const RAISE_AGAIN_CHANCE = 0.9;
 /** Aces and kings, which several large bets would otherwise fold. */
 const PLAYS_AT_LEAST_PERCENT = 1;
@@ -35,6 +40,8 @@ export interface StartingGuide {
   readonly raiserPercent: number;
   /** The other opponents still in, counted as holding any hand. */
   readonly others: number;
+  /** The call ends the betting against one player at a low price, so the guide plays their whole range. */
+  readonly callsOnPrice: boolean;
 }
 
 /** What a player in for `betLevel` is taken to hold, in percent. */
@@ -89,19 +96,23 @@ export function startingGuideFor(input: CoachInput): StartingGuide | null {
   const betLevel = input.heroCommittedThisStreet + toCall;
   const mayAct = (opponent: OpponentStack) =>
     opponent.behind > 0 && (opponent.committedThisStreet < betLevel || betLevel <= bigBlind);
-  if (!opponentStacks.some(mayAct) && betLevel <= NORMAL_RAISE_BIG_BLINDS * bigBlind) return null;
+  const closes = !opponentStacks.some(mayAct);
+  if (closes && betLevel <= NORMAL_RAISE_BIG_BLINDS * bigBlind) return null;
 
   const strong = opponentStacks.filter((opponent) => opponent.committedThisStreet > bigBlind).length;
   const others = opponentStacks.length - strong;
   const raiserPercent = raiserPercentAt(betLevel, bigBlind);
   const handPercent = startingHandPercent(input.heroCards);
-  const playedPercent = guidePlaysPercent(strong, others, raiserPercent);
+  const strongest = guidePlaysPercent(strong, others, raiserPercent);
+  // The price as the panel prints it, so no figure on screen contradicts either line.
+  const price = Number(((toCall / (input.contestablePot + toCall)) * 100).toFixed(1));
+  if (handPercent > strongest && price <= CHEAP_CALL_PERCENT) return null;
+  const callsOnPrice =
+    closes && opponentStacks.length === 1 && price > CHEAP_CALL_PERCENT && price <= CLOSING_CALL_PERCENT;
+  const playedPercent = callsOnPrice ? Math.max(strongest, raiserPercent) : strongest;
   const plays = handPercent <= playedPercent;
-  // Whole numbers, so 15 to win 85 is cheap on every machine.
-  const cheap = toCall * 100 <= CHEAP_CALL_PERCENT * (input.contestablePot + toCall);
-  if (!plays && cheap) return null;
   const chance = chanceStrongest(handPercent, strong, others, raiserPercent);
-  return { plays, handPercent, playedPercent, chance, strong, raiserPercent, others };
+  return { plays, handPercent, playedPercent, chance, strong, raiserPercent, others, callsOnPrice };
 }
 
 /** Whole percents, or the fewest decimals that tell the two apart, so a fold never shows equal figures. */
@@ -190,6 +201,12 @@ export function guideSuggestion(
     'This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the ' +
       'strongest among the players still in.',
     ...raisersLine(guide),
+    ...(guide.callsOnPrice
+      ? [
+          `Your call ends the betting, and its break-even share is ${CLOSING_CALL_PERCENT}% or less. So the ` +
+            'guide also calls with any hand the player who raised could hold.',
+        ]
+      : []),
   ];
   if (raises) {
     reason.push(
@@ -199,7 +216,7 @@ export function guideSuggestion(
           ? 'The guide raises when it enters. A raise can win the pot at once, and a call cannot.'
           : 'The guide raises when it enters.',
     );
-  } else if (guide.plays && guide.chance < 0.5) {
+  } else if (guide.plays && guide.chance < 0.5 && !guide.callsOnPrice) {
     reason.push('The guide plays aces and kings against any bet.');
   }
   const sizeRange = raises ? spot.raiseSizes : guide.plays ? { min: spot.callTo, max: spot.callTo } : null;
@@ -220,6 +237,9 @@ export function guideSuggestion(
             `If the break-even share were ${CHEAP_CALL_PERCENT}% or less, the price would decide and not ` +
               'the guide.',
           ]),
+      ...(guide.plays && guide.callsOnPrice && guide.chance < 0.5
+        ? [`If the break-even share were more than ${CLOSING_CALL_PERCENT}%, the guide would fold this hand.`]
+        : []),
       'The guide does not know how these players play.',
     ],
   };

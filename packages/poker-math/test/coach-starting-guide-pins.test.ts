@@ -51,6 +51,9 @@ interface Row {
 }
 
 const OPENED = [raiseTo(30), ...folds(2)];
+const OPENED_30 = [...folds(3), raiseTo(30), fold];
+const OPENED_20 = [...folds(3), raiseTo(20), fold];
+const FOUR_BET = [raiseTo(30), raiseTo(90), ...folds(4)];
 
 const ROWS: readonly Row[] = [
   {
@@ -251,7 +254,127 @@ const ROWS: readonly Row[] = [
     name: 'small blind first in, big blind all in for 10',
     actions: folds(4),
     stacks: but({ 2: 10 }),
-    reads: { 'price call': 'AA' },
+    reads: { 'price call': 'AA J4o' },
+  },
+  {
+    name: 'hero opened 30 on the button, big blind re-raises to 50',
+    actions: [...OPENED_30, raiseTo(50)],
+    percent: '31.8',
+    raiser: '32',
+    reads: {
+      'guide raise': 'AA 99',
+      'guide call': '77 AKo QJo JTs 44 A8o K8o',
+      'guide fold': 'T9s 22 Q5o 72o',
+    },
+  },
+  {
+    name: 'the same, re-raise to 62',
+    actions: [...OPENED_30, raiseTo(62)],
+    percent: '25.5',
+    reads: { 'guide call': 'QJo JTs 44 A8o', 'guide fold': 'K8o A4o T9s 72o' },
+  },
+  {
+    name: 'the same, re-raise to 63',
+    actions: [...OPENED_30, raiseTo(63)],
+    percent: '12.1',
+    reads: { 'guide call': '55 ATo', 'guide fold': 'QJo JTs 44 A8o' },
+  },
+  {
+    name: 'the same, big blind all in for 50',
+    actions: [...OPENED_30, raiseTo(50)],
+    stacks: but({ 2: 50 }),
+    percent: '31.8',
+    reads: { 'guide call': 'AA QJo 44', 'guide fold': 'T9s' },
+  },
+  {
+    name: 'hero opened 20 on the button, big blind re-raises to 41',
+    actions: [...OPENED_20, raiseTo(41)],
+    percent: '38.3',
+    reads: { 'guide call': 'QJo T9s', 'guide fold': '22 98s 72o' },
+  },
+  {
+    name: 'the same, re-raise to 43',
+    actions: [...OPENED_20, raiseTo(43)],
+    percent: '18.4',
+    reads: { 'guide fold': 'QJo JTs 44' },
+  },
+  {
+    name: 'heads-up, hero opened 30, big blind re-raises to 60',
+    actions: [raiseTo(30), raiseTo(60)],
+    stacks: each(2, 1_000),
+    percent: '26.4',
+    reads: { 'guide call': 'QJo 44', 'guide fold': 'K8o' },
+  },
+  {
+    name: 'the same, re-raise to 61',
+    actions: [raiseTo(30), raiseTo(61)],
+    stacks: each(2, 1_000),
+    percent: '13.0',
+    reads: { 'guide fold': 'QJo 44' },
+  },
+  {
+    name: 'hero opened 45 after a limper, big blind re-raises to 80, limper folds',
+    actions: [call, raiseTo(45), ...folds(3), raiseTo(80), fold],
+    percent: '19.9',
+    reads: { 'guide call': 'QJo JTs A8o', 'guide fold': '44 72o' },
+  },
+  {
+    name: 'first player opens 30, hero re-raises to 90, opener makes it 150',
+    actions: [...FOUR_BET, raiseTo(150)],
+    percent: '10.4',
+    reads: { 'guide raise': 'AA KK', 'guide call': 'QQ 77 AKo ATo KQs', 'guide fold': '55 A8o QJo 72o' },
+  },
+  {
+    name: 'hero opened 30, then 90, hero 250, then 500',
+    actions: [...FOUR_BET, raiseTo(250), raiseTo(500)],
+    percent: '4.2',
+    reads: { 'guide call': '99 77 AKs', 'guide fold': 'AKo QJo Q5o 72o' },
+  },
+  // Accepted, not wanted: with two opponents left the wider call does not apply.
+  {
+    name: 'hero opened 30, a re-raise to 70 and a call, hero closes against two',
+    actions: [raiseTo(30), raiseTo(70), call, ...folds(3)],
+    percent: '6.6',
+    reads: { 'guide fold': 'ATo KQs QJo' },
+  },
+  {
+    name: 'heads-up, hero opened 300, big blind re-raises to 601, which shows as 25.0%',
+    actions: [raiseTo(300), raiseTo(601)],
+    stacks: each(2, 1_000),
+    percent: '4.2',
+    reads: { 'guide call': '99 77', 'guide fold': 'AKo' },
+  },
+  {
+    name: 'the same, re-raise to 602, which shows as 25.1%',
+    actions: [raiseTo(300), raiseTo(602)],
+    stacks: each(2, 1_000),
+    percent: '2.3',
+    reads: { 'guide fold': '99 77' },
+  },
+  {
+    name: 'raise to 42, re-raise to 109, two calls, the big blind closes at 15.02%, which shows as 15.0%',
+    actions: [fold, raiseTo(42), raiseTo(109), call, call, fold],
+    percent: '95.5',
+    reads: { 'price call': 'QJo 22', 'price fold': '72o' },
+  },
+  // Accepted, not wanted: three short-stack spots the guide still reads.
+  {
+    name: 'small blind has 10 in all, button raises to 30',
+    actions: [...folds(3), raiseTo(30)],
+    stacks: but({ 1: 10 }),
+    reads: { 'guide fold': '98s' },
+  },
+  {
+    name: 'one limper, big blind all in for 10, hero in the small blind',
+    actions: [call, ...folds(3)],
+    stacks: but({ 2: 10 }),
+    reads: { 'guide fold': '98s' },
+  },
+  {
+    name: 'small blind first in, big blind has 11',
+    actions: folds(4),
+    stacks: but({ 2: 11 }),
+    reads: { 'guide fold': 'J4o' },
   },
   // Accepted, not wanted: large antes alone make a call cheap, so the price reads weak hands first to act.
   { name: 'every ante 10, first to act', actions: [], ante: 10, percent: '72.9' },

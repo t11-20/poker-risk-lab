@@ -220,6 +220,56 @@ describe('what a guide reading carries', () => {
     assert.ok(checked > 50, `${checked} hands whose share is over the price`);
   });
 
+  describe('a cheap call that ends the betting against one player', () => {
+    const reraised = (to: number): Action[] => [...folds(3), raiseTo(30), fold, raiseTo(to)];
+    const ENDS =
+      'Your call ends the betting, and its break-even share is 25% or less. So the guide also calls with ' +
+      'any hand the player who raised could hold.';
+    const FOLDS_ABOVE = 'If the break-even share were more than 25%, the guide would fold this hand.';
+
+    it('says why it calls, in the accepted words', () => {
+      const { suggestion } = readHand('QJo', reraised(50));
+      assert.equal(
+        suggestion.reason,
+        'Starting guide: call. Your hand is in the top 19%. Against a raise, the guide plays the top 32%. ' +
+          'This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the ' +
+          'strongest among the players still in. It assumes the player who raised holds one of the ' +
+          `strongest 32% of hands. A bigger bet means fewer hands, down to 5%. ${ENDS}`,
+      );
+      assert.deepEqual(suggestion.whatWouldChangeIt, [
+        'Fewer players still in means the guide plays more hands.',
+        'The ranking is all-in strength against a random hand. It undervalues small pairs and suited ' +
+          'connected cards.',
+        FOLDS_ABOVE,
+        'The guide does not know how these players play.',
+      ]);
+    });
+
+    it('says the same of a fold and a raise, and nothing of it above the line', () => {
+      const weak = readHand('T9s', reraised(50)).suggestion;
+      assert.equal(weak.action, 'fold');
+      assert.ok(weak.reason.endsWith(ENDS), weak.reason);
+      const changes = weak.whatWouldChangeIt.join(' ');
+      assert.match(changes, /share were 15% or less/u);
+      assert.doesNotMatch(changes, /more than 25%/u);
+      assert.ok(readHand('AA', reraised(50)).suggestion.reason.endsWith('so it raises again.'));
+      assert.doesNotMatch(readHand('ATo', reraised(63)).suggestion.reason, /break-even share/u);
+    });
+
+    it('keeps every hand to short sentences, and calls with a wide range', () => {
+      let calls = 0;
+      for (const { label } of HANDS) {
+        const { action, reason } = readHand(label, reraised(50)).suggestion;
+        calls += action === 'call' ? 1 : 0;
+        for (const sentence of reason.split(/(?<=[.!?])\s+/u)) {
+          assert.ok(sentence.split(' ').length <= 25, `${label}: ${sentence}`);
+        }
+        assert.doesNotMatch(reason, /aces and kings against any bet/u, label);
+      }
+      assert.ok(calls >= 40, `${calls} classes call`);
+    });
+  });
+
   it('offers only sizes the bar has', () => {
     let checked = 0;
     for (const { actions } of [{ actions: [] }, ...ROWS]) {
