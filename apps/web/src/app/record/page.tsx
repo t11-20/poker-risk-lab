@@ -1,5 +1,6 @@
 /**
- * `/record`, the learner's own progress, the units reset the footer promises, and account deletion.
+ * `/record`: what to do next, the learner's own progress, the units reset the footer promises, and
+ * account deletion.
  * Not on `/learn` and not in the main navigation, because a progress count beside the syllabus is the
  * shape `docs/PRODUCT-GUARDRAILS.md` rules out. Counted, never scored: no percentage, rank or streak.
  * A per-reader render, so it is never prerendered or cached.
@@ -18,8 +19,7 @@ import {
   RECORD_LABELS,
   type RecordFigureName,
 } from '@/lib/record-data.ts';
-import { type RecordEntry, recordLists } from '@/lib/record-links.ts';
-import { recordPanelNumbers } from '@/lib/record-panels.ts';
+import { type RecordEntry, type RecordUpNext, recordLists, recordUpNext } from '@/lib/record-links.ts';
 import { readerCallOptions } from '@/lib/server-session.ts';
 import { AccountDeletion } from './DeleteAccount.tsx';
 import '../../styles/page.css';
@@ -56,22 +56,38 @@ function RecordList({
   );
 }
 
-/** Shown in every state. Its number is the page's, because it is 01 when it is the only panel. */
-function ResetPanel({
-  index,
-  signedOut,
-}: {
-  readonly index: number;
-  readonly signedOut: boolean;
-}): ReactElement {
+function UpNextPanel({ next }: { readonly next: RecordUpNext }): ReactElement {
+  const steps = [
+    { kind: 'Lesson', entry: next.lesson },
+    { kind: 'Scenario', entry: next.scenario },
+  ].flatMap(({ kind, entry }) =>
+    entry === null || entry.href === null ? [] : [{ href: entry.href, label: `${kind}: ${entry.label}` }],
+  );
   return (
-    <Panel
-      title="Reset your units"
-      eyebrow="Always available"
-      index={index}
-      headingLevel={2}
-      id="reset-units"
-    >
+    <Panel title="Up next" headingLevel={2}>
+      {steps.length === 0 ? (
+        <p>
+          You have read every lesson. <Link href="/play">Play a hand</Link> or{' '}
+          <Link href="/review">replay one</Link>.
+        </p>
+      ) : (
+        <ul className="prl-record__next">
+          {steps.map((step) => (
+            <li key={step.href}>
+              <Link href={step.href}>{step.label}</Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+/** Shown in every state. */
+function ResetPanel({ signedOut }: { readonly signedOut: boolean }): ReactElement {
+  return (
+    <section className="prl-stack" id="reset-units">
+      <h3>Reset your units</h3>
       <p className="prl-prose">
         Units are free practice counters with no value of any kind: they cannot be bought, transferred,
         redeemed or cashed out. Resetting them puts your balance back to the starting amount and puts every
@@ -92,16 +108,13 @@ function ResetPanel({
       ) : (
         <UnitsReset />
       )}
-    </Panel>
+    </section>
   );
 }
 
 export default async function RecordPage(): Promise<ReactElement> {
   const record = await loadRecord(await readerCallOptions());
-  const numbers = recordPanelNumbers(record.state);
   const lists = record.state === 'ready' ? recordLists(record.progress) : null;
-  const resetIndex = numbers.reset;
-  const deletionIndex = numbers.deletion;
 
   return (
     <div className="prl-container prl-record">
@@ -109,9 +122,7 @@ export default async function RecordPage(): Promise<ReactElement> {
         <p className="prl-label">Your record</p>
         <h1 className="prl-page-head__title prl-display-2">What you have actually done</h1>
         {/* A fact, not a design choice. `prl` has no column a score could be stored in. */}
-        <p className="prl-page-head__standfirst">
-          Six counts and three lists. Nothing here is scored: no percentage, no streak and no rank.
-        </p>
+        <p className="prl-page-head__standfirst">Nothing here is scored.</p>
       </header>
 
       {record.state === 'signedOut' ? (
@@ -140,13 +151,10 @@ export default async function RecordPage(): Promise<ReactElement> {
         </Callout>
       ) : null}
 
-      {record.state === 'ready' && numbers.covered !== null ? (
-        <Panel
-          title="What you have covered"
-          eyebrow="Counted, not scored"
-          index={numbers.covered}
-          headingLevel={2}
-        >
+      {record.state === 'ready' ? <UpNextPanel next={recordUpNext(record.progress)} /> : null}
+
+      {record.state === 'ready' ? (
+        <Panel title="What you have covered" headingLevel={2}>
           <div className="prl-metric-row prl-record__figures">
             {RECORD_FIGURES.map((name) => (
               <Metric
@@ -200,13 +208,15 @@ export default async function RecordPage(): Promise<ReactElement> {
         </Panel>
       ) : null}
 
-      <ResetPanel index={resetIndex} signedOut={record.state === 'signedOut'} />
-
-      {/*
-        Last, below the reset, so a reader looking for one does not hit the other. Rendered
-        unconditionally and kept in this slot, so its receipt survives the refresh after deletion.
-      */}
-      <AccountDeletion deletable={record.state !== 'signedOut'} index={deletionIndex} />
+      <section className="prl-record__data">
+        <h2>Your data</h2>
+        <ResetPanel signedOut={record.state === 'signedOut'} />
+        {/*
+          Last, below the reset, so a reader looking for one does not hit the other. Rendered
+          unconditionally and kept in this slot, so its receipt survives the refresh after deletion.
+        */}
+        <AccountDeletion deletable={record.state !== 'signedOut'} />
+      </section>
 
       <p className="prl-page-nav">
         <Link href={LEARN_PATH}>Back to the curriculum</Link>

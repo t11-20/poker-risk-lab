@@ -179,7 +179,7 @@ describe('the simulated table on a profile page', () => {
   });
 });
 
-it('keeps a short disclaimer under its radar when a longer one sizes the row', () => {
+it('keeps a short disclaimer under its name when a longer one sizes the row', () => {
   const rule = declarationsOf(legends, '.prl-legend-grid > .prl-legend-card > .prl-legend-disclaimers');
   assert.equal(rule.get('align-self'), 'start');
 });
