@@ -10,7 +10,7 @@
  */
 
 import { ACCOUNT_DELETE_CONFIRMATION } from '@prl/contracts';
-import { Button, Callout, Panel, pluralise } from '@prl/ui';
+import { Button, Callout, pluralise } from '@prl/ui';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactElement, useEffect, useId, useRef, useState } from 'react';
 import { deleteAccount, fetchSession } from '@/lib/api.ts';
@@ -48,14 +48,9 @@ export interface AccountDeletionProps {
    * receipt, because a deletion signs the reader out in the same refresh the receipt must survive.
    */
   readonly deletable: boolean;
-  /**
-   * Where this panel sits among the panels the page actually rendered. A fixed 03 is a skipped
-   * number when the counts panel above is not there, and this component cannot see that.
-   */
-  readonly index: number;
 }
 
-export function AccountDeletion({ deletable, index }: AccountDeletionProps): ReactElement | null {
+export function AccountDeletion({ deletable }: AccountDeletionProps): ReactElement | null {
   const [deletion, setDeletion] = useState<DeleteState>({ state: 'closed' });
   const [typed, setTyped] = useState('');
   const fieldId = useId();
@@ -127,7 +122,8 @@ export function AccountDeletion({ deletable, index }: AccountDeletionProps): Rea
   if (!deletable && deletion.state !== 'done') return null;
 
   return (
-    <Panel title="Delete your account" eyebrow="Irreversible" index={index} headingLevel={2}>
+    <section className="prl-stack">
+      <h3>Delete your account</h3>
       {deletion.state === 'done' ? (
         /* The only place these counts can be read, since the account they describe is gone. */
         <div ref={receiptRef} tabIndex={-1}>
@@ -260,6 +256,6 @@ export function AccountDeletion({ deletable, index }: AccountDeletionProps): Rea
       <p className="prl-note" role="status">
         {deletion.state === 'failed' ? deletion.message : ''}
       </p>
-    </Panel>
+    </section>
   );
 }
