@@ -123,7 +123,8 @@ WCAG 2.2 AA, treated as a functional requirement rather than a polish item.
 * Text contrast ≥ 4.5:1 (≥ 3:1 large text) in **both** light and dark themes.
 * **Never colour alone.** Card suits, clean vs dirty outs, win vs loss — all paired with
   text or shape. A red-green distinction that carries meaning is a defect.
-* Live table updates announced through a polite `aria-live` region, not by moving focus.
+* Live table updates announced through a polite `aria-live` region, not by moving focus. One
+  exception: when the reader's turn starts and no control has focus, the "Your turn" group takes it.
 * Target size ≥ 24×24 CSS px.
 * `prefers-reduced-motion` honoured.
 * A bet-size slider is always paired with a number input; a slider alone cannot be

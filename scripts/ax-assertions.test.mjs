@@ -287,8 +287,7 @@ const HEALTHY_LANDMARKS = [
   { role: 'navigation', name: 'Primary' },
   { role: 'main', name: '' },
   { role: 'contentinfo', name: 'About Poker Risk Lab' },
-  { role: 'navigation', name: 'Sections' },
-  { role: 'navigation', name: 'Documents' },
+  { role: 'navigation', name: 'Documents and record' },
 ];
 
 describe('NEGATIVE CONTROL — G3, the landmark inventory', () => {
@@ -310,7 +309,7 @@ describe('NEGATIVE CONTROL — G3, the landmark inventory', () => {
 
   it('fires on two navigation landmarks sharing a name', () => {
     const landmarks = HEALTHY_LANDMARKS.map((landmark) =>
-      landmark.name === 'Sections' ? { ...landmark, name: 'Primary' } : landmark,
+      landmark.name === 'Documents and record' ? { ...landmark, name: 'Primary' } : landmark,
     );
     const verdict = check.decide({ landmarks });
     assert.equal(verdict.ok, false);

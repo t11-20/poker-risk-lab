@@ -444,5 +444,6 @@ describe('startingBetTo', () => {
 
   it('starts at the minimum, never all in, where half the pot is past the whole stack', () => {
     assert.equal(startingBetTo(spot(10, 150, 400)), 10);
+    assert.equal(startingBetTo(spot(10, 50, 100)), 10, 'half the pot is exactly the stack');
   });
 });

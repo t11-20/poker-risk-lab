@@ -68,7 +68,7 @@ it('puts "Review this hand" before Deal in the band once the hand is complete', 
   assert.match(html, new RegExp(handOver.source + railNote.source, 'u'));
 });
 
-it('puts the settled board and pot before the next action in the narrow-column glance', () => {
+it('puts the settled board and pot after the result and the next action', () => {
   const { state } = deal({ stacks: [100, 100] });
   const view = redactFor(play(state, [raise(0, 100), call(1)]), { viewerSeat: 0 });
   const winner = view.result?.showdowns.find(({ seat }) => seat === view.result?.awards[0]?.seat);
@@ -80,12 +80,14 @@ it('puts the settled board and pot before the next action in the narrow-column g
     highlightedCards: winner.bestFive,
   });
   const glance = html.indexOf('class="prl-play__showdown"');
-  assert.ok(glance >= 0, 'missing the settled glance');
-  const context = html.slice(glance, html.indexOf('Review this hand', glance));
+  const sentence = html.indexOf('You ');
+  const review = html.indexOf('prl-play__band-review');
+  assert.ok(sentence >= 0 && review > sentence && glance > review, 'sentence, then buttons, then cards');
+  const context = html.slice(glance, html.indexOf('class="prl-play__coach"', glance));
   assert.match(context, /Pot paid out.*>200<\/strong>/u);
   assert.match(context, />Board<\/figcaption>/u);
   assert.match(context, />You<\/figcaption>/u);
-  assert.match(context, />Opponent — won<\/figcaption>/u);
+  assert.match(context, />Opponent won<\/figcaption>/u);
   assert.equal(context.match(/prl-card--highlighted/gu)?.length, 5);
 });
 

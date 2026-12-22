@@ -20,7 +20,7 @@ Object.defineProperty(globalThis, 'window', {
 });
 
 const { subscribeToAcceptedMutations } = await import('../src/lib/api.ts');
-const { writeToken } = await import('../src/lib/guest-session.ts');
+const { ensureSession, writeToken } = await import('../src/lib/guest-session.ts');
 const { submitQuizAttempt } = await import('../src/lib/quiz-attempts.ts');
 const { submitLessonRead } = await import('../src/lib/lesson-reads.ts');
 
@@ -39,7 +39,11 @@ interface Seen {
 
 /** A fake API whose session starts anonymous and becomes the guest once `POST /auth/guest` lands. */
 async function withApi<T>(
-  options: { readonly guestStatus?: number; readonly guestDelayMs?: number },
+  options: {
+    readonly guestStatus?: number;
+    readonly guestDelayMs?: number;
+    readonly firstReadDelayMs?: number;
+  },
   run: (seen: Seen[]) => Promise<T>,
 ): Promise<T> {
   const seen: Seen[] = [];
@@ -50,7 +54,11 @@ async function withApi<T>(
     const method = init?.method ?? 'GET';
     const headers = new Headers(init?.headers);
     seen.push({ method, path, token: headers.get('x-csrf-token') });
-    if (path.endsWith('/auth/session')) return json(minted ? SIGNED_IN : ANONYMOUS);
+    if (path.endsWith('/auth/session')) {
+      const answer = json(minted ? SIGNED_IN : ANONYMOUS);
+      if (seen.length === 1) await new Promise((settle) => setTimeout(settle, options.firstReadDelayMs ?? 0));
+      return answer;
+    }
     if (path.endsWith('/auth/guest')) {
       await new Promise((settle) => setTimeout(settle, options.guestDelayMs ?? 0));
       const status = options.guestStatus ?? 200;
@@ -114,6 +122,16 @@ describe('a write with no session mints a guest first', () => {
       const tokens = await Promise.all([writeToken(), writeToken(), writeToken()]);
       assert.deepEqual(tokens, ['guest-token', 'guest-token', 'guest-token']);
       assert.equal(mints(seen), 1, 'Three presses during one mint must share it.');
+    });
+  });
+
+  it('makes one guest when the table signs up while a quiz answer is still reading the session', async () => {
+    await withApi({ firstReadDelayMs: 40 }, async (seen) => {
+      const answer = writeToken();
+      const table = await ensureSession();
+      assert.equal(table.csrfToken, 'guest-token');
+      assert.equal(await answer, 'guest-token');
+      assert.equal(mints(seen), 1, 'the slow read said nobody was signed in, and that was out of date');
     });
   });
 

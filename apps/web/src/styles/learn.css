@@ -1710,6 +1710,11 @@
     padding-inline: 16px;
   }
 
+  /* "themselves" at the heading size is wider than the box, and pushed the page 18px sideways. */
+  .prl-learn-scenario__prompt {
+    font-size: var(--prl-type-body);
+  }
+
   .prl-learn-lesson__prereq a,
   .prl-learn-glossary__related-btn,
   .prl-term__related-link {

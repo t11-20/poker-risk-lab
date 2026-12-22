@@ -53,7 +53,7 @@ function stackedDeck(hand: PlayedHand): number[] {
   return [...sequence, ...orderedDeck().filter((card) => !used.has(card))];
 }
 
-function dealAndAct(hand: PlayedHand): HandState {
+export function dealAndAct(hand: PlayedHand): HandState {
   const [smallBlind, bigBlind] = hand.blinds;
   let state = startHand({
     handId: 'hand-engine',
@@ -90,11 +90,20 @@ function decisionsOf(state: HandState): HandReviewResponse['decisions'] {
 
 export function playHand(hand: PlayedHand): Played {
   const state = dealAndAct(hand);
+  return { state, review: settledReview(state, hand.viewerSeat, hand.stacks) };
+}
+
+/** The review the API would send `viewerSeat` for any hand the engine settled. */
+export function settledReview(
+  state: HandState,
+  viewerSeat: number,
+  stacks: readonly number[],
+): HandReviewResponse {
   const result = state.result;
   if (result === null) throw new Error('the hand did not settle');
 
   const shown = new Set(result.showdowns.map((showdown) => showdown.seat));
-  const review: HandReviewResponse = {
+  return {
     hand: {
       id: state.handId,
       roomId: state.roomId,
@@ -102,7 +111,7 @@ export function playHand(hand: PlayedHand): Played {
       startedAt: '2026-12-01T10:00:00.000Z',
       completedAt: '2026-12-01T10:01:00.000Z',
       board: state.board.map(cardToString),
-      heroNet: result.netBySeat[hand.viewerSeat] ?? 0,
+      heroNet: result.netBySeat[viewerSeat] ?? 0,
       endedByFold: result.endedByFold,
       potTotal: state.seats.reduce((sum, seat) => sum + seat.committedTotal, 0),
     },
@@ -113,22 +122,19 @@ export function playHand(hand: PlayedHand): Played {
     verification: { ok: true, verifiedPositions: 0 },
     seats: state.seats.map((seat) => ({
       seat: seat.seat,
-      displayName: seat.seat === hand.viewerSeat ? 'You' : `Bot ${seat.seat}`,
-      isBot: seat.seat !== hand.viewerSeat,
-      startingStack: hand.stacks[seat.seat] ?? 0,
+      displayName: seat.seat === viewerSeat ? 'You' : `Bot ${seat.seat}`,
+      isBot: seat.seat !== viewerSeat,
+      startingStack: stacks[seat.seat] ?? 0,
       net: result.netBySeat[seat.seat] ?? 0,
       // Redacted as the API redacts: a seat's cards are public only if it showed, or it is yours.
       holeCards:
-        shown.has(seat.seat) || seat.seat === hand.viewerSeat
-          ? (seat.holeCards?.map(cardToString) ?? null)
-          : null,
+        shown.has(seat.seat) || seat.seat === viewerSeat ? (seat.holeCards?.map(cardToString) ?? null) : null,
       showedDown: shown.has(seat.seat),
     })),
     // As the API computes it from the stored result.
     showdownWinners: showdownWinners(result),
     decisions: decisionsOf(state),
   };
-  return { state, review };
 }
 
 /** The pots and awards `abandonInterruptedHands` stores for a hand a restart closed. */

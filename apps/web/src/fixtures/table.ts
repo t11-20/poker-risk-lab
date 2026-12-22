@@ -14,6 +14,7 @@
  */
 
 import type { CoachReport, RoomMember } from '@prl/contracts';
+import { bestFiveCards, describeAmong, evaluate } from '@prl/poker-engine';
 import type { TableRoster, TurnClock } from '@prl/ui';
 import { type NetBySeat, type PlayerView, parseCardText } from '@prl/ui';
 
@@ -646,7 +647,7 @@ export const COMPLETED_HAND_SUMMARY: readonly string[] = [
 
 export const COMPLETED_HAND_HIGHLIGHT: readonly number[] = HERO_BEST_FIVE;
 
-/** The two awards the summary above states. Not a `HandResult`, which would need a fabricated reveal. */
+/** The two awards the summary above states. `COMPLETED_HAND_SETTLED_VIEW` carries them. */
 const COMPLETED_HAND_AWARDS = [
   { potIndex: 0, seat: 0, amount: 905 },
   { potIndex: 1, seat: 3, amount: 600 },
@@ -659,6 +660,45 @@ export const COMPLETED_HAND_NET_BY_SEAT: NetBySeat = Object.fromEntries(
     return [seat.seat, won.reduce((sum, award) => sum + award.amount, 0) - seat.committedTotal];
   }),
 );
+
+const SHOWN = COMPLETED_HAND_VIEW.seats.flatMap(({ seat, playerId, holeCards }) => {
+  if (holeCards === null) return [];
+  const all = [...holeCards, ...RIVERED_BOARD];
+  return [{ seat, playerId, holeCards, score: evaluate(all), bestFive: bestFiveCards(all) }];
+});
+
+/** The settled hand as the live table gets it. The reveal is empty: a fixture has no proofs to show. */
+export const COMPLETED_HAND_SETTLED_VIEW: PlayerView = {
+  ...COMPLETED_HAND_VIEW,
+  result: {
+    showdowns: SHOWN.map((hand) => ({
+      ...hand,
+      description: describeAmong(
+        hand.score,
+        SHOWN.map(({ score }) => score),
+      ),
+    })),
+    pots: COMPLETED_HAND_VIEW.pots,
+    awards: COMPLETED_HAND_AWARDS.map((award) => ({
+      ...award,
+      playerId: COMPLETED_HAND_VIEW.seats[award.seat]?.playerId ?? '',
+      wasSplit: false,
+      oddChips: 0,
+    })),
+    netBySeat: COMPLETED_HAND_NET_BY_SEAT,
+    endedByFold: false,
+    reveal: {
+      commitment: {
+        algorithm: 'sha256',
+        version: 'prl-deck-v2',
+        root: FIXTURE_COMMITMENT,
+        context: FIXTURE_COMMITMENT_CONTEXT,
+      },
+      cards: [],
+      complete: false,
+    },
+  },
+};
 
 /** Announced politely by the table's one live region when the completed view arrives. */
 export const COMPLETED_HAND_ANNOUNCEMENT =

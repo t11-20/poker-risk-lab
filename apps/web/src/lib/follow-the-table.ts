@@ -140,18 +140,66 @@ function roundToHeaderRows(by: number, geometry: InFlowGeometry, low: number, hi
 }
 
 export interface ReaderPosition {
-  /** `scrollY` at the reader's last act, moved by every scroll the follow made since. Null before one. */
+  /** `scrollY` at the reader's last act, carried along by the follow's own scrolls. Null before one. */
   readonly anchor: number | null;
+  /** How far the table has moved on the page since then, down being positive. */
+  readonly shifted?: number;
   readonly scrollY: number;
   /** A page that shrank below the anchor clamps `scrollY` without the reader moving. */
   readonly maxScroll: number;
   readonly viewHeight: number;
 }
 
+/** A smooth scroll the follow started. */
+export interface Glide {
+  readonly from: number;
+  readonly to: number;
+  /** The furthest it has taken the page. */
+  readonly reached: number;
+  readonly movedAt: number;
+  readonly startedAt: number;
+}
+
+/** Longer than any smooth scroll Chrome runs, so an old glide is never believed. */
+const GLIDE_MS = 1_000;
+/** Six frames. A page still for longer has arrived, or the reader stopped it. */
+export const STILL_MS = 100;
+/** Less than one wheel notch. */
+const OFF_COURSE_PX = 8;
+
+export function glideIsLive(glide: Glide, now: number): boolean {
+  return now - glide.startedAt <= GLIDE_MS;
+}
+
+/** How far the page still has to go, or 0 when nothing is moving it. */
+export function glideAhead(glide: Glide | null, scrollY: number, maxScroll: number, now: number): number {
+  if (glide === null || !glideIsLive(glide, now) || now - glide.movedAt > STILL_MS) return 0;
+  const ahead = Math.min(glide.to, maxScroll) - scrollY;
+  return ahead * (glide.to - glide.from) > 0 ? ahead : 0;
+}
+
+/** Whether something else moved the page: back from the furthest point, or past the end. */
+export function glideOffCourse(glide: Glide, scrollY: number): boolean {
+  const way = Math.sign(glide.to - glide.from);
+  return Math.max((glide.reached - scrollY) * way, (scrollY - glide.to) * way) > OFF_COURSE_PX;
+}
+
+/** Keeps the furthest point through small moves back, so a slow drag still adds up. */
+export function glideAfterScroll(glide: Glide, scrollY: number, now: number): Glide {
+  const back = (glide.reached - scrollY) * Math.sign(glide.to - glide.from) > 0;
+  const nudged = back && !glideOffCourse(glide, scrollY);
+  return { ...glide, reached: nudged ? glide.reached : scrollY, movedAt: now };
+}
+
 /** The turn region still announces the next turn when the reader has moved away from the band. */
-export function readerScrolledAway({ anchor, scrollY, maxScroll, viewHeight }: ReaderPosition): boolean {
+export function readerScrolledAway(position: ReaderPosition): boolean {
+  const { anchor, shifted = 0, scrollY, maxScroll, viewHeight } = position;
   if (anchor === null) return false;
-  return Math.abs(Math.min(anchor, maxScroll) - scrollY) > viewHeight / 4;
+  // Chrome mostly scrolls along with content that moves, but not at the top of the page. Either way the
+  // reader is still in place.
+  return [anchor, anchor + shifted].every(
+    (place) => Math.abs(Math.min(place, maxScroll) - scrollY) > viewHeight / 4,
+  );
 }
 
 /**
@@ -180,8 +228,8 @@ export interface WatchGeometry {
 
 /** Viewport tops at a hand's end, as measured. */
 export interface ShowdownMarks {
-  /** The band's list of shown hands, or null where it is not drawn. */
-  readonly glanceTop: number | null;
+  /** The bar with the result and the buttons, or null where no list of shown hands is drawn under it. */
+  readonly barTop: number | null;
   /** Whether that list carries the pot and board itself, as on a narrow column. */
   readonly glanceHasBoard: boolean;
   /** The felt's pot and board, or null where there is no field. */
@@ -192,11 +240,12 @@ export interface ShowdownMarks {
 
 /** What `watchDelta` keeps at a showdown: `top` if it fits with the band, else at least `centreTop`. */
 export function showdownKeep(marks: ShowdownMarks): WatchGeometry['showdown'] {
-  const { glanceTop, glanceHasBoard, centreTop, revealedTops } = marks;
-  if (glanceTop !== null && glanceHasBoard) return { top: glanceTop, centreTop: glanceTop };
+  const { barTop, glanceHasBoard, centreTop, revealedTops } = marks;
+  // The list follows the bar, so keeping the bar's top never scrolls the result off to show the cards.
+  if (barTop !== null && glanceHasBoard) return { top: barTop, centreTop: barTop };
   if (centreTop === null) return undefined;
   // A short wide table lists the hands in the band, so the felt's board is kept only if both fit.
-  if (glanceTop !== null) return { top: Math.min(centreTop, glanceTop), centreTop: glanceTop };
+  if (barTop !== null) return { top: Math.min(centreTop, barTop), centreTop: barTop };
   return { centreTop, top: Math.min(centreTop, ...revealedTops) };
 }
 

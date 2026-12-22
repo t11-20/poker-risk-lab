@@ -278,6 +278,27 @@ test('PASS 3 still compares the disabled button background model to the pixels',
   assert.doesNotMatch(output, /ON REAL PIXELS.*"Remove card"/, output);
 });
 
+// The Lab's tour bar covers whichever heading the window ends on. The same cover in the page's own flow
+// is a wrong model, so only a pinned pane excuses the point.
+for (const [name, position, behind, disagrees] of [
+  ['moves off a point under a fixed pane', 'fixed', '', false],
+  ['still fails a point under an absolute pane', 'absolute', '', true],
+  ['still probes the part a fixed pane leaves open', 'fixed', '<i class="behind"></i>', true],
+]) {
+  test(`PASS 3 ${name}`, { skip: chromeSkip, timeout: 240_000 }, async () => {
+    const body = faintTextFixture(
+      `<div class="open">${behind}<p class="plain">Covered words</p></div><i class="cover"></i>`,
+      '.open, .plain { position: relative; } .plain { margin: 0; padding: 24px 48px; color: #222; }' +
+        ' .behind { position: absolute; inset: 0; background: #171717; }' +
+        ` .cover { position: ${position}; inset: 0 0 auto; height: 110px; background: #171717; }`,
+    );
+    const { output } = await withFixtureServer(1, runGate, null, body);
+    assert.match(output, /[1-9]\d* text element\(s\) composited/, output.slice(-3000));
+    const reported = /MODEL DISAGREES WITH THE RENDERER .*p\.plain/u.test(output);
+    assert.equal(reported, disagrees, output.slice(-3000));
+  });
+}
+
 const width = 1440;
 function browserPage(initial, stepMs = 16, innerWidth = width) {
   const events = [];

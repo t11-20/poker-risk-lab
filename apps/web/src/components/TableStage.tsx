@@ -24,7 +24,6 @@ import {
   CardRow,
   CoachPanel,
   formatChips,
-  formatUnits,
   HandGlance,
   HandRankings,
   latestAction,
@@ -55,6 +54,7 @@ import {
 import { coachBodyFor, handleWord } from '@/lib/coach-body.ts';
 import { coachOpenDelta } from '@/lib/follow-the-table.ts';
 import { heldHand } from '@/lib/held-hand.ts';
+import { seatName, tableStory } from '@/lib/table-story.ts';
 import { turnWarningDelay, turnWarningText } from '@/lib/turn-warning.ts';
 // A value import, not a cycle: `use-live-table.ts` imports this file's types with `import type`.
 import { spokenDecision } from '@/lib/use-live-table.ts';
@@ -226,17 +226,10 @@ function CoachUnavailable({
 }
 
 /** What the panel says once the hand is over, in place of any analysis. See `lib/coach-body.ts`. */
-function CoachHandOver({
-  reviewHref,
-  outcome,
-}: {
-  readonly reviewHref: string | undefined;
-  readonly outcome: string | null;
-}): ReactElement {
+function CoachHandOver({ reviewHref }: { readonly reviewHref: string | undefined }): ReactElement {
   return (
     <div className="prl-empty">
       <p className="prl-label">Hand over</p>
-      {outcome === null ? null : <p>{outcome}</p>}
       {reviewHref === undefined ? (
         <p>Nothing left to decide.</p>
       ) : (
@@ -401,7 +394,20 @@ function TableRegion(props: TableRegionProps): ReactElement {
   );
 }
 
-function HandSummary({ summary }: { readonly summary: readonly string[] }): ReactElement {
+/** Pot by pot only when the bar's one sentence cannot tell it all: several pots, or no sentence. */
+function HandSummary({
+  summary,
+  told,
+}: {
+  readonly summary: readonly string[];
+  readonly told: boolean;
+}): ReactElement {
+  const note = (
+    <p className="prl-play__summary-note">
+      One result says little about how well you chose. The hand’s review checks each decision.
+    </p>
+  );
+  if (told) return note;
   return (
     <Callout tone="note" title="How the hand ended">
       <ul className="prl-play__summary">
@@ -409,11 +415,13 @@ function HandSummary({ summary }: { readonly summary: readonly string[] }): Reac
           <li key={line}>{line}</li>
         ))}
       </ul>
-      <p className="prl-play__summary-note">
-        One result says little about how well you chose. The hand’s review checks each decision.
-      </p>
+      {note}
     </Callout>
   );
+}
+
+function contestedPots(result: NonNullable<PlayerView['result']>): PlayerView['pots'] {
+  return result.pots.filter((pot) => pot.eligibleSeats.length >= 2);
 }
 
 /** No idle line: the lobby says how to start once, above the table. */
@@ -483,46 +491,39 @@ function handGlanceFor(
   );
 }
 
-function seatName(
-  view: PlayerView,
-  seat: number,
-  seatNames: DecisionBandProps['seatNames'],
-  selfName = 'You',
-): string {
-  const player = view.seats.find((entry) => entry.seat === seat);
-  return player?.isSelf ? selfName : (player?.displayName ?? seatNames?.[seat] ?? `Seat ${seat + 1}`);
-}
-
 /** "A", "A and B", "A, B and C". */
-function nameList(names: readonly string[]): string {
-  if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] ?? ''}`;
+function listed(names: readonly string[]): string {
+  const last = names.at(-1) ?? '';
+  return names.length < 2 ? last : `${names.slice(0, -1).join(', ')} and ${last}`;
 }
 
 /**
- * Who won, for the Coach card, since a short laptop can hold the winning plate under the header. Pot by
- * pot as the server narrates it: a seat's own unmatched bet going back is not a win.
+ * What each showdown winner won or split, by seat. Pots are named only when several were contested,
+ * because two seats both marked "won" did not say who won what. A pot only one seat could win is no win.
  */
-function handOutcome(view: PlayerView | null, seatNames: DecisionBandProps['seatNames']): string | null {
-  if (view === null || view.street !== 'complete' || view.result === null) return null;
-  const { pots, total } = potPayout(view.result);
-  const clause = (pot: (typeof pots)[number], where: string): string => {
-    const names = nameList(
-      pot.seats.map((seat, index) => seatName(view, seat, seatNames, index === 0 ? 'You' : 'you')),
-    );
-    return `${names} ${pot.seats.length === 1 ? 'won' : 'split'} ${where}`;
+function winsBySeat(result: NonNullable<PlayerView['result']>): ReadonlyMap<number, string> {
+  const contested = contestedPots(result);
+  const potName = (index: number): string => {
+    if (contested.length === 1) return 'the pot';
+    return index === 0 ? 'the main pot' : `side pot ${String(index)}`;
   };
-  const [only] = pots;
-  if (pots.length === 1 && only !== undefined) {
-    return `${clause(only, 'the pot')} — ${formatUnits(total)} paid out.`;
-  }
-  return (
-    pots
-      .map((pot) => {
-        const where = pot.potIndex === 0 ? 'the main pot' : `side pot ${pot.potIndex}`;
-        return `${clause(pot, where)} — ${formatUnits(pot.amount)}.`;
-      })
-      .join(' ') || null
+  return new Map(
+    showdownWinners(result).map((seat) => {
+      const alone: string[] = [];
+      const shared: string[] = [];
+      for (const { index } of contested) {
+        const paid = new Set(
+          result.awards.filter((award) => award.potIndex === index).map((award) => award.seat),
+        );
+        if (paid.has(seat)) (paid.size === 1 ? alone : shared).push(potName(index));
+      }
+      if (contested.length === 1 && alone.length > 0) return [seat, 'won'];
+      const wins = [
+        ...(alone.length === 0 ? [] : [`won ${listed(alone)}`]),
+        ...(shared.length === 0 ? [] : [`split ${listed(shared)}`]),
+      ];
+      return [seat, wins.join(' and ')];
+    }),
   );
 }
 
@@ -535,7 +536,7 @@ function ShowdownGlance({
   readonly view: PlayerView;
 }): ReactElement {
   const paidOut = view.result === null ? view.potTotal : potPayout(view.result).total;
-  const winners = new Set(view.result === null ? [] : showdownWinners(view.result));
+  const wins = view.result === null ? null : winsBySeat(view.result);
   const highlights = {
     ...(highlightedCards === undefined ? {} : { highlightedCards }),
     ...(highlightLabel === undefined ? {} : { highlightLabel }),
@@ -557,8 +558,8 @@ function ShowdownGlance({
       )}
       {view.result?.showdowns.map(({ seat, holeCards }) => {
         // The ring's rule in words, because colour alone does not say who won.
-        const name = `${seatName(view, seat, seatNames)}${winners.has(seat) ? ' — won' : ''}`;
-        return <CardRow key={seat} cards={holeCards} label={name} size="sm" tight {...highlights} />;
+        const label = [seatName(view, seat, seatNames), wins?.get(seat)].join(' ').trim();
+        return <CardRow key={seat} cards={holeCards} label={label} size="sm" tight {...highlights} />;
       })}
     </div>
   );
@@ -599,7 +600,8 @@ function DecisionControls({
   if (view === null) {
     return <p className="prl-play__decision-idle">{NO_VIEW_LINE[status === 'error' ? status : 'waiting']}</p>;
   }
-  const hole = view.seats.find((seat) => seat.isSelf)?.holeCards ?? null;
+  const self = view.seats.find((seat) => seat.isSelf);
+  const hole = self?.status === 'folded' ? null : (self?.holeCards ?? null);
   const held = hole === null || view.street === 'complete' ? null : heldHand(hole, view.board);
   const next =
     dealOffer === undefined ? (
@@ -617,43 +619,49 @@ function DecisionControls({
       </Link>
     ) : null;
   return (
-    <ActionBar
-      legalActions={view.legalActions}
-      onAct={onAct}
-      pot={view.potTotal}
-      toCall={view.amountToCall}
-      committedThisStreet={view.seats.find((seat) => seat.isSelf)?.committedThisStreet ?? 0}
-      disabled={pending}
-      focusFirstTurn={isLive}
-      notice={warning === null ? null : <p className="prl-play__clock-warning">{warning}</p>}
-      context={
-        view.street === 'complete' ? (
-          <ShowdownGlance
-            view={view}
-            seatNames={seatNames}
-            highlightedCards={highlightedCards}
-            highlightLabel={highlightLabel}
-          />
-        ) : (
+    <>
+      <ActionBar
+        legalActions={view.legalActions}
+        onAct={onAct}
+        pot={view.potTotal}
+        toCall={view.amountToCall}
+        committedThisStreet={view.seats.find((seat) => seat.isSelf)?.committedThisStreet ?? 0}
+        disabled={pending}
+        focusFirstTurn={isLive}
+        notice={warning === null ? null : <p className="prl-play__clock-warning">{warning}</p>}
+        context={
           <>
             {held === null ? null : <p className="prl-play__held">{`You have ${held.name}.`}</p>}
             {handGlanceFor(view, turn, seatNames)}
           </>
-        )
-      }
-      help={<HandRankings current={held?.category ?? null} />}
-      idleText={status === 'complete' ? 'Hand over.' : 'Waiting for another player to act.'}
-      idleAction={
-        review === null ? (
-          next
-        ) : (
-          <div className="prl-btn-row">
-            {review}
-            {next}
-          </div>
-        )
-      }
-    />
+        }
+        help={<HandRankings current={held?.category ?? null} />}
+        idleText={
+          status === 'complete'
+            ? (tableStory(view, seatNames) ?? 'Hand over.')
+            : 'Waiting for another player to act.'
+        }
+        idleAction={
+          review === null ? (
+            next
+          ) : (
+            <div className="prl-btn-row">
+              {review}
+              {next}
+            </div>
+          )
+        }
+      />
+      {/* After the sentence and the buttons: what happened and what next come before the cards. */}
+      {view.street === 'complete' ? (
+        <ShowdownGlance
+          view={view}
+          seatNames={seatNames}
+          highlightedCards={highlightedCards}
+          highlightLabel={highlightLabel}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -812,7 +820,6 @@ interface CoachSheetProps {
   readonly coachUnavailableReason: string | undefined;
   readonly onRetryCoach: (() => void) | undefined;
   readonly reviewHref: string | undefined;
-  readonly outcome: string | null;
 }
 
 function CoachSheet({
@@ -821,7 +828,6 @@ function CoachSheet({
   coachUnavailableReason,
   onRetryCoach,
   reviewHref,
-  outcome,
 }: CoachSheetProps): ReactElement {
   const [open, setOpen] = useState(false);
   const [dragPx, setDragPx] = useState<number | null>(null);
@@ -980,7 +986,7 @@ function CoachSheet({
 
       <div className="prl-play__coach-body" ref={bodyRef} tabIndex={-1} onBlurCapture={focus.onBlurCapture}>
         {body === 'hand-over' ? (
-          <CoachHandOver reviewHref={reviewHref} outcome={outcome} />
+          <CoachHandOver reviewHref={reviewHref} />
         ) : body === 'report' && report !== null ? (
           <CoachPanel report={report} readingFirst />
         ) : body === 'skeleton' ? (
@@ -1075,7 +1081,14 @@ export function TableStage(props: TableStageProps): ReactElement {
           reviewHref={props.reviewHref}
         />
         {status === 'complete' && summary !== undefined && summary.length > 0 ? (
-          <HandSummary summary={summary} />
+          <HandSummary
+            summary={summary}
+            told={
+              view?.result != null &&
+              contestedPots(view.result).length < 2 &&
+              tableStory(view, seatNames) !== null
+            }
+          />
         ) : null}
       </div>
 
@@ -1085,7 +1098,6 @@ export function TableStage(props: TableStageProps): ReactElement {
         coachUnavailableReason={props.coachUnavailableReason}
         onRetryCoach={props.onRetryCoach}
         reviewHref={props.reviewHref}
-        outcome={handOutcome(view, seatNames)}
       />
     </div>
   );

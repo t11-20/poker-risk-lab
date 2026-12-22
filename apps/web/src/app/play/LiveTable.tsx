@@ -21,11 +21,21 @@ import {
   usePrefersReducedMotion,
 } from '@prl/ui';
 import Link from 'next/link';
-import { type FormEvent, type ReactElement, type RefObject, useEffect, useId, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type ReactElement,
+  type RefObject,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { SteadyText } from '@/components/SteadyText.tsx';
 import { TableOverNotice } from '@/components/TableOverNotice.tsx';
 import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@/components/TableStage.tsx';
 import { UnitsReset } from '@/components/UnitsReset.tsx';
+import { busySentence, timeLeft } from '@/lib/busy-signup.ts';
 import { coachWaitReason, offersCoachRetry, reviewHrefFor } from '@/lib/coach-body.ts';
 import {
   type BustEpisode,
@@ -37,8 +47,14 @@ import {
 } from '@/lib/deal-next.ts';
 import {
   anchorAfterFollow,
+  type Glide,
+  glideAfterScroll,
+  glideAhead,
+  glideIsLive,
+  glideOffCourse,
   inFlowFollowDelta,
   readerScrolledAway,
+  STILL_MS,
   showdownKeep,
   sizerFollowDelta,
   type WatchGeometry,
@@ -89,13 +105,17 @@ const STATUS_LEDE: Readonly<Record<TableSocketStatus, string>> = {
 };
 
 export function stageStatusOf(
-  live: Pick<LiveTableModel, 'closed' | 'phase' | 'status' | 'table'>,
+  live: Pick<LiveTableModel, 'busySignup' | 'closed' | 'phase' | 'status' | 'table'>,
 ): TableStageStatus {
   if (live.closed !== null && !live.closed.retryable) return 'error';
   if (live.phase === 'failed') return 'error';
   if (live.phase === 'idle') return 'idle';
   // A welcome opens the transport. Only a state frame can confirm there is no hand yet.
-  if (live.table.view === null) return live.table.revision > 0 ? 'undealt' : 'loading';
+  if (live.table.view === null) {
+    if (live.table.revision > 0) return 'undealt';
+    // No table is on its way while the sign-up waits, so "Loading the table" would be false.
+    return live.busySignup === null ? 'loading' : 'idle';
+  }
   if (live.table.betweenHands || live.table.view.street === 'complete') return 'complete';
   return 'ready';
 }
@@ -134,6 +154,9 @@ function statusSentence(live: LiveTableModel, inLegendMatch: boolean): string {
   if (live.switchWarning !== null) {
     return 'Nothing has been opened or closed. Choose below which table to keep.';
   }
+  // Fixed for the whole wait, because a live region reads out every change. The hint line counts down.
+  if (live.busySignup?.state === 'waiting') return busySentence(live.busySignup.seconds);
+  if (live.busySignup?.state === 'stillBusy') return live.busySignup.message;
   if (live.phase === 'idle' && live.resuming) return 'Reconnecting you to the table you were at.';
   if (live.phase === 'idle' && inLegendMatch) {
     return 'Press “Deal me in” to play this style. No sign-up needed. A new match starts with 1,000 units.';
@@ -240,6 +263,7 @@ function ConnectionNotices({ live }: ConnectionPanelProps): ReactElement {
 function controlsSignature(live: ConnectionPanelProps['live']): string {
   return [
     live.phase,
+    offersTryNow(live) ? 'try-now' : 'no-try-now',
     live.status ?? 'none',
     live.table.revision > 0 ? 'snapshot' : 'no-snapshot',
     live.closed?.action ?? 'none',
@@ -250,6 +274,10 @@ function controlsSignature(live: ConnectionPanelProps['live']): string {
     live.join.state,
     live.switchWarning === null ? 'no-switch' : 'switch',
   ].join('/');
+}
+
+function offersTryNow({ busySignup }: Pick<LiveTableModel, 'busySignup'>): boolean {
+  return busySignup !== null && busySignup.state !== 'stillBusy';
 }
 
 function dealNextOf(live: LiveTableModel): boolean {
@@ -317,6 +345,17 @@ export function ConnectionControls({
         {(phase === 'idle' || phase === 'failed') && live.switchWarning === null ? (
           <Button variant="primary" onClick={live.start}>
             {phase === 'failed' ? 'Try again' : 'Deal me in'}
+          </Button>
+        ) : null}
+
+        {/* Kept through the try, and `aria-disabled` not `disabled`, so a press does not drop the focus. */}
+        {offersTryNow(live) ? (
+          <Button
+            variant="primary"
+            aria-disabled={live.busySignup?.state === 'trying' ? true : undefined}
+            onClick={live.busySignup?.state === 'waiting' ? live.busySignup.tryNow : undefined}
+          >
+            Try now
           </Button>
         ) : null}
 
@@ -513,7 +552,7 @@ function InviteCode({ code }: { readonly code: string }): ReactElement {
       <p className="prl-note">
         Anybody with this code can join this table. Only a hash of it is kept, and this browser does not store
         it, so it cannot be shown again. If you lose it, start a fresh table and share the new one. Nothing is
-        at stake either way: the units are free and worth nothing.
+        at stake: the units are free and worth nothing.
       </p>
     </div>
   );
@@ -578,6 +617,16 @@ function JoinByInviteCode({ live }: ConnectionPanelProps): ReactElement {
   );
 }
 
+/** Text beside the status line, never in it, so a screen reader is not told every second. */
+function TimeLeft({ untilMs }: { readonly untilMs: number }): ReactElement {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const tick = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(tick);
+  }, []);
+  return <>{timeLeft(untilMs, now)}</>;
+}
+
 function ConnectionPanel({
   live,
   inLegendMatch = false,
@@ -592,6 +641,7 @@ function ConnectionPanel({
   const isLive = live.status === 'live';
   const hint = hintSentence(live);
   const reserved = reservedHint(live);
+  const { busySignup } = live;
 
   return (
     <Panel
@@ -634,7 +684,11 @@ function ConnectionPanel({
             className="prl-note prl-play__connection-hint"
             aria-hidden={reserved === null ? undefined : true}
           >
-            {reserved ?? hint}
+            {busySignup?.state === 'waiting' ? (
+              <TimeLeft key={busySignup.untilMs} untilMs={busySignup.untilMs} />
+            ) : (
+              (reserved ?? hint)
+            )}
           </p>
         )}
       </div>
@@ -759,20 +813,27 @@ function inFlowRowScroll(band: HTMLElement): number {
 
 function showdownGeometry(band: HTMLElement): WatchGeometry['showdown'] {
   const glance = band.querySelector('.prl-play__showdown');
-  const box = glance?.getBoundingClientRect();
+  const listed = (glance?.getBoundingClientRect().height ?? 0) > 0;
+  const bar = band.querySelector('.prl-action-bar');
   const centre = band.parentElement?.querySelector('.prl-table__field .prl-table__centre');
   const revealed = band.parentElement?.querySelectorAll(
     '.prl-table__field .prl-table__opponents .prl-seat__cards .prl-card:not(.prl-card--face-down)',
   );
   return showdownKeep({
-    glanceTop: box !== undefined && box.height > 0 ? box.top : null,
+    barTop: listed && bar !== null ? bar.getBoundingClientRect().top : null,
     glanceHasBoard: (glance?.querySelector('.prl-play__showdown-pot')?.getClientRects().length ?? 0) > 0,
     centreTop: centre == null ? null : centre.getBoundingClientRect().top,
     revealedTops: Array.from(revealed ?? [], (card) => card.getBoundingClientRect().top),
   });
 }
 
-function watchScroll(band: HTMLElement, edge: WatchGeometry['edge'], readerAway: boolean): number {
+/** `ahead` is how far a running scroll still has to go, so the page is judged where it will stop. */
+function watchScroll(
+  band: HTMLElement,
+  edge: WatchGeometry['edge'],
+  readerAway: boolean,
+  ahead: number,
+): number {
   const table =
     document.querySelector<HTMLElement>('.prl-table__hero') ?? document.querySelector('.prl-table__field');
   if (table === null) return 0;
@@ -780,14 +841,16 @@ function watchScroll(band: HTMLElement, edge: WatchGeometry['edge'], readerAway:
   const box = band.getBoundingClientRect();
   const showdown = edge === 'complete' ? showdownGeometry(band) : undefined;
   return watchDelta({
-    bandTop: box.top,
-    bandBottom: box.bottom,
-    tableBottom: table.getBoundingClientRect().bottom,
+    bandTop: box.top - ahead,
+    bandBottom: box.bottom - ahead,
+    tableBottom: table.getBoundingClientRect().bottom - ahead,
     viewTop: Number.parseFloat(root.scrollPaddingBlockStart) || 0,
     viewBottom: window.innerHeight - (Number.parseFloat(root.scrollPaddingBlockEnd) || 0),
     edge,
     readerAway,
-    ...(showdown === undefined ? {} : { showdown }),
+    ...(showdown === undefined
+      ? {}
+      : { showdown: { top: showdown.top - ahead, centreTop: showdown.centreTop - ahead } }),
   });
 }
 
@@ -795,9 +858,141 @@ function maxScroll(): number {
   return document.documentElement.scrollHeight - window.innerHeight;
 }
 
-/** Moves the anchor to where this scroll ends, so the follow's own movement is not read as the reader's. */
-function scrollFollowing(anchor: RefObject<number | null>, by: number, reduced: boolean): void {
-  anchor.current = anchorAfterFollow(window.scrollY, by, maxScroll());
+/** Where the reader last acted, or where the follow's own scrolls have taken them since. */
+interface Anchor {
+  readonly mark: (scrollY?: number) => void;
+  readonly readerIsAway: () => boolean;
+}
+
+/** Kept with the stage's place on the page, because a notice above it (119px) moves both together. */
+function useAnchor(band: RefObject<HTMLDivElement | null>): Anchor {
+  const place = useRef<{ readonly scrollY: number; readonly stageTop: number } | null>(null);
+  return useMemo(() => {
+    const stageTop = (): number =>
+      window.scrollY + (band.current?.parentElement?.getBoundingClientRect().top ?? 0);
+    return {
+      mark: (scrollY = window.scrollY) => {
+        place.current = { scrollY, stageTop: stageTop() };
+      },
+      readerIsAway: () =>
+        readerScrolledAway({
+          anchor: place.current?.scrollY ?? null,
+          shifted: place.current === null ? 0 : stageTop() - place.current.stageTop,
+          scrollY: window.scrollY,
+          maxScroll: maxScroll(),
+          viewHeight: window.innerHeight,
+        }),
+    };
+  }, [band]);
+}
+
+/**
+ * A turn's row can be stuck to the window, so the turn measures a page at rest. A turn that arrived
+ * mid-scroll found its buttons on screen, did nothing, and the rest of the old scroll took them off
+ * (844x390, about one quick deal in three).
+ */
+function stopGlide(anchor: Anchor, glide: RefObject<Glide | null>): void {
+  const moving = glide.current;
+  glide.current = null;
+  if (moving === null || !glideIsLive(moving, performance.now())) return;
+  window.scrollTo({ top: window.scrollY, behavior: 'instant' });
+  anchor.mark();
+}
+
+/**
+ * Looks at a new turn again once the page is still. A server refusal draws its notice above the table
+ * (119px), and a busy browser moves a stopped page once more (1013 to 970): each took the buttons off at
+ * 844x390. Not sooner, because Chrome drops a scroll that starts while it reports another.
+ */
+interface TurnCheck {
+  readonly until: number;
+  readonly follow: () => void;
+  timer: number;
+}
+/** The longest smooth scroll, and time for one more. */
+const TURN_CHECK_MS = 1_300;
+
+function checkWhenStill(check: RefObject<TurnCheck | null>): void {
+  const turn = check.current;
+  if (turn === null) return;
+  window.clearTimeout(turn.timer);
+  if (performance.now() <= turn.until) turn.timer = window.setTimeout(turn.follow, STILL_MS);
+  else check.current = null;
+}
+
+function dropCheck(check: RefObject<TurnCheck | null>): void {
+  if (check.current !== null) window.clearTimeout(check.current.timer);
+  check.current = null;
+}
+
+/** Longer than a janky frame, so a scroll reported late is still matched to the input that made it. */
+const READER_INPUT_MS = 400;
+const SCROLL_KEYS: ReadonlySet<string> = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+  // Focus scrolls the page to the control it lands on.
+  'Tab',
+]);
+
+/**
+ * Carries the anchor along while the follow's own scroll moves the page, so the anchor is always a place
+ * the page has been: a scroll the reader stops part way leaves it where they stopped.
+ */
+function useAnchorOnGlide(
+  anchor: Anchor,
+  glide: RefObject<Glide | null>,
+  check: RefObject<TurnCheck | null>,
+): void {
+  useEffect(() => {
+    let inputAt = Number.NEGATIVE_INFINITY;
+    const input = (): void => {
+      inputAt = performance.now();
+      dropCheck(check);
+    };
+    const keyed = (event: KeyboardEvent): void => {
+      const onControl =
+        event.target instanceof HTMLElement &&
+        event.target.closest('button, a, input, select, textarea, summary') !== null;
+      // Space presses a control, and scrolls the page from anywhere else.
+      if (SCROLL_KEYS.has(event.key) || (event.key === ' ' && !onControl)) input();
+    };
+    const moved = (): void => {
+      const now = performance.now();
+      const moving = glide.current !== null && glideIsLive(glide.current, now) ? glide.current : null;
+      const readers = now - inputAt < READER_INPUT_MS;
+      if (moving !== null && !(readers && glideOffCourse(moving, window.scrollY))) {
+        const landed = Math.abs(window.scrollY - moving.to) < 1;
+        glide.current = landed ? null : glideAfterScroll(moving, window.scrollY, now);
+        anchor.mark();
+      } else {
+        glide.current = null;
+      }
+      checkWhenStill(check);
+      if (check.current !== null) anchor.mark();
+    };
+    window.addEventListener('scroll', moved, { passive: true });
+    window.addEventListener('wheel', input, { passive: true });
+    window.addEventListener('touchmove', input, { passive: true });
+    window.addEventListener('keydown', keyed);
+    return () => {
+      window.removeEventListener('scroll', moved);
+      window.removeEventListener('wheel', input);
+      window.removeEventListener('touchmove', input);
+      window.removeEventListener('keydown', keyed);
+    };
+  }, [anchor, glide, check]);
+}
+
+function scrollFollowing(anchor: Anchor, glide: RefObject<Glide | null>, by: number, reduced: boolean): void {
+  const from = window.scrollY;
+  const to = anchorAfterFollow(from, by, maxScroll());
+  const now = performance.now();
+  anchor.mark(reduced ? to : from);
+  glide.current = reduced ? null : { from, to, reached: from, movedAt: now, startedAt: now };
   window.scrollBy({ top: by, behavior: reduced ? 'auto' : 'smooth' });
 }
 
@@ -814,11 +1009,11 @@ function useBustEpisode(now: BustMoment): BustEpisode {
  * can hide the reader's plate under the header. Focus is handled separately with `preventScroll`, and
  * `acted` marks where the reader last acted (`readerScrolledAway`).
  */
-function useFollowTheTable(
+export function useFollowTheTable(
   live: LiveTableModel,
   band: RefObject<HTMLDivElement | null>,
+  reduced: boolean,
 ): { readonly acted: () => void } {
-  const reduced = usePrefersReducedMotion();
   const view = live.table.view;
   // Set on the edge, so it changes once per turn, not per frame.
   const turnEdge = live.table.turnAnnouncement;
@@ -829,7 +1024,10 @@ function useFollowTheTable(
   const watchEdge = turnEdge === '' ? handEdge : null;
   /** The hand edge at the reader's last sized decision, while the band keeps that decision's height. */
   const held = useRef<string | null>(null);
-  const anchor = useRef<number | null>(null);
+  const anchor = useAnchor(band);
+  const glide = useRef<Glide | null>(null);
+  const check = useRef<TurnCheck | null>(null);
+  useAnchorOnGlide(anchor, glide, check);
   const handId = view?.handId ?? null;
   const anchoredHand = useRef<string | null>(null);
 
@@ -838,8 +1036,8 @@ function useFollowTheTable(
   useEffect(() => {
     if (handId === null || handId === anchoredHand.current) return;
     anchoredHand.current = handId;
-    anchor.current = window.scrollY;
-  }, [handId]);
+    anchor.mark();
+  }, [handId, anchor]);
 
   // Standing up clears the hand edge, and the watch below runs only on one, so the hold ends here.
   useEffect(() => {
@@ -852,26 +1050,34 @@ function useFollowTheTable(
     if (turnEdge === '') return;
     const element = band.current;
     if (element === null || typingElsewhere(element)) return;
-    const away = readerScrolledAway({
-      anchor: anchor.current,
-      scrollY: window.scrollY,
-      maxScroll: maxScroll(),
-      viewHeight: window.innerHeight,
-    });
-    const follow = (by: number): void => scrollFollowing(anchor, by, reduced);
-    const sized = stuckRowScroll(element);
-    if (sized !== null) {
-      // The sizer and the row leave when the decision ends, and the page shrank 718px at 390x844.
-      if (element.querySelector('.prl-sizer') !== null) {
-        held.current = handEdge;
-        element.style.minBlockSize = `${element.getBoundingClientRect().height}px`;
+    const readerIsAway = (): boolean => {
+      stopGlide(anchor, glide);
+      return anchor.readerIsAway();
+    };
+    const followTurn = (): void => {
+      const away = readerIsAway();
+      const follow = (by: number): void => scrollFollowing(anchor, glide, by, reduced);
+      const sized = stuckRowScroll(element);
+      if (sized !== null) {
+        // The sizer and the row leave when the decision ends, and the page shrank 718px at 390x844.
+        if (element.querySelector('.prl-sizer') !== null) {
+          held.current = handEdge;
+          element.style.minBlockSize = `${element.getBoundingClientRect().height}px`;
+        }
+        if (sized !== 0 && !away) follow(sized);
+        return;
       }
-      if (sized !== 0 && !away) follow(sized);
-      return;
-    }
-    const by = inFlowRowScroll(element);
-    if (by !== 0 && !away) follow(by);
-  }, [turnEdge, handEdge, band, reduced]);
+      const by = inFlowRowScroll(element);
+      if (by !== 0 && !away) follow(by);
+    };
+    // A flicked page coasts on with no input to tell it by, so a reader who is away is not checked again.
+    const leftAlone = readerIsAway();
+    followTurn();
+    if (leftAlone) return;
+    check.current = { until: performance.now() + TURN_CHECK_MS, follow: followTurn, timer: 0 };
+    checkWhenStill(check);
+    return () => dropCheck(check);
+  }, [turnEdge, handEdge, band, anchor, reduced]);
 
   const watchedHand = useRef<string | null>(null);
   useEffect(() => {
@@ -889,19 +1095,19 @@ function useFollowTheTable(
     }
     if (typingElsewhere(element)) return;
     const edge = holding ? 'held' : watchEdge.endsWith(':true') ? 'complete' : dealt ? 'dealt' : 'decided';
-    const away = readerScrolledAway({
-      anchor: anchor.current,
-      scrollY: window.scrollY,
-      maxScroll: maxScroll(),
-      viewHeight: window.innerHeight,
-    });
-    const by = watchScroll(element, edge, away);
-    if (by !== 0) scrollFollowing(anchor, by, reduced);
-  }, [watchEdge, band, reduced]);
+    const away = anchor.readerIsAway();
+    // A running scroll is judged where it will land, and sent there again, because a tap on Fold stops
+    // it: a fold just after it began left the result and Deal off a phone on its side.
+    const ahead = glideAhead(glide.current, window.scrollY, maxScroll(), performance.now());
+    const by = ahead + watchScroll(element, edge, away, ahead);
+    if (by === 0) return;
+    stopGlide(anchor, glide);
+    scrollFollowing(anchor, glide, by, reduced);
+  }, [watchEdge, band, anchor, reduced]);
 
   return {
     acted: () => {
-      anchor.current = window.scrollY;
+      anchor.mark();
     },
   };
 }
@@ -977,7 +1183,7 @@ export function LiveTable({
   );
 
   const decisionRef = useRef<HTMLDivElement | null>(null);
-  const follow = useFollowTheTable(live, decisionRef);
+  const follow = useFollowTheTable(live, decisionRef, usePrefersReducedMotion());
   const act = (action: TableAction): void => {
     follow.acted();
     live.act(action);

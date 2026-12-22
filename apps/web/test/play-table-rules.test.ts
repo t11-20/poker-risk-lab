@@ -30,6 +30,11 @@ it('shows revealed hands in the band on short wide tables', () => {
   assert.equal(value(short, '.prl-play__showdown-pot', 'display'), 'none');
   assert.equal(value(short, '.prl-play__showdown-board', 'display'), 'none');
   assert.equal(value(css, '.prl-play__showdown', 'display'), 'none');
+  // Auto-placed, the hands went into the plate's column beside the controls.
+  assert.match(
+    wide,
+    /\.prl-play__decision > \.prl-play__showdown,\s*\.prl-play__decision > \.prl-play__decision-idle \{\s*grid-column: 2;/u,
+  );
 });
 
 it('starts the shown cards at the same edge under their labels in a narrow column', () => {

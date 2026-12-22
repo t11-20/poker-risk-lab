@@ -2392,6 +2392,11 @@ p.prl-seat__status {
   max-inline-size: 100%;
 }
 
+/* Buttons that wrap on a phone fill their lines, so the pair stays level. */
+.prl-action-bar__idle-action > .prl-btn-row > * {
+  flex: 1 1 auto;
+}
+
 /*
  * `tabindex="-1"` so focus can land here when the controls are removed (`ActionBar.tsx`).
  * The ring is inset because the line is flush with the bar's edge.
@@ -3533,6 +3538,11 @@ td.prl-candidates__ev,
 
 /** The box's padding is the bottom edge. A last `<p>` kept its 16px, which made the box 33px deep there. */
 .prl-callout__body > :last-child {
+  margin-block-end: 0;
+}
+
+/** The stack's gap already spaces these, and an empty status line kept its margin too. */
+.prl-callout__body > .prl-stack > p {
   margin-block-end: 0;
 }
 

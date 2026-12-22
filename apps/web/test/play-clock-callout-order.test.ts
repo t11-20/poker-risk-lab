@@ -1,5 +1,5 @@
 /**
- * The callout that says the clock ran out came after the band's "Hand over." and Deal, so a reader
+ * The callout that says the clock ran out came after the band's result and Deal, so a reader
  * working down the page dealt again before reading why they folded (834x1112). It now sits above the
  * band for its whole life: under the table, before the result card.
  */

@@ -494,14 +494,14 @@ describe('a short wide table keeps the band’s shown hands, and the felt’s bo
     bandTop: 434,
     bandBottom: 580,
   };
-  const marks1366 = { glanceTop: 451, glanceHasBoard: false, centreTop: 62, revealedTops: [-9, -9] };
+  const marks1366 = { barTop: 434, glanceHasBoard: false, centreTop: 62, revealedTops: [-9, -9] };
   const follow = (at: WatchGeometry, marks: Parameters<typeof showdownKeep>[0]): number => {
     const showdown = showdownKeep(marks);
     return watchDelta({ ...at, ...(showdown === undefined ? {} : { showdown }) });
   };
 
   it('brings the board out from under the header with the hands and the buttons (1366x768)', () => {
-    assert.deepEqual(showdownKeep(marks1366), { top: 62, centreTop: 451 });
+    assert.deepEqual(showdownKeep(marks1366), { top: 62, centreTop: 434 });
     assert.equal(follow(at1366, marks1366), 62 - 93);
     // The band's hands read as the board, so the board stayed at 62 under the 77px header.
     assert.equal(watchDelta({ ...at1366, showdown: { top: 451, centreTop: 451 } }), 0, 'NEGATIVE CONTROL');
@@ -509,23 +509,38 @@ describe('a short wide table keeps the band’s shown hands, and the felt’s bo
 
   it('keeps the board at 1280x720 too, where it fits with the band', () => {
     const at = { ...at1366, viewBottom: 720, tableBottom: 349, bandTop: 385, bandBottom: 532 };
-    assert.equal(
-      follow(at, { ...marks1366, glanceTop: 402, centreTop: 13, revealedTops: [-52, -52] }),
-      13 - 93,
-    );
+    assert.equal(follow(at, { ...marks1366, barTop: 385, centreTop: 13, revealedTops: [-52, -52] }), 13 - 93);
   });
 
   it('gives up the board’s air before the hands or the row when all cannot fit (1280x720 bust)', () => {
     const at = { ...at1366, viewBottom: 720, tableBottom: 439, bandTop: 475, bandBottom: 745 };
-    const by = follow(at, { ...marks1366, glanceTop: 492, centreTop: 103, revealedTops: [38, 32] });
+    const by = follow(at, { ...marks1366, barTop: 475, centreTop: 103, revealedTops: [38, 32] });
     assert.equal(by, 25);
-    assert.ok(492 - by >= at.viewTop && at.bandBottom - by <= at.viewBottom && 103 - by > 77);
+    assert.ok(475 - by >= at.viewTop && at.bandBottom - by <= at.viewBottom && 103 - by > 77);
   });
 
   it('keeps the phone glance, which carries its own board, and the felt where no glance is drawn', () => {
-    assert.deepEqual(showdownKeep({ ...marks1366, glanceHasBoard: true }), { top: 451, centreTop: 451 });
-    assert.deepEqual(showdownKeep({ ...marks1366, glanceTop: null }), { top: -9, centreTop: 62 });
-    assert.equal(showdownKeep({ ...marks1366, centreTop: null, glanceTop: null }), undefined);
+    assert.deepEqual(showdownKeep({ ...marks1366, glanceHasBoard: true }), { top: 434, centreTop: 434 });
+    assert.deepEqual(showdownKeep({ ...marks1366, barTop: null }), { top: -9, centreTop: 62 });
+    assert.equal(showdownKeep({ ...marks1366, centreTop: null, barTop: null }), undefined);
+  });
+
+  it('stops at the result when the shown hands under it are taller than a phone', () => {
+    const at: WatchGeometry = {
+      edge: 'complete',
+      viewTop: 92,
+      viewBottom: 764,
+      tableBottom: 600,
+      bandTop: 700,
+      bandBottom: 1700,
+    };
+    const phone = { ...marks1366, glanceHasBoard: true, barTop: 712 };
+    assert.equal(712 - follow(at, phone), at.viewTop);
+    // The list starts 180px lower. Kept instead of the bar, it scrolled the result under the header.
+    assert.ok(712 - follow(at, { ...phone, barTop: 892 }) < at.viewTop, 'NEGATIVE CONTROL');
+    const live = readFileSync(join(SRC, 'app', 'play', 'LiveTable.tsx'), 'utf8');
+    assert.match(live, /const bar = band\.querySelector\('\.prl-action-bar'\);/u);
+    assert.match(live, /barTop: listed && bar !== null \? bar\.getBoundingClientRect\(\)\.top : null,/u);
   });
 });
 
@@ -577,10 +592,10 @@ describe('the live table uses it, on a narrow column only', () => {
     const scroll = /function watchScroll\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
     return (
       /const watchEdge = turnEdge === '' \? handEdge : null;/u.test(source) &&
-      /const edge = holding \? 'held' : watchEdge\.endsWith\(':true'\) \? 'complete' : dealt \? 'dealt' : 'decided';\s*const away = readerScrolledAway\(\{\s*anchor: anchor\.current,\s*scrollY: window\.scrollY,\s*maxScroll: maxScroll\(\),\s*viewHeight: window\.innerHeight,\s*\}\);\s*const by = watchScroll\(element, edge, away\);\s*if \(by !== 0\) scrollFollowing\(anchor, by, reduced\);\s*\}, \[watchEdge, band, reduced\]\);/u.test(
+      /const away = anchor\.readerIsAway\(\);[^}]*const ahead = glideAhead\([^;]*;\s*const by = ahead \+ watchScroll\(element, edge, away, ahead\);\s*if \(by === 0\) return;\s*stopGlide\(anchor, glide\);\s*scrollFollowing\(anchor, glide, by, reduced\);\s*\}, \[watchEdge, band, anchor, reduced\]\);/u.test(
         source,
       ) &&
-      /readerAway: boolean\): number \{/u.test(scroll) &&
+      /readerAway: boolean,\s*ahead: number,\s*\): number \{/u.test(scroll) &&
       /^\s*readerAway,$/mu.test(scroll)
     );
   };
@@ -690,20 +705,14 @@ describe('the live table uses it, on a narrow column only', () => {
     assert.equal(holds(holdsAtEveryDecision), false);
     assert.ok(watches(live));
     const watchMutants: readonly [string, string][] = [
-      [
-        "'decided';\n    const away = readerScrolledAway({",
-        "'decided';\n    const away = false && readerScrolledAway({",
-      ],
-      ['const by = watchScroll(element, edge, away);', 'const by = watchScroll(element, edge, false);'],
-      ['    if (by !== 0) scrollFollowing(anchor, by, reduced);\n  }, [watchEdge', '  }, [watchEdge'],
-      [
-        'if (by !== 0) scrollFollowing(anchor, by, reduced);\n  }, [watchEdge',
-        'if (by !== 0) scrollFollowing(anchor, by, false);\n  }, [watchEdge',
-      ],
+      ['const away = anchor.readerIsAway();', 'const away = false;'],
+      ['watchScroll(element, edge, away, ahead);', 'watchScroll(element, edge, false, ahead);'],
+      ['const by = ahead + watchScroll', 'const by = watchScroll'],
+      ['glide, by, reduced);', 'glide, by, false);'],
       ['    readerAway,\n', '    readerAway: false,\n'],
     ];
     for (const [from, to] of watchMutants) {
-      const mutant = live.replace(from, to);
+      const mutant = live.replaceAll(from, to);
       assert.notEqual(mutant, live, from);
       assert.equal(watches(mutant), false, to);
     }
