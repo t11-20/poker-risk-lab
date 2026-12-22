@@ -220,7 +220,8 @@ describe('the page that does the reconnecting', () => {
   })();
 
   it('reconnects from an effect that can neither mint a session, make a room, nor deal', () => {
-    for (const forbidden of ['ensureSession', 'createRoom', 'createLegendMatch', 'openPracticeRoom']) {
+    const makesOne = ['ensureSession', 'signIn', 'createRoom', 'createLegendMatch', 'openPracticeRoom'];
+    for (const forbidden of makesOne) {
       assert.ok(!effect.includes(forbidden), `the page-load reconnect calls ${forbidden}`);
     }
     assert.ok(!/setDealIn\(/u.test(effect), 'being reconnected is not being dealt in');

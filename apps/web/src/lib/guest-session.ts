@@ -6,18 +6,38 @@
 
 import type { SessionResponse } from '@prl/contracts';
 import { API_PATHS } from '@prl/contracts';
-import { apiGet, apiSend, fetchSession } from './api.ts';
+import { ApiRequestError, apiGet, apiSend, fetchSession } from './api.ts';
 
 export interface TableSession {
   readonly user: NonNullable<SessionResponse['user']>;
   readonly csrfToken: string;
 }
 
+/** Sign-up is busy, so no guest was made. A screen that shows this says so in its own words. */
+export class SignupBusyError extends Error {
+  override readonly name = 'SignupBusyError';
+  readonly retryAfterSeconds: number | null;
+
+  constructor(retryAfterSeconds: number | null) {
+    super('signup-busy');
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+/** The sign-up on its way, shared so that two presses close together never send two. */
+let signingUp: Promise<TableSession> | null = null;
+
 /**
  * Reads the session, minting a guest if there is none. The anonymous read supplies the CSRF token
  * that `POST /auth/guest` requires.
  */
 export async function ensureSession(signal?: AbortSignal): Promise<TableSession> {
+  const session = await (signingUp ?? readOrSignUp(signal));
+  signal?.throwIfAborted();
+  return session;
+}
+
+async function readOrSignUp(signal: AbortSignal | undefined): Promise<TableSession> {
   const options = signal === undefined ? {} : { signal };
   const current = await apiGet<SessionResponse>(API_PATHS.session(), options);
   if (current.user !== null && current.csrfToken !== null) {
@@ -26,15 +46,23 @@ export async function ensureSession(signal?: AbortSignal): Promise<TableSession>
   if (current.csrfToken === null) {
     throw new Error('the session endpoint returned no CSRF token, so no mutation can be made');
   }
-  const created = await apiSend<SessionResponse>(
-    'POST',
-    API_PATHS.guest(),
-    {},
-    {
-      ...options,
-      csrfToken: current.csrfToken,
-    },
-  );
+  signingUp ??= signUp(current.csrfToken).finally(() => {
+    signingUp = null;
+  });
+  return await signingUp;
+}
+
+/** Takes no signal: once sent, the server may have made the guest, and the next press needs that answer. */
+async function signUp(csrfToken: string): Promise<TableSession> {
+  let created: SessionResponse;
+  try {
+    created = await apiSend<SessionResponse>('POST', API_PATHS.guest(), {}, { csrfToken });
+  } catch (cause) {
+    if (cause instanceof ApiRequestError && cause.status === 429) {
+      throw new SignupBusyError(cause.retryAfterSeconds);
+    }
+    throw cause;
+  }
   if (created.user === null || created.csrfToken === null) {
     throw new Error('the guest endpoint answered without a user');
   }

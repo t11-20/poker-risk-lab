@@ -26,6 +26,7 @@ import { SteadyText } from '@/components/SteadyText.tsx';
 import { TableOverNotice } from '@/components/TableOverNotice.tsx';
 import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@/components/TableStage.tsx';
 import { UnitsReset } from '@/components/UnitsReset.tsx';
+import { busySentence, timeLeft } from '@/lib/busy-signup.ts';
 import { coachWaitReason, offersCoachRetry, reviewHrefFor } from '@/lib/coach-body.ts';
 import {
   type BustEpisode,
@@ -89,13 +90,17 @@ const STATUS_LEDE: Readonly<Record<TableSocketStatus, string>> = {
 };
 
 export function stageStatusOf(
-  live: Pick<LiveTableModel, 'closed' | 'phase' | 'status' | 'table'>,
+  live: Pick<LiveTableModel, 'busySignup' | 'closed' | 'phase' | 'status' | 'table'>,
 ): TableStageStatus {
   if (live.closed !== null && !live.closed.retryable) return 'error';
   if (live.phase === 'failed') return 'error';
   if (live.phase === 'idle') return 'idle';
   // A welcome opens the transport. Only a state frame can confirm there is no hand yet.
-  if (live.table.view === null) return live.table.revision > 0 ? 'undealt' : 'loading';
+  if (live.table.view === null) {
+    if (live.table.revision > 0) return 'undealt';
+    // No table is on its way while the sign-up waits, so "Loading the table" would be false.
+    return live.busySignup === null ? 'loading' : 'idle';
+  }
   if (live.table.betweenHands || live.table.view.street === 'complete') return 'complete';
   return 'ready';
 }
@@ -134,6 +139,9 @@ function statusSentence(live: LiveTableModel, inLegendMatch: boolean): string {
   if (live.switchWarning !== null) {
     return 'Nothing has been opened or closed. Choose below which table to keep.';
   }
+  // Fixed for the whole wait, because a live region reads out every change. The hint line counts down.
+  if (live.busySignup?.state === 'waiting') return busySentence(live.busySignup.seconds);
+  if (live.busySignup?.state === 'stillBusy') return live.busySignup.message;
   if (live.phase === 'idle' && live.resuming) return 'Reconnecting you to the table you were at.';
   if (live.phase === 'idle' && inLegendMatch) {
     return 'Press “Deal me in” to play this style. No sign-up needed. A new match starts with 1,000 units.';
@@ -240,6 +248,7 @@ function ConnectionNotices({ live }: ConnectionPanelProps): ReactElement {
 function controlsSignature(live: ConnectionPanelProps['live']): string {
   return [
     live.phase,
+    offersTryNow(live) ? 'try-now' : 'no-try-now',
     live.status ?? 'none',
     live.table.revision > 0 ? 'snapshot' : 'no-snapshot',
     live.closed?.action ?? 'none',
@@ -250,6 +259,10 @@ function controlsSignature(live: ConnectionPanelProps['live']): string {
     live.join.state,
     live.switchWarning === null ? 'no-switch' : 'switch',
   ].join('/');
+}
+
+function offersTryNow({ busySignup }: Pick<LiveTableModel, 'busySignup'>): boolean {
+  return busySignup !== null && busySignup.state !== 'stillBusy';
 }
 
 function dealNextOf(live: LiveTableModel): boolean {
@@ -317,6 +330,17 @@ export function ConnectionControls({
         {(phase === 'idle' || phase === 'failed') && live.switchWarning === null ? (
           <Button variant="primary" onClick={live.start}>
             {phase === 'failed' ? 'Try again' : 'Deal me in'}
+          </Button>
+        ) : null}
+
+        {/* Kept through the try, and `aria-disabled` not `disabled`, so a press does not drop the focus. */}
+        {offersTryNow(live) ? (
+          <Button
+            variant="primary"
+            aria-disabled={live.busySignup?.state === 'trying' ? true : undefined}
+            onClick={live.busySignup?.state === 'waiting' ? live.busySignup.tryNow : undefined}
+          >
+            Try now
           </Button>
         ) : null}
 
@@ -513,7 +537,7 @@ function InviteCode({ code }: { readonly code: string }): ReactElement {
       <p className="prl-note">
         Anybody with this code can join this table. Only a hash of it is kept, and this browser does not store
         it, so it cannot be shown again. If you lose it, start a fresh table and share the new one. Nothing is
-        at stake either way: the units are free and worth nothing.
+        at stake: the units are free and worth nothing.
       </p>
     </div>
   );
@@ -578,6 +602,16 @@ function JoinByInviteCode({ live }: ConnectionPanelProps): ReactElement {
   );
 }
 
+/** Text beside the status line, never in it, so a screen reader is not told every second. */
+function TimeLeft({ untilMs }: { readonly untilMs: number }): ReactElement {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const tick = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(tick);
+  }, []);
+  return <>{timeLeft(untilMs, now)}</>;
+}
+
 function ConnectionPanel({
   live,
   inLegendMatch = false,
@@ -592,6 +626,7 @@ function ConnectionPanel({
   const isLive = live.status === 'live';
   const hint = hintSentence(live);
   const reserved = reservedHint(live);
+  const { busySignup } = live;
 
   return (
     <Panel
@@ -634,7 +669,11 @@ function ConnectionPanel({
             className="prl-note prl-play__connection-hint"
             aria-hidden={reserved === null ? undefined : true}
           >
-            {reserved ?? hint}
+            {busySignup?.state === 'waiting' ? (
+              <TimeLeft key={busySignup.untilMs} untilMs={busySignup.untilMs} />
+            ) : (
+              (reserved ?? hint)
+            )}
           </p>
         )}
       </div>

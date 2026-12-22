@@ -43,6 +43,8 @@ export class ApiRequestError extends Error {
   readonly code: ErrorCode | 'transport';
   readonly requestId: string | null;
   readonly fields: Readonly<Record<string, string>> | null;
+  /** Seconds until a refused caller may try again, or null when the answer did not say. */
+  readonly retryAfterSeconds: number | null;
 
   constructor(input: {
     readonly message: string;
@@ -50,12 +52,14 @@ export class ApiRequestError extends Error {
     readonly code: ErrorCode | 'transport';
     readonly requestId?: string | null;
     readonly fields?: Readonly<Record<string, string>> | null;
+    readonly retryAfterSeconds?: number | null;
   }) {
     super(input.message);
     this.status = input.status;
     this.code = input.code;
     this.requestId = input.requestId ?? null;
     this.fields = input.fields ?? null;
+    this.retryAfterSeconds = input.retryAfterSeconds ?? null;
   }
 }
 
@@ -141,11 +145,12 @@ function readApiError(body: unknown): ApiError['error'] | null {
   if (typeof body !== 'object' || body === null) return null;
   const envelope = (body as { readonly error?: unknown }).error;
   if (typeof envelope !== 'object' || envelope === null) return null;
-  const { code, message, requestId, fields } = envelope as {
+  const { code, message, requestId, fields, retryAfterSeconds } = envelope as {
     readonly code?: unknown;
     readonly message?: unknown;
     readonly requestId?: unknown;
     readonly fields?: unknown;
+    readonly retryAfterSeconds?: unknown;
   };
   if (typeof code !== 'string' || typeof message !== 'string' || typeof requestId !== 'string') {
     return null;
@@ -154,6 +159,9 @@ function readApiError(body: unknown): ApiError['error'] | null {
     code: code as ErrorCode,
     message,
     requestId,
+    ...(typeof retryAfterSeconds === 'number' && Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+      ? { retryAfterSeconds }
+      : {}),
   };
   if (typeof fields === 'object' && fields !== null) {
     return { ...parsed, fields: fields as Readonly<Record<string, string>> };
@@ -286,6 +294,7 @@ async function callWithHeaders<T>(
       code: envelope.code,
       requestId: envelope.requestId,
       fields: envelope.fields ?? null,
+      retryAfterSeconds: envelope.retryAfterSeconds ?? null,
     });
   }
 
