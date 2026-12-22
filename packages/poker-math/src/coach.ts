@@ -248,7 +248,7 @@ export interface CoachInput {
   readonly assumedFoldEquity?: number;
   /**
    * The stated range is already what continues against a bet of any size, as when a scenario says the
-   * opponent does not fold. No row is then priced against part of it.
+   * opponent does not fold. No row is then priced against part of it, and every row assumes no folds.
    */
   readonly wholeRangeContinues?: boolean;
   /** Caps Monte Carlo work when the exact path does not fit. */
@@ -352,6 +352,11 @@ function validate(input: CoachInput): void {
   const foldEquity = input.assumedFoldEquity;
   if (foldEquity !== undefined && (foldEquity < 0 || foldEquity > 1)) {
     throw new CoachError(`assumedFoldEquity must be between 0 and 1, received ${foldEquity}`);
+  }
+  if (input.wholeRangeContinues === true && foldEquity !== undefined && foldEquity > 0) {
+    throw new CoachError(
+      `wholeRangeContinues says nobody folds, but assumedFoldEquity is ${foldEquity}: a spot states one or the other`,
+    );
   }
 }
 
@@ -2207,7 +2212,8 @@ export function buildCoachReport(input: CoachInput): CoachReport {
     behind,
     outOfReach,
   );
-  const foldEquity = input.assumedFoldEquity ?? DEFAULT_ASSUMED_FOLD_EQUITY;
+  const neverFolds = input.wholeRangeContinues === true;
+  const foldEquity = input.assumedFoldEquity ?? (neverFolds ? 0 : DEFAULT_ASSUMED_FOLD_EQUITY);
   const candidates = buildCandidates(input, hero.equity, foldEquity, split);
   const heroCallIsAllIn = callIsAllIn(candidates);
   const stackContext = buildStackContext(input, heroCallIsAllIn);
@@ -2231,11 +2237,13 @@ export function buildCoachReport(input: CoachInput): CoachReport {
   if (candidates.some((candidate) => candidate.action === 'bet' || candidate.action === 'raise')) {
     const rate = `${(foldEquity * 100).toFixed(0)}% of the time`;
     assumptions.push(
-      candidates.some((candidate) => candidate.continuingShare !== undefined)
-        ? continuingAssumption(candidates)
-        : (split.allIn.length > 0
-            ? `Bet and raise figures assume everyone who can fold does so ${rate}. ${allInClause(split)}, so that pot still goes to a showdown.`
-            : `Bet and raise figures assume everyone else folds to them ${rate}.`) +
+      neverFolds
+        ? 'Bet and raise figures assume every bet is called, as this spot says.'
+        : candidates.some((candidate) => candidate.continuingShare !== undefined)
+          ? continuingAssumption(candidates)
+          : (split.allIn.length > 0
+              ? `Bet and raise figures assume everyone who can fold does so ${rate}. ${allInClause(split)}, so that pot still goes to a showdown.`
+              : `Bet and raise figures assume everyone else folds to them ${rate}.`) +
             ` That is a guess, not a measurement. ${SCENARIO_LAB_POINTER}`,
     );
     worked.push(halfPotBreakEven(input, candidates, split));

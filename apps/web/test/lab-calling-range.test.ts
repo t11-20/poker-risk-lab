@@ -1,14 +1,13 @@
 /**
  * The Lab's readings once a bet or raise is priced against the hands that continue against its size.
- * Driven with the reports the API builds, at its sample count and seed. A scenario that says the
- * whole range continues is the pricing from before, so building each report both ways is the
- * before-and-after pair.
+ * Driven with the reports the API builds, at its sample count and seed. One stated fold rate for
+ * every size is the pricing from before, so building each report both ways is the before-and-after pair.
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { content, SCENARIO_ANALYSIS_SAMPLES, SCENARIO_ANALYSIS_SEED } from '@prl/content';
-import { buildCoachReport, type CoachInput } from '@prl/poker-math';
+import { buildCoachReport, type CoachInput, judgeConsistency } from '@prl/poker-math';
 import { coachInputFor } from './lab-coach-input.ts';
 
 const SAMPLING = { samples: SCENARIO_ANALYSIS_SAMPLES, seed: SCENARIO_ANALYSIS_SEED };
@@ -98,7 +97,8 @@ describe('the Lab reads a bet or raise against what continues', () => {
     assert.equal(inputs.length, 36, 'the bundle is 36 scenarios');
     const changed: string[] = [];
     for (const [scenario, input] of inputs) {
-      const before = buildCoachReport({ ...input, wholeRangeContinues: true }).suggestion;
+      const { wholeRangeContinues: _flag, ...unstated } = input;
+      const before = buildCoachReport({ assumedFoldEquity: 0.35, ...unstated }).suggestion;
       const after = buildCoachReport(input).suggestion;
       if (isPassive(before.action)) {
         assert.equal(after.action, before.action, `${scenario.id} read ${before.action} before`);
@@ -117,7 +117,7 @@ describe('the Lab reads a bet or raise against what continues', () => {
     ]);
   });
 
-  it('a scenario that says the opponent does not fold keeps one fold rate for every size', () => {
+  it('a scenario that says the opponent does not fold gives no row credit for a fold (REGRESSION)', () => {
     const declared = inputs.filter(([scenario]) => scenario.wholeRangeContinues === true);
     assert.deepEqual(
       declared.map(([scenario]) => scenario.id),
@@ -130,10 +130,66 @@ describe('the Lab reads a bet or raise against what continues', () => {
         'fl-combo-draw-already-ahead',
       ],
     );
+    const wrong: string[] = [];
     for (const [scenario, input] of declared) {
-      const rates = buildCoachReport(input).candidates.flatMap((row) => row.foldEquityAssumed ?? []);
+      const report = buildCoachReport(input);
+      const rates = report.candidates.flatMap((row) => row.foldEquityAssumed ?? []);
       assert.ok(rates.length > 0, `${scenario.id}: no bet or raise row; a sweep of nothing`);
-      assert.deepEqual([...new Set(rates)], [0.35], scenario.id);
+      if (rates.some((rate) => rate > 0))
+        wrong.push(`${scenario.id}: rates ${[...new Set(rates)].join(', ')}`);
+      const said = [
+        ...report.assumptions,
+        report.suggestion.reason,
+        ...report.suggestion.whatWouldChangeIt,
+      ].filter((text) => /35%|\b0% of the time/u.test(text));
+      wrong.push(...said.map((text) => `${scenario.id}: "${text}"`));
+      if (
+        !report.assumptions.includes('Bet and raise figures assume every bet is called, as this spot says.')
+      ) {
+        wrong.push(`${scenario.id}: does not say every bet is called`);
+      }
     }
+    assert.deepEqual(wrong, [], wrong.join('\n'));
+  });
+
+  it('a raise that only a fold paid for is not the line where the opponent never folds (REGRESSION)', () => {
+    // The first figure is the row at the default 35%, a rate these scenarios rule out.
+    const flips = [
+      ['fl-big-blind-option-limped-pot', 1000, '-2.5', '-17.3'],
+      ['fl-flush-draw-counting-outs', 130, '21.3', '-10.4'],
+      ['fl-open-ended-straight-draw-outs', 115, '14.9', '-17.4'],
+      ['fl-gutshot-facing-turn-bet', 120, '-4.0', '-89.5'],
+      ['fl-overcards-dirty-outs', 80, '0.9', '-49.8'],
+      ['fl-overcards-dirty-outs', 85, '-1.5', '-53.4'],
+    ];
+    const found: unknown[] = [];
+    for (const [scenario, input] of inputs) {
+      if (scenario.wholeRangeContinues !== true) continue;
+      const { wholeRangeContinues: _flag, ...silent } = input;
+      const guessed = buildCoachReport({ ...silent, assumedFoldEquity: 0.35 });
+      const report = buildCoachReport(input);
+      const { action, sizeRange, confidence } = report.suggestion;
+      assert.deepEqual(
+        { action, sizeRange, confidence },
+        {
+          action: guessed.suggestion.action,
+          sizeRange: guessed.suggestion.sizeRange,
+          confidence: guessed.suggestion.confidence,
+        },
+        `${scenario.id}: the reading does not move`,
+      );
+      for (const [index, row] of report.candidates.entries()) {
+        const before = guessed.candidates[index];
+        assert.ok(before !== undefined && before.to === row.to, scenario.id);
+        if (row.to === undefined) continue;
+        const { action: chosen, to } = row;
+        const verdict = (from: typeof report) =>
+          judgeConsistency({ report: from, action: chosen, to, bigBlind: scenario.bigBlind }).consistent;
+        if (verdict(report) === verdict(guessed)) continue;
+        assert.equal(verdict(report), false, `${scenario.id}: ${row.action} ${row.to} became consistent`);
+        found.push([scenario.id, row.to, before.ev.toFixed(1), row.ev.toFixed(1)]);
+      }
+    }
+    assert.deepEqual(found, flips);
   });
 });
