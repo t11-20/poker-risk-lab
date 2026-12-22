@@ -439,6 +439,7 @@
 
 .prl-footer__inner {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-9);
   padding-block: var(--prl-space-10) var(--prl-space-9);
 }
@@ -449,31 +450,17 @@
 }
 
 .prl-footer__list {
-  display: grid;
-  gap: var(--prl-space-1);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--prl-space-1) var(--prl-space-9);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-@media (width < 37.5em) {
-  .prl-footer__inner {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .prl-footer__list {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: var(--prl-space-9);
-  }
-
-  .prl-footer__item {
-    min-inline-size: 0;
-  }
-}
-
 .prl-footer__item {
   display: grid;
+  min-inline-size: 0;
   gap: var(--prl-space-1);
   margin-block-end: 0;
 }
@@ -503,10 +490,25 @@
   margin-block-end: 0;
 }
 
-/* A row under the four boxes, ruled like them, so it reads as part of the footer and not stray content. */
+/* Ruled off, so the timer reads as part of the footer and not stray content. */
 .prl-footer__sitting {
   padding-block-start: var(--prl-space-8);
   border-block-start: var(--prl-hairline);
+}
+
+.prl-footer__sitting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--prl-space-4) var(--prl-space-8);
+}
+
+.prl-footer__sitting-row > p {
+  margin-block-end: 0;
+}
+
+.prl-footer__sitting > [role="status"]:not(:empty) {
+  margin-block: var(--prl-space-5);
 }
 
 /* Process spine (§9.1). Shell-level because the same component is the in-hand breadcrumb.
@@ -596,55 +598,21 @@
     column-gap: var(--prl-space-8);
   }
 
-  /* Four boxes pair off, and "This sitting" takes its own row, so neither state leaves a hole.
-     It is the only statement that can come last: hiding it removes it. */
   .prl-footer__inner {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .prl-footer__inner > .prl-footer__statement:last-child {
+  /* The links and the timer are rows under the two statements. Hiding the timer leaves no hole. */
+  .prl-footer__inner > :not(.prl-footer__statement),
+  .prl-footer__inner > .prl-footer__sitting {
     grid-column: 1 / -1;
   }
 
-  /* Its own row is the container's width, and "No reminder" needs a sixth of it. */
-  .prl-footer__inner .prl-select-wrap {
-    max-inline-size: calc(2 * var(--prl-space-16));
-  }
-
-  /* On the footer's columns: the controls under the heading, the privacy note beside them. */
-  .prl-footer__sitting {
-    display: grid;
-    grid-template-columns: subgrid;
-    align-content: start;
-  }
-
-  .prl-footer__sitting > .prl-note {
-    grid-column: 2;
-    grid-row: 1 / span 5;
-  }
-}
-
-/* From 1000px, the app's wide breakpoint, the four boxes take one row: the two lists at their own
-   width, the prose between them at ~36 characters or more. */
-@media (min-width: 62.5em) {
-  .prl-footer__inner {
-    gap: var(--prl-space-11);
-    grid-template-columns: max-content repeat(2, minmax(0, 1fr)) max-content;
-  }
-
-  /* The heading in the Sections column, the controls under "What this is", the note beside them. */
-  .prl-footer__sitting > .prl-footer__heading {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .prl-footer__sitting > :not(.prl-footer__heading):not(.prl-note) {
-    grid-column: 2;
-  }
-
-  .prl-footer__sitting > .prl-note {
-    grid-column: 3;
-    grid-row: 1 / span 4;
+  .prl-footer__sitting-row,
+  .prl-footer__sitting-row > .prl-field {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
   }
 }
 

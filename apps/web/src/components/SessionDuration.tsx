@@ -10,7 +10,7 @@
  * Not a dark pattern. It never blocks, has no default interval, cannot be configured by the operator,
  * and can be hidden for the tab. Only the reminder is a `role="status"`, because a readout announced
  * every thirty seconds is unusable. Nothing renders on the server, because it cannot read
- * `sessionStorage`. It reuses the footer's classes and adds no CSS.
+ * `sessionStorage`. `/responsible-use` calls it "This sitting", so it keeps that name.
  */
 
 import { Button, pluralise, SelectWithValue } from '@prl/ui';
@@ -91,26 +91,31 @@ export function SessionDuration(): ReactElement | null {
 
   return (
     <div className="prl-footer__statement prl-footer__sitting">
-      <p className="prl-footer__heading prl-label">This sitting</p>
+      <div className="prl-footer__sitting-row">
+        <p className="prl-footer__heading prl-label">This sitting</p>
+        <p className="prl-footer__prose">{`Open for ${describeElapsed(elapsed)}`}</p>
 
-      <p className="prl-footer__prose">{`You have had this tab open for ${describeElapsed(elapsed)}.`}</p>
+        <div className="prl-field">
+          <label className="prl-field__label" htmlFor="prl-session-reminder">
+            Remind me after
+          </label>
+          <SelectWithValue
+            id="prl-session-reminder"
+            selectRef={reminderRef}
+            onChange={(event) => chooseReminder(Number(event.target.value))}
+            value={String(reminderMinutes)}
+          >
+            {REMINDER_CHOICES.map((minutes) => (
+              <option key={minutes} value={String(minutes)}>
+                {minutes === 0 ? 'No reminder' : pluralise(minutes, 'minute')}
+              </option>
+            ))}
+          </SelectWithValue>
+        </div>
 
-      <div className="prl-field">
-        <label className="prl-field__label" htmlFor="prl-session-reminder">
-          Remind me after
-        </label>
-        <SelectWithValue
-          id="prl-session-reminder"
-          selectRef={reminderRef}
-          onChange={(event) => chooseReminder(Number(event.target.value))}
-          value={String(reminderMinutes)}
-        >
-          {REMINDER_CHOICES.map((minutes) => (
-            <option key={minutes} value={String(minutes)}>
-              {minutes === 0 ? 'No reminder' : pluralise(minutes, 'minute')}
-            </option>
-          ))}
-        </SelectWithValue>
+        <Button onClick={hide} size="sm" variant="ghost">
+          Hide this
+        </Button>
       </div>
 
       {/* Mounted empty. The first reminder is at least fifteen minutes later, so it is announced. */}
@@ -120,27 +125,19 @@ export function SessionDuration(): ReactElement | null {
             `${pluralise(reminderMinutes, 'minute')} is up. You can stop here at any time.`
           : ''}
       </p>
-
-      <p className="prl-btn-row">
-        {reminderDue ? (
-          <Button
-            onClick={() => {
-              // The button unmounts on this press. The interval it restarted is the nearest thing left.
-              reminderRef.current?.focus();
-              acknowledge();
-            }}
-            size="sm"
-            variant="ghost"
-          >
-            {`Remind me again in ${pluralise(reminderMinutes, 'minute')}`}
-          </Button>
-        ) : null}
-        <Button onClick={hide} size="sm" variant="ghost">
-          Hide this
+      {reminderDue ? (
+        <Button
+          onClick={() => {
+            // The button unmounts on this press. The interval it restarted is the nearest thing left.
+            reminderRef.current?.focus();
+            acknowledge();
+          }}
+          size="sm"
+          variant="ghost"
+        >
+          {`Remind me again in ${pluralise(reminderMinutes, 'minute')}`}
         </Button>
-      </p>
-
-      <p className="prl-note">Counted in this tab only, never sent. A new tab shows it again.</p>
+      ) : null}
     </div>
   );
 }
