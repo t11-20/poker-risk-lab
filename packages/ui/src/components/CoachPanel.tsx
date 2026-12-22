@@ -762,7 +762,7 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
       {isSampled && halfWidth === null ? (
         <Callout tone="warning" title="This equity was sampled without an error bar">
           {intervalWasRefused
-            ? 'The figure below came from Monte Carlo sampling, and an interval did arrive with it — but it is wider than the whole range a probability can occupy, so it is not being shown. Read the figure as approximate: an error bar that cannot be true tells you nothing about how far from the truth the figure might be.'
+            ? 'The figure below came from Monte Carlo sampling. Its interval is not shown, because it is wider than 0% to 100%. Read the figure as approximate, by an unknown amount.'
             : 'The figure below came from Monte Carlo sampling, but no confidence interval was reported with it. Read it as approximate: a sampled number without an interval cannot tell you how far from the truth it might be.'}
         </Callout>
       ) : null}
