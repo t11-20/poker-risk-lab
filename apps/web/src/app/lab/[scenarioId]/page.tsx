@@ -14,7 +14,7 @@ import { LAB_SCENARIO_SUMMARIES } from '../../../fixtures/scenarios.ts';
 import { API_PATHS, apiGet, safeFetch } from '../../../lib/api.ts';
 import { labCompareHref } from '../../../lib/lab-compare-link.ts';
 import { difficultyLabel, topicLabel } from '../../../lib/lab-labels.ts';
-import { nextScenarioHref } from '../../../lib/lab-next.ts';
+import { lessonForTopic, nextScenarioHref } from '../../../lib/lab-next.ts';
 import {
   type FallbackCause,
   loadLabScenario,
@@ -168,8 +168,6 @@ export default async function ScenarioPage({
         <p className="prl-page-head__standfirst">{scenario.question}</p>
       </header>
 
-      <ScenarioSpotLinks scenarioId={scenario.id} />
-
       {choice.presentation === 'sampled' ? (
         <p className="prl-source-note prl-note">
           <span className="prl-label prl-label--accent">Bundled copy</span> This scenario could not be loaded
@@ -192,7 +190,11 @@ export default async function ScenarioPage({
         glossary={glossary}
         nextHref={await nextHrefAfter(scenario.id, choice.presentation)}
         compareHref={labCompareHref(scenario, choice.presentation)}
+        lesson={lessonForTopic(scenario.topic)}
       />
+
+      {/* After the stage, so a phone reader meets the choice before the editing tools. */}
+      <ScenarioSpotLinks scenarioId={scenario.id} />
 
       <nav className="prl-page-nav" aria-label="Scenario Lab">
         <a href="/lab">All scenarios</a>

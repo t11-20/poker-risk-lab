@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { formatUnits } from '@prl/ui/format';
 import { LAB_SCENARIO_ANALYSIS, LAB_SCENARIOS } from '../src/fixtures/scenarios.ts';
 import { judgeConsistency, type ScenarioAction } from '../src/lib/consistency.ts';
-import { verdictRuleSentence } from '../src/lib/verdict-rule.ts';
+import { fallsShort, verdictRuleSentence } from '../src/lib/verdict-rule.ts';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const ACTIONS: readonly ScenarioAction[] = ['fold', 'check', 'call', 'bet', 'raise'];
@@ -32,14 +32,17 @@ describe('the verdict says what it judged', () => {
     assert.ok(JUDGED.length >= 15, `only ${JUDGED.length} judged; a sweep of nothing is not a pass`);
   });
 
-  it('names folding as the benchmark, and the allowance, in short sentences for every priced action', () => {
+  it('names folding as the benchmark, and the allowance where it applies, in short sentences', () => {
     for (const { id, action, judgement } of JUDGED) {
       const sentence = verdictRuleSentence(judgement, action);
       assert.ok(sentence !== null, `${id}: a priced action has no sentence`);
       assert.match(sentence, /fold/u, `${id}: the sentence does not say it is measured against folding`);
-      assert.ok(
-        sentence.includes(formatUnits(judgement.toleranceUnits)),
-        `${id}: no allowance in "${sentence}"`,
+      // Phrased, because a reading such as "Raise to 20 units" can print the allowance's figure too.
+      const allowance = formatUnits(judgement.toleranceUnits);
+      assert.equal(
+        sentence.includes(`up to ${allowance} short`) || sentence.includes(`by more than ${allowance}`),
+        fallsShort(judgement),
+        `${id}: the allowance is named exactly when the action falls short, in "${sentence}"`,
       );
       for (const part of sentence.split(/(?<=[.?]) /u)) {
         const words = part.split(/\s+/u).length;
@@ -60,12 +63,9 @@ describe('the verdict says what it judged', () => {
     );
     assert.ok(found !== undefined, 'no shipped spot reproduces the audit’s case; check before deleting this');
     const sentence = verdictRuleSentence(found.judgement, found.action) ?? '';
-    // The allowance is for falling short, so "ahead" beside "within the allowance" needs the rule said.
-    assert.match(
-      sentence,
-      /is \w+ worth at least as much as folding\? Folding is worth 0\. \w+ counts as consistent if it falls up to/u,
-      sentence,
-    );
+    // The allowance is for falling short, so an action ahead of folding is told the rule without it.
+    assert.match(sentence, /is \w+ worth at least as much as folding\? Folding is worth 0\./u, sentence);
+    assert.doesNotMatch(sentence, /falls up to/u, sentence);
     // The reading is not the bar.
     assert.match(
       sentence,

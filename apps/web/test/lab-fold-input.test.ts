@@ -124,7 +124,7 @@ describe('the fold-frequency control', () => {
 
   it('is in the reveal, as a labelled native range whose value is announced', () => {
     const stage = readFileSync(new URL('../src/components/ScenarioStage.tsx', import.meta.url), 'utf8');
-    assert.match(stage, /<FoldEquityControl report=\{analysis\} \/>/u);
+    assert.match(stage, /<FoldEquityControl report=\{analysis\} index=\{8\} \/>/u);
     const control = readFileSync(new URL('../src/components/FoldEquityControl.tsx', import.meta.url), 'utf8');
     assert.match(control, /<label className="prl-fold-input__label" htmlFor=\{sliderId\}>/u);
     assert.match(control, /type="range"/u);
