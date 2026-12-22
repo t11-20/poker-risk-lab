@@ -203,6 +203,8 @@ page/apps/web/src/lib/deck-proof.ts	211	0
 page/apps/web/src/lib/fold-equity-lab.ts	72	0
 page/apps/web/src/lib/hand-ending.ts	154	0
 page/apps/web/src/lib/hand-history-caption.ts	10	0
+page/apps/web/src/lib/hand-name.ts	8	0
+page/apps/web/src/lib/hand-story.ts	77	0
 page/apps/web/src/lib/hole-card-entitlement.ts	49	1
 page/apps/web/src/lib/home-spot.ts	7	0
 page/apps/web/src/lib/lab-labels.ts	1	0
@@ -220,7 +222,7 @@ page/apps/web/src/lib/post-hand-labels.ts	34	0
 page/apps/web/src/lib/quiz-attempts.ts	88	0
 page/apps/web/src/lib/quiz-tolerance.ts	15	0
 page/apps/web/src/lib/quiz-verdict.ts	36	0
-page/apps/web/src/lib/record-data.ts	121	0
+page/apps/web/src/lib/record-data.ts	111	0
 page/apps/web/src/lib/replay-steps.ts	58	0
 page/apps/web/src/lib/review-fetch.ts	27	0
 page/apps/web/src/lib/review-titles.ts	27	0
@@ -255,6 +257,7 @@ page/packages/ui/src/components/CoachJumpBar.tsx	4	0
 page/packages/ui/src/components/CoachPanel.tsx	976	5
 page/packages/ui/src/components/EquityBar.tsx	4	0
 page/packages/ui/src/components/HandGlance.tsx	4	0
+page/packages/ui/src/components/HandRankings.tsx	6	0
 page/packages/ui/src/components/Metric.tsx	2	0
 page/packages/ui/src/components/PlayingCard.tsx	4	0
 page/packages/ui/src/components/PokerTable.tsx	40	0
@@ -267,6 +270,7 @@ page/packages/ui/src/components/TurnTimer.tsx	4	0
 page/packages/ui/src/components/UncertaintyNote.tsx	98	0
 page/packages/ui/src/components/UnitsBadge.tsx	41	0
 page/packages/ui/src/format.ts	117	0
+page/packages/ui/src/hand-rankings.ts	73	0
 page/packages/ui/src/motion/reduced-motion.ts	2	0
 page/packages/ui/src/narrow-text.ts	2	0
 page/packages/ui/src/net-words.ts	4	0

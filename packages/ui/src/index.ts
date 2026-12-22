@@ -62,6 +62,7 @@ export { CoachPanel, type CoachPanelProps } from './components/CoachPanel.tsx';
 export { EquityBar, type EquityBarPlayer, type EquityBarProps } from './components/EquityBar.tsx';
 export { Formula, FormulaExpression, type FormulaProps } from './components/Formula.tsx';
 export { HandGlance, type HandGlanceProps } from './components/HandGlance.tsx';
+export { HandRankings, type HandRankingsProps } from './components/HandRankings.tsx';
 export {
   Metric,
   type MetricDelta,

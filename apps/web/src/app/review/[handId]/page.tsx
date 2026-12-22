@@ -14,6 +14,7 @@ import { handReviewFixture } from '../../../fixtures/review.ts';
 import { API_PATHS, apiGet, EXPENSIVE_READ_TIMEOUT_MS, safeFetch } from '../../../lib/api.ts';
 import { endingChipFor } from '../../../lib/hand-ending.ts';
 import { buildHandReplay } from '../../../lib/hand-replay.ts';
+import { handStory } from '../../../lib/hand-story.ts';
 import { formatTimestamp } from '../../../lib/lab-labels.ts';
 import { legendHandReviewHref, legendsCanCompare } from '../../../lib/legend-links.ts';
 import { decisionCount, ownDecisionCount } from '../../../lib/replay-steps.ts';
@@ -165,6 +166,7 @@ export default async function HandReviewPage({
   const replay = buildHandReplay(review);
   const net = review.hand.heroNet;
   const ending = endingChipFor(review.hand);
+  const story = handStory(review, replay.viewerSeat);
   const actions = pluralise(decisionCount(replay), 'action');
 
   return (
@@ -179,6 +181,7 @@ export default async function HandReviewPage({
           {data.state === 'sampled' ? ' · Sample hand' : null}
         </p>
         <h1 className="prl-display-2 prl-page-head__title">{`Hand ${review.hand.handNumber}`}</h1>
+        {story === null ? null : <p className="prl-replay-head__story">{story}</p>}
         <ul className="prl-review-summary">
           <li>
             <span className="prl-label">Pot</span>

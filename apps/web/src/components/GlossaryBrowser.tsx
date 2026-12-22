@@ -150,7 +150,7 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
             ref={search}
             type="search"
             value={query}
-            placeholder="equity, alpha, SPR…"
+            placeholder="blind, flop, odds…"
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
