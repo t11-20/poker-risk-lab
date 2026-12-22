@@ -1,11 +1,11 @@
 'use client';
 
 /**
- * One scenario, staged: the assumptions, the situation, the decision, then the analysis.
+ * One scenario, staged: the situation, the decision, the assumptions, then the analysis.
  *
- * The assumptions come before the decision, never collapsed. That position is a product requirement.
- * There is no score and no "correct". The reveal shows the chosen action's EV, the benchmark and the
- * tolerance from `judgeConsistency`, so the reader can check and dispute the comparison.
+ * The assumptions are always open on the page, never collapsed (guardrail 3). They follow the buttons
+ * so a phone reader reaches the choice first. There is no score and no "correct". The reveal opens
+ * with the result in words, then the reasoning, then the figures from `judgeConsistency`.
  *
  * Committing posts to `POST /content/scenarios/:id/attempt` from the browser, which holds the CSRF
  * token, and the panel shows the server's `consistentWithAnalysis`, the verdict that was recorded.
@@ -51,7 +51,7 @@ import {
 } from '../lib/consistency.ts';
 import { writeToken } from '../lib/guest-session.ts';
 import { decidedView } from '../lib/scenario-view.ts';
-import { verdictRuleSentence } from '../lib/verdict-rule.ts';
+import { fallsShort, resultSentence, verdictRuleSentence } from '../lib/verdict-rule.ts';
 import { FoldEquityControl } from './FoldEquityControl.tsx';
 import { GlossaryMeaning } from './GlossaryMeaning.tsx';
 
@@ -71,6 +71,8 @@ export interface ScenarioStageProps {
   readonly nextHref: string | null;
   /** Absent when the comparison could not price this spot as the Lab shows it. */
   readonly compareHref?: string | undefined;
+  /** The lesson on this scenario's topic, or null when no lesson teaches it. */
+  readonly lesson?: { readonly href: string; readonly title: string } | null | undefined;
 }
 
 interface Committed {
@@ -142,13 +144,16 @@ function BenchmarkRows({
           </dd>
         )}
       </div>
-      <div className="prl-stage__ev-row">
-        <dt className="prl-label">Allowance</dt>
-        <dd className="prl-stage__ev-value">
-          <span className="prl-stage__ev-words">{`${within ? 'within' : 'outside'} the allowance of`}</span>{' '}
-          {formatUnits(judgement.toleranceUnits)}
-        </dd>
-      </div>
+      {/* Only for a choice behind its benchmark: "within the allowance" after a gain reads as a slight. */}
+      {fallsShort(judgement) ? (
+        <div className="prl-stage__ev-row">
+          <dt className="prl-label">Allowance</dt>
+          <dd className="prl-stage__ev-value">
+            <span className="prl-stage__ev-words">{`${within ? 'within' : 'outside'} the allowance of`}</span>{' '}
+            {formatUnits(judgement.toleranceUnits)}
+          </dd>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -181,8 +186,8 @@ function VerdictRule(props: {
   return rule === null ? null : <p className="prl-prose prl-stage__verdict-rule">{rule}</p>;
 }
 
-/** The chip beside the three numbers behind it, so the verdict is an argument the reader can check. */
-export function Verdict({
+/** The chip and what was recorded, under the result sentence. */
+function VerdictChip({
   judgement,
   action,
   server,
@@ -197,9 +202,9 @@ export function Verdict({
     <>
       <div className="prl-stage__verdict">
         {/*
-          Three states. An unpriced size or action gets an `info` chip, because the Coach prices
-          discrete rungs and had no opinion about it. Not a caution, because the learner made no mistake.
-        */}
+        Three states. An unpriced size or action gets an `info` chip, because the Coach prices
+        discrete rungs and had no opinion about it. Not a caution, because the learner made no mistake.
+      */}
         {judgement.pricing !== 'priced' ? (
           <Chip tone="info" glyph="?">
             {unpricedChip(judgement)}
@@ -222,13 +227,24 @@ export function Verdict({
         </span>
       </div>
 
-      <VerdictRule judgement={judgement} action={action} />
-
-      {/* Points at the priced sizes. Only a typed or dragged total reaches this. */}
+      {/* Beside the "did not price that size" chip, the next step. Only a typed or dragged total reaches this. */}
       {judgement.nearestPriced === null ? null : (
         <p className="prl-note">{nearestPricedSentence(action, judgement.nearestPriced, formatUnits)}</p>
       )}
+    </>
+  );
+}
 
+/** The figures the verdict follows from, then the rule, so the reader can check and dispute it. */
+export function Verdict({
+  judgement,
+  action,
+}: {
+  readonly judgement: Consistency;
+  readonly action: ScenarioAction;
+}): ReactElement {
+  return (
+    <>
       <dl className="prl-stage__ev">
         <div className="prl-stage__ev-row">
           <dt className="prl-label">Your action is worth</dt>
@@ -259,6 +275,8 @@ export function Verdict({
         */}
         <BenchmarkRows judgement={judgement} action={action} />
       </dl>
+
+      <VerdictRule judgement={judgement} action={action} />
     </>
   );
 }
@@ -277,9 +295,46 @@ function GlossaryRow({ entry }: { readonly entry: GlossaryEntry }): ReactElement
   );
 }
 
+/** One line each: the lesson behind the spot, the comparison, then the next scenario. */
+function Onward({
+  lesson,
+  compareHref,
+  nextHref,
+}: Pick<ScenarioStageProps, 'lesson' | 'compareHref' | 'nextHref'>): ReactElement {
+  return (
+    <div className="prl-stage__onward">
+      {lesson === undefined || lesson === null ? null : (
+        <a className="prl-btn prl-btn--secondary" href={lesson.href}>
+          {`Lesson: ${lesson.title}`}
+        </a>
+      )}
+      {compareHref === undefined ? null : (
+        <a className="prl-btn prl-btn--secondary" href={compareHref}>
+          Compare this spot against the AI profiles
+        </a>
+      )}
+      {nextHref === null ? null : (
+        <a className="prl-btn prl-btn--primary" href={nextHref}>
+          Next scenario
+        </a>
+      )}
+    </div>
+  );
+}
+
 export function ScenarioStage(props: ScenarioStageProps): ReactElement {
-  const { scenario, analysis, bigBlind, view, legalActions, seatNames, glossary, nextHref, compareHref } =
-    props;
+  const {
+    scenario,
+    analysis,
+    bigBlind,
+    view,
+    legalActions,
+    seatNames,
+    glossary,
+    nextHref,
+    compareHref,
+    lesson,
+  } = props;
   const [committed, setCommitted] = useState<Committed | null>(null);
   const [server, setServer] = useState<ServerVerdict>({ state: 'pending' });
   const revealRef = useRef<HTMLDivElement>(null);
@@ -366,24 +421,17 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
           bigBlind,
           scenario.actionsSetAside,
         );
+  const result =
+    judgement === null || committed === null
+      ? null
+      : resultSentence(judgement, committed.action, analysis, scenario.actionsSetAside);
 
   return (
     <div className="prl-stage">
-      {/* 1. The assumptions. Before the decision, unconditionally, never collapsed. */}
-      <Panel title="What this analysis assumes" eyebrow="Read first" index={1} tone="inset" headingLevel={2}>
-        <div className="prl-stage__assumptions">
-          <AssumptionList
-            items={scenario.assumptions}
-            headingLevel={3}
-            intro="Every number below rests on these. Change one and the numbers change."
-          />
-        </div>
-      </Panel>
-
-      {/* 2 and 3 share a block, so a wide stage can set the decision beside the table it prices. */}
+      {/* 1 and 2 share a block, so a wide stage can set the decision beside the table it prices. */}
       <div className="prl-stage__spot">
-        {/* 2. The situation. The question and title are already the page's standfirst and heading. */}
-        <Panel title="The situation" eyebrow="Scenario" index={2} headingLevel={2}>
+        {/* 1. The situation. The question and title are already the page's standfirst and heading. */}
+        <Panel title="The situation" eyebrow="Scenario" index={1} headingLevel={2}>
           <p className="prl-note">{scenario.facingAction}</p>
           <PokerTable
             view={committed === null ? view : decidedView(view)}
@@ -395,15 +443,11 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
           </p>
         </Panel>
 
-        {/* 3. The decision. */}
-        <Panel title="Your decision" eyebrow="Decide" index={3} headingLevel={2} id={decisionId}>
+        {/* 2. The decision. */}
+        <Panel title="Your decision" eyebrow="Decide" index={2} headingLevel={2} id={decisionId}>
           {committed === null ? (
             <>
-              <p className="prl-prose">
-                {scenario.question} Choose first, then read the analysis. Nothing is scored, and there is no
-                total or streak. Once you decide, and if this browser has a guest session, your record lists
-                this scenario as attempted.
-              </p>
+              <p className="prl-prose">Choose first, then read the analysis. Nothing is scored.</p>
               <ActionBar
                 legalActions={legalActions}
                 onAct={(action) => setCommitted(toCommitted(action))}
@@ -440,6 +484,17 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
         </Panel>
       </div>
 
+      {/* 3. The assumptions. Open on the page, never collapsed, and above every figure they move. */}
+      <Panel title="What this analysis assumes" eyebrow="Assumptions" index={3} tone="inset" headingLevel={2}>
+        <div className="prl-stage__assumptions">
+          <AssumptionList
+            items={scenario.assumptions}
+            headingLevel={3}
+            intro="Every number below rests on these. Change one and the numbers change."
+          />
+        </div>
+      </Panel>
+
       {/* 4. The reveal. */}
       {committed === null || judgement === null ? null : (
         /*
@@ -457,32 +512,12 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
             {`The analysis for ${scenario.title} is now shown below your decision.`}
           </div>
 
-          <Panel
-            title="How your action compares with the analysis"
-            eyebrow="Consistency"
-            index={4}
-            headingLevel={2}
-          >
-            <Verdict judgement={judgement} action={committed.action} server={server} />
-
-            <Callout tone="note" title="This is a comparison, not a mark">
-              {foldAssumptionSentence(analysis)}
-              {/* Only when a row was written, which `recorded` says. */}
-              {server.state === 'live' && server.recorded ? (
-                <>
-                  {' '}
-                  There is no score. Your record lists this scenario as attempted, with the action you chose.
-                  Where the analysis supports one action, it also keeps whether yours matched. Where it
-                  supports several, which is common, it records neither a match nor a miss.
-                </>
-              ) : null}
-            </Callout>
+          <Panel title="What your choice was worth" eyebrow="Result" index={4} headingLevel={2}>
+            {result === null ? null : <p className="prl-prose prl-stage__result">{result}</p>}
+            <VerdictChip judgement={judgement} action={committed.action} server={server} />
           </Panel>
 
-          {/* After the verdict, so the decision is judged first, and before the reasoning. */}
-          <FoldEquityControl report={analysis} />
-
-          <Panel title="The reasoning" eyebrow="Why" index={6} className="prl-stage__half" headingLevel={2}>
+          <Panel title="The reasoning" eyebrow="Why" index={5} className="prl-stage__half" headingLevel={2}>
             {scenario.reasoning.split('\n\n').map((paragraph) => (
               <p className="prl-prose" key={paragraph.slice(0, 48)}>
                 <CardText text={paragraph} />
@@ -493,7 +528,7 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
           <Panel
             title="Ways this spot is commonly misread"
             eyebrow="Mistakes"
-            index={7}
+            index={6}
             className="prl-stage__half"
             headingLevel={2}
           >
@@ -504,16 +539,35 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
             </ul>
           </Panel>
 
+          <Panel title="How the verdict works" eyebrow="Details" index={7} headingLevel={2}>
+            <Verdict judgement={judgement} action={committed.action} />
+
+            <Callout tone="note" title="This is a comparison, not a mark">
+              {foldAssumptionSentence(analysis)}
+              {/* Only when a row was written, which `recorded` says. */}
+              {server.state === 'live' && server.recorded ? (
+                <>
+                  {' '}
+                  There is no score. Your record keeps the action you chose. It notes whether yours matched
+                  only where the analysis supports one action.
+                </>
+              ) : null}
+            </Callout>
+          </Panel>
+
+          {/* Straight after the callout, whose sentence points at "the next panel". */}
+          <FoldEquityControl report={analysis} index={8} />
+
           <CoachPanel
             report={analysis}
             title="The analysis in full"
-            index={8}
+            index={9}
             eyebrow="Analysis"
             unnestOnPhone
           />
 
           {glossary.length === 0 ? null : (
-            <Panel title="Terms used here" eyebrow="Glossary" index={9} headingLevel={2}>
+            <Panel title="Terms used here" eyebrow="Glossary" index={10} headingLevel={2}>
               <dl className="prl-stage__glossary">
                 {glossary.map((entry) => (
                   <GlossaryRow key={entry.id} entry={entry} />
@@ -522,18 +576,7 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
             </Panel>
           )}
 
-          <div className="prl-stage__onward">
-            {compareHref === undefined ? null : (
-              <a className="prl-btn prl-btn--secondary" href={compareHref}>
-                Compare this spot against the AI profiles
-              </a>
-            )}
-            {nextHref === null ? null : (
-              <a className="prl-btn prl-btn--primary" href={nextHref}>
-                Next scenario
-              </a>
-            )}
-          </div>
+          <Onward lesson={lesson} compareHref={compareHref} nextHref={nextHref} />
         </section>
       )}
     </div>

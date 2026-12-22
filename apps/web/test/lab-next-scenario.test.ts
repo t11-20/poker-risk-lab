@@ -1,15 +1,20 @@
 /**
  * "Next scenario" must point somewhere for every scenario but the last. The page once looked the id
  * up in the six bundled fixtures, whose ids the API does not serve, so the button never rendered for
- * any of the 36 real scenarios.
+ * any of the 36 real scenarios. It walks the Lab index's level order (`lab-level-order.test.ts`).
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { content } from '@prl/content';
+import { DIFFICULTY_ORDER } from '../src/lib/lab-labels.ts';
 import { nextScenarioHref } from '../src/lib/lab-next.ts';
 
-const BUNDLED = content().scenarios.map((scenario) => scenario.id);
+const BUNDLED = DIFFICULTY_ORDER.flatMap((level) =>
+  content()
+    .scenarios.filter((scenario) => scenario.difficulty === level)
+    .map((scenario) => scenario.id),
+);
 
 describe('the next scenario', () => {
   it('reads a non-empty bundle', () => {
@@ -27,18 +32,30 @@ describe('the next scenario', () => {
   });
 
   it('follows the live list, in the order the Lab index shows it', () => {
-    const live = [{ id: 'c' }, { id: 'a' }, { id: 'b' }];
+    const live = [
+      { id: 'c', difficulty: 'core' },
+      { id: 'a', difficulty: 'core' },
+      { id: 'b', difficulty: 'core' },
+    ];
     assert.equal(nextScenarioHref('c', live), '/lab/a');
     assert.equal(nextScenarioHref('a', live), '/lab/b');
     assert.equal(nextScenarioHref('b', live), null, 'the last one has no next');
   });
 
   it('offers nothing rather than a guess for an id the list does not carry, or an empty list', () => {
-    assert.equal(nextScenarioHref('not-a-scenario', [{ id: 'a' }, { id: 'b' }]), null);
+    const two = [
+      { id: 'a', difficulty: 'intro' },
+      { id: 'b', difficulty: 'intro' },
+    ];
+    assert.equal(nextScenarioHref('not-a-scenario', two), null);
     assert.equal(nextScenarioHref('a', []), null);
   });
 
   it('escapes the id into the path', () => {
-    assert.equal(nextScenarioHref('a', [{ id: 'a' }, { id: 'b c' }]), '/lab/b%20c');
+    const spaced = [
+      { id: 'a', difficulty: 'intro' },
+      { id: 'b c', difficulty: 'intro' },
+    ];
+    assert.equal(nextScenarioHref('a', spaced), '/lab/b%20c');
   });
 });

@@ -15,6 +15,7 @@ page/apps/web/src/lib/deck-proof.ts	211	0	Names the button the shown hands are p
 page/apps/web/src/lib/learn-calculations.ts	838	6	A clean card wins at least 9 in 10, not every time
 page/apps/web/src/lib/learn-data.ts	100	0	A 429 serves the bundled copy, so each notice has a busy twin that says to reload
 page/apps/web/src/lib/legends-data.ts	280	0	A 429 serves the bundled samples, so each notice has a busy twin that says to reload
+page/apps/web/src/lib/verdict-rule.ts	148	0	The Lab's plain result sentence; ScenarioStage and the Lab index fell by 53 words
 page/packages/ui/src/components/CoachPanel.tsx	976	5	A dirty card after which you lead says a hand can beat or tie you, not that the river takes the pot
 page/packages/ui/src/tips.ts	307	0	The tip names the figure by its label, not as break-even equity
 profile/foundational-reader	185	0	Says a slightly bigger bet still means a stronger hand, as it measures

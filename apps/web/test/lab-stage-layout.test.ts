@@ -219,9 +219,10 @@ describe('the decision reveal', () => {
     assert.equal(declarationsOf(wide, '.prl-stage__reveal > .prl-stage__half').get('align-self'), 'stretch');
   });
 
-  it('numbers the analysis between Mistakes and Glossary', () => {
-    assert.match(stageSource, /<CoachPanel\s+[^>]*index=\{8\}\s+eyebrow="Analysis"/u);
-    assert.match(stageSource, /<Panel [^>]*eyebrow="Glossary" index=\{9\}/u);
+  it('numbers the analysis between the fold input and Glossary', () => {
+    assert.match(stageSource, /<FoldEquityControl report=\{analysis\} index=\{8\} \/>/u);
+    assert.match(stageSource, /<CoachPanel\s+[^>]*index=\{9\}\s+eyebrow="Analysis"/u);
+    assert.match(stageSource, /<Panel [^>]*eyebrow="Glossary" index=\{10\}/u);
   });
 
   it('keeps the numbered Coach heading at the other Lab panels’ title size', () => {

@@ -103,14 +103,19 @@ describe('the table and the decision on screen together', () => {
     assert.doesNotMatch(glance[1] ?? '', /none dealt yet/u, 'a turn scenario restates its board');
   });
 
-  it('puts the situation and the decision in one block of their own', async () => {
+  it('puts the situation and the decision in one block, with the assumptions open after it', async () => {
     const id = 'fl-same-cards-on-the-button';
     const html = await renderScenario(id, liveAnswer(id));
-    const spot = /<div class="prl-stage__spot">([\s\S]*)<\/div><\/div><nav/u.exec(html)?.[1] ?? '';
-    const headings = [...spot.matchAll(/<h2 class="prl-panel__title">([^<]+)<\/h2>/gu)].map(
+    const stage = html.slice(html.indexOf('<div class="prl-stage">'));
+    const headings = [...stage.matchAll(/<h2 class="prl-panel__title">([^<]+)<\/h2>/gu)].map(
       ([, text]) => text,
     );
-    assert.deepEqual(headings, ['The situation', 'Your decision']);
+    assert.deepEqual(headings, ['The situation', 'Your decision', 'What this analysis assumes']);
+    assert.ok(stage.startsWith('<div class="prl-stage"><div class="prl-stage__spot">'), 'no shared block');
+    const assumptions = stage.slice(stage.indexOf('What this analysis assumes'));
+    const panel = assumptions.slice(0, assumptions.indexOf('</section>'));
+    assert.match(panel, /<li/u, 'the assumptions panel lists nothing');
+    assert.doesNotMatch(panel, /<details/u, 'the assumptions are behind no control');
   });
 
   it('sets the decision beside the table only where the table keeps its landscape oval', () => {

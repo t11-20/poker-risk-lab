@@ -128,7 +128,7 @@ page/apps/web/src/app/checks/page.tsx	55	1
 page/apps/web/src/app/error.tsx	48	0
 page/apps/web/src/app/global-error.tsx	94	0
 page/apps/web/src/app/lab/[scenarioId]/page.tsx	154	0
-page/apps/web/src/app/lab/page.tsx	139	0
+page/apps/web/src/app/lab/page.tsx	130	0
 page/apps/web/src/app/lab/spots/edit/page.tsx	55	0
 page/apps/web/src/app/lab/spots/page.tsx	55	0
 page/apps/web/src/app/layout.tsx	43	0
@@ -180,7 +180,7 @@ page/apps/web/src/components/ProfileDisclaimers.tsx	92	2
 page/apps/web/src/components/QuizRunner.tsx	254	0
 page/apps/web/src/components/ScenarioFilters.tsx	10	0
 page/apps/web/src/components/ScenarioSpotLinks.tsx	44	0
-page/apps/web/src/components/ScenarioStage.tsx	385	0
+page/apps/web/src/components/ScenarioStage.tsx	341	0
 page/apps/web/src/components/SessionDuration.tsx	49	0
 page/apps/web/src/components/SiteFooter.tsx	118	1
 page/apps/web/src/components/SiteHeader.tsx	34	0
@@ -196,7 +196,7 @@ page/apps/web/src/lib/api.ts	5	0
 page/apps/web/src/lib/checks.ts	238	0
 page/apps/web/src/lib/coach-body.ts	119	0
 page/apps/web/src/lib/compare-scenario.ts	163	0
-page/apps/web/src/lib/consistency.ts	153	0
+page/apps/web/src/lib/consistency.ts	151	0
 page/apps/web/src/lib/csp.ts	35	0
 page/apps/web/src/lib/decision-pot-note.ts	38	0
 page/apps/web/src/lib/deck-proof.ts	211	0
@@ -243,7 +243,7 @@ page/apps/web/src/lib/theme.ts	11	0
 page/apps/web/src/lib/tips.ts	87	0
 page/apps/web/src/lib/tour.ts	115	0
 page/apps/web/src/lib/use-live-table.ts	409	1
-page/apps/web/src/lib/verdict-rule.ts	100	0
+page/apps/web/src/lib/verdict-rule.ts	148	0
 page/packages/ui/src/bet-sizing.ts	10	0
 page/packages/ui/src/card-picker.ts	29	0
 page/packages/ui/src/cards.ts	10	0

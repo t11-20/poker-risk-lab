@@ -307,8 +307,8 @@ describe('tap targets (Minor 1)', () => {
     );
     assert.match(floor, /min-block-size: var\(--prl-target-min\);/u);
     assert.match(floor, /display: inline-flex;/u);
-    assert.match(rule(labCss, '.prl-lab-start-link'), /min-block-size: var\(--prl-target-min\);/u);
-    assert.match(read('app', 'lab', 'page.tsx'), /className="prl-lab-start-link"/u);
+    assert.match(rule(labCss, '.prl-lab-shortcuts__link'), /min-block-size: var\(--prl-target-min\);/u);
+    assert.match(read('app', 'lab', 'page.tsx'), /className="prl-lab-shortcuts__link"/u);
   });
 
   it('does not touch links inside lesson prose', () => {
