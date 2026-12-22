@@ -452,7 +452,7 @@ describe('the documents are reachable, and are not in the numbered navigation', 
     // Two navigation landmarks with one name fail `landmark-unique`.
     const footer = read('components', 'SiteFooter.tsx');
     assert.match(footer, /aria-label="Sections"/u);
-    assert.match(footer, /aria-label="Documents"/u);
+    assert.match(footer, /aria-label="Documents and record"/u);
     const labels = [...footer.matchAll(/aria-label="([^"]+)"/gu)].map((match) => match[1]);
     assert.ok(labels.length >= 2);
     assert.equal(new Set(labels).size, labels.length, 'every landmark in the footer needs its own name');

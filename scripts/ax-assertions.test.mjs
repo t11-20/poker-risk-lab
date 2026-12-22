@@ -20,6 +20,7 @@ import {
   driveLiveHand,
   figureDefect,
   isBareName,
+  lessonGroupDefect,
   NUMERIC_VERDICT_OPENING,
   QUIZ_VERDICT_OPENING,
   SPEECH_PROBE,
@@ -286,8 +287,7 @@ const HEALTHY_LANDMARKS = [
   { role: 'navigation', name: 'Primary' },
   { role: 'main', name: '' },
   { role: 'contentinfo', name: 'About Poker Risk Lab' },
-  { role: 'navigation', name: 'Sections' },
-  { role: 'navigation', name: 'Documents' },
+  { role: 'navigation', name: 'Documents and record' },
 ];
 
 describe('NEGATIVE CONTROL — G3, the landmark inventory', () => {
@@ -309,7 +309,7 @@ describe('NEGATIVE CONTROL — G3, the landmark inventory', () => {
 
   it('fires on two navigation landmarks sharing a name', () => {
     const landmarks = HEALTHY_LANDMARKS.map((landmark) =>
-      landmark.name === 'Sections' ? { ...landmark, name: 'Primary' } : landmark,
+      landmark.name === 'Documents and record' ? { ...landmark, name: 'Primary' } : landmark,
     );
     const verdict = check.decide({ landmarks });
     assert.equal(verdict.ok, false);
@@ -696,6 +696,7 @@ describe('NEGATIVE CONTROL — 4.2, a filtered count nobody is told', () => {
     summary: 'Showing all 36 scenarios.',
     narrowed: {
       chosen: { select: 'prl-filter-difficulty', value: 'advanced', declared: 14 },
+      filters: { wasOpen: false, shown: 3 },
       submitted: true,
       title: 'Scenario Lab — 14 of 36 scenarios — Poker Risk Lab',
       summary: 'Showing 14 of 36 scenarios.',
@@ -705,6 +706,7 @@ describe('NEGATIVE CONTROL — 4.2, a filtered count nobody is told', () => {
     },
     emptied: {
       chosen: { select: 'prl-filter-street', value: 'turn', declared: 0 },
+      filters: { wasOpen: true, shown: 3 },
       submitted: true,
       title: 'Scenario Lab — 0 of 36 scenarios — Poker Risk Lab',
       summary: 'Showing 0 of 36 scenarios.',
@@ -713,6 +715,23 @@ describe('NEGATIVE CONTROL — 4.2, a filtered count nobody is told', () => {
       regionMutations: 0,
     },
   };
+
+  it('fires when the filters have no disclosure, or a press on it shows no selects', () => {
+    for (const filters of [null, { wasOpen: false, shown: 0 }]) {
+      const verdict = check.decide({ ...healthy, narrowed: { ...healthy.narrowed, filters } });
+      assert.equal(verdict.ok, false);
+      assert.match(verdict.detail, /no reader could reach the filters/u);
+    }
+  });
+
+  it('fires when a filtered page opens with its filters hidden', () => {
+    const verdict = check.decide({
+      ...healthy,
+      emptied: { ...healthy.emptied, filters: { wasOpen: false, shown: 3 } },
+    });
+    assert.equal(verdict.ok, false);
+    assert.match(verdict.detail, /loaded with the filters closed/u);
+  });
 
   it('passes a filtered view whose title carries the count the page shows', () => {
     assert.equal(check.decide(healthy).ok, true);
@@ -932,8 +951,8 @@ describe('NEGATIVE CONTROL — 2.9, a score at the end of a quiz', () => {
     main: `Pot odds ${ADVICE}${extra}`,
     regions: ['polite:'],
   });
-  const MATCHED = 'That matches the answer this lesson gives. The reasoning is below.';
-  const MISSED = 'That is not the answer this lesson gives. Nothing is deducted for it.';
+  const MATCHED = 'Yes. That is this lesson’s answer.';
+  const MISSED = 'Not quite. The lesson’s answer is marked. You can change yours.';
   const healthy = { runs: [run(true, 1, MATCHED), run(false, 0, MISSED)] };
 
   it('passes two runs whose review panel is the same however the question went', () => {
@@ -1983,6 +2002,60 @@ describe('figureDefect — a number a reader cannot place', () => {
   });
 });
 
+describe('lessonGroupDefect — a count a reader cannot place', () => {
+  const group = { title: 'Intro', titleHidden: false, meta: '7 lessons · 62 minutes', metaHidden: false };
+  const shipped = { ...group, titleFirst: true };
+
+  it('accepts a heading with its count and minutes in words, one lesson included', () => {
+    assert.equal(lessonGroupDefect(shipped), null);
+    assert.equal(lessonGroupDefect({ ...shipped, meta: '1 lesson · 1 minute' }), null);
+  });
+
+  it('refuses a group with no heading, or with its heading hidden', () => {
+    assert.match(lessonGroupDefect({ ...shipped, title: '' }), /no heading/u);
+    assert.match(lessonGroupDefect({ ...shipped, titleHidden: true }), /no heading/u);
+  });
+
+  it('refuses bare numbers, a missing line and a hidden one', () => {
+    for (const meta of [null, '', '7 · 62', '7 lessons', '62 minutes']) {
+      assert.match(lessonGroupDefect({ ...shipped, meta }), /"Intro" announces/u, String(meta));
+    }
+    assert.match(lessonGroupDefect({ ...shipped, metaHidden: true }), /hides its count/u);
+  });
+
+  it('refuses a count read before its heading', () => {
+    assert.match(lessonGroupDefect({ ...shipped, titleFirst: false }), /before its heading/u);
+  });
+});
+
+describe('NEGATIVE CONTROL — 1.6, the counts on the lessons index', () => {
+  const check = checkFor('J1.6');
+  const group = (title) => ({
+    title,
+    titleHidden: false,
+    meta: '6 lessons · 50 minutes',
+    metaHidden: false,
+    titleFirst: true,
+  });
+  const groups = ['Intro', 'Core', 'Advanced'].map(group);
+
+  it('passes three groups that each say their count and minutes', () => {
+    assert.equal(check.decide({ groups }).ok, true);
+  });
+
+  it('fires on a page with no groups, rather than passing a sweep of nothing [empty subject: per-check]', () => {
+    const verdict = check.decide({ groups: [] });
+    assert.equal(verdict.ok, false);
+    assert.match(verdict.detail, /only 0 group/u);
+  });
+
+  it('fires when one group announces a bare number', () => {
+    const verdict = check.decide({ groups: [...groups.slice(1), { ...groups[0], meta: '6' }] });
+    assert.equal(verdict.ok, false);
+    assert.match(verdict.detail, /1 of 3 group/u);
+  });
+});
+
 describe('SPEECH_PROBE', () => {
   it('is installed before the page runs and records both writes and mutations', () => {
     // Runs in Chrome, not here. This pins the probe's contract.
@@ -2066,7 +2139,7 @@ describe('the quiz verdict openings match what the app writes', () => {
   it('does not take a multiple-choice verdict for a numeric one, or the reverse', () => {
     const numeric = numericVerdictSentence({ yours: '3', computed: '4', tolerance: '0.5', matched: false });
     assert.doesNotMatch(numeric, QUIZ_VERDICT_OPENING);
-    assert.doesNotMatch('That matches the answer this lesson gives.' + tail, NUMERIC_VERDICT_OPENING);
+    assert.doesNotMatch('Yes. That is this lesson’s answer.' + tail, NUMERIC_VERDICT_OPENING);
   });
 });
 
@@ -2081,7 +2154,7 @@ describe('J2.5: selecting is not answering', () => {
       role: 'status',
       live: 'polite',
       text:
-        'That matches the answer this lesson gives. The reasoning is below. ' +
+        'Yes. That is this lesson’s answer. ' +
         'Kept on this browser’s guest record as a question you have answered.',
     },
     choiceVerdictCount: 1,
@@ -2094,7 +2167,7 @@ describe('J2.5: selecting is not answering', () => {
   it('fails when selecting an option already wrote a verdict', () => {
     const early = {
       ...answered,
-      verdictOnSelect: 'That is not the answer this lesson gives. Nothing is deducted.',
+      verdictOnSelect: 'Not quite. The lesson’s answer is marked. You can change yours.',
     };
     assert.ok(refuses(check, early));
     assert.match(check.decide(early).detail, /before "Check answer" was pressed/u);

@@ -72,6 +72,8 @@ const ROUTES = [
   '/play?state=decision',
   '/play?state=complete',
   '/lab',
+  // A filter is on, so the filter panel is open.
+  '/lab?difficulty=intro',
   '/lab/fl-same-cards-under-the-gun',
   '/lab/spots',
   '/lab/spots/edit?from=fl-same-cards-under-the-gun',
@@ -146,6 +148,8 @@ const LARGE_TEXT_PHONE_ROUTES = [
   '/play?state=decision',
   '/play?state=complete',
   '/lab',
+  // A filter is on, so the filter panel is open.
+  '/lab?difficulty=intro',
   '/lab/fl-same-cards-under-the-gun',
   '/lab/spots',
   '/lab/spots/edit?from=fl-same-cards-under-the-gun',
@@ -207,28 +211,28 @@ const MIN_TEXT_BOXES_PER_PAGE = 15;
 
 /**
  * Coverage floors per measurement asked for, about a third of the leanest slice measured: 62 routes,
- * light, 360px, 200% text averaged 141 blocks, 12.6 clip tests, 83 frames and 26.6 pairs. Words break
- * least at 100% text and 768px or wider: 1.05 judged a measurement there, against 10.5 in that slice.
+ * light, 360px, 200% text averaged 141 blocks, 83 frames and 26.6 pairs, and 26 routes 1.46 clip tests.
+ * Words break least at 100% text and 768px or wider: 1.05 judged a measurement there, against 10.5 in that slice.
  */
 const FLOOR_PER_MEASUREMENT = {
   textBoxes: 45,
   ownBox: 45,
-  clipTests: 4,
+  clipTests: 0.45,
   frameTests: 25,
   pairs: 8,
   breakTests: 0.35,
 };
 
 /**
- * About a third of each detector on the default run. Clip tests at 100% stay at 2,000: a third of that
- * pass is lower, and only `/` and two Legends routes produce any.
+ * About a third of each detector on the default run. Clip tests measured 380 and 152 on 2026-12-23, all
+ * from `/` and one Legends profile, after the `/legends` cards stopped drawing a chart each.
  */
 const DEFAULT_RUN_FLOORS = {
-  main: { textBoxes: 14225, ownBox: 14225, clipTests: 2000, frameTests: 10153, pairs: 12012, breakTests: 78 },
+  main: { textBoxes: 14225, ownBox: 14225, clipTests: 126, frameTests: 10153, pairs: 12012, breakTests: 78 },
   'large-text': {
     textBoxes: 5507,
     ownBox: 5507,
-    clipTests: 570,
+    clipTests: 50,
     frameTests: 3877,
     pairs: 2199,
     breakTests: 76,
@@ -469,10 +473,8 @@ const CONTROLS = [
     unhyphenated: true,
     expect: 'squeezed',
     what: 'a word that fits its box only hyphenated, measured with hyphenation off as the phone cell is',
-    // "foundations" is 88px at 16px and 176px at 32px, where "founda-" and "tions" fit 120px.
-    css:
-      '.prl-home__way:first-child .prl-home__way-link ' +
-      '{ inline-size: 120px; hyphens: auto; overflow-wrap: normal; }',
+    // "recommendation," is 114px at 14px and 227px at 28px, where its syllables fit 140px.
+    css: '.prl-home__guardrail { inline-size: 140px; hyphens: auto; overflow-wrap: normal; }',
   },
 ];
 
@@ -1532,6 +1534,7 @@ ${bold('pnpm run test:layout')} — the PAINTED TEXT of this app, in real Chrome
     The default run also checks document width at 300% text at 360px and 390px in light,
     on every painted-text route, bundled Lab scenario, lesson and Legends profile, plus comparison,
     the record page with no API, the hand-review chooser, and the sample replay.
+    A run that measures / also picks Fold on its hand and measures the answer that opens.
     A play decision or sampled replay sweep also checks the computed Coach corners at 1440px.
     Header cells compare signed-out geometry with scripts off and hydrated, check the hydrated
     offline header after a failed session read, and check hydrated 9,999, 99,999 and 999,999
@@ -2372,6 +2375,101 @@ async function checkLabCardRows(page, options, failures, controlResults) {
   }
 }
 
+/** The home hand's answer has no box until a choice, so no route sweep measures it. */
+export const HOME_ANSWER_CELLS = [
+  ...THEMES.flatMap((theme) => WIDTHS.map((width) => ({ theme, width, scale: 1 }))),
+  ...LARGE_TEXT.widths.map((width) => ({ theme: 'light', width, scale: LARGE_TEXT.scale })),
+  { theme: 'light', width: LARGE_TEXT.phoneWidth, scale: LARGE_TEXT.scale, unhyphenated: true },
+  ...SIDEWAYS.widths.map((width) => ({ theme: SIDEWAYS.theme, width, scale: SIDEWAYS.scale })),
+];
+
+/** The fold line, the heading, two sentences, two endings and the closing line. */
+const HOME_ANSWER_TEXT_BOXES = 7;
+
+/** Folds, because its line is the longer of the two. A reload can keep the last pick, so it is reset first. */
+export const PICK_HOME_FOLD = `(() => {
+  const answer = document.querySelector('.prl-spot__answer');
+  const radio = document.querySelector('.prl-spot__radio[value="fold"]');
+  if (answer === null || radio === null) return null;
+  for (const one of document.querySelectorAll('.prl-spot__radio')) one.checked = one.defaultChecked;
+  const before = answer.getClientRects().length;
+  radio.click();
+  return { before, after: answer.getClientRects().length };
+})()`;
+
+export function homeAnswerProblem(state) {
+  if (state === null) return 'the home page has no hand to answer';
+  if (state.before > 0) return 'the answer is painted before a choice';
+  return state.after > 0 ? null : 'picking Fold did not open the answer';
+}
+
+export function homeAnswerBoxes(boxes) {
+  return boxes.filter((box) =>
+    /\.prl-spot__(?:line|text|title)(?:$|\.)/u.test(box.sel.split(' > ').at(-1).trim()),
+  ).length;
+}
+
+async function openHomeAnswer(page, baseUrl, cell) {
+  await page.setTextScale(cell.scale);
+  await page.setWidth(cell.width);
+  await openPage(page, `${baseUrl}/`, cell.unhyphenated === true);
+  return homeAnswerProblem(await page.evaluate(PICK_HOME_FOLD));
+}
+
+async function auditHomeAnswer(page, options, findings, failures, controlResults) {
+  const { baseUrl } = options;
+  let measurements = 0;
+  for (const cell of options.controlsOnly ? [] : HOME_ANSWER_CELLS) {
+    const where = `home answer (${cell.theme}, ${cell.width}px, ${textSizeLabel(cell.scale)})`;
+    const problem = await openHomeAnswer(page, baseUrl, cell);
+    if (problem !== null) {
+      failures.push(`${where}: ${problem}`);
+      continue;
+    }
+    let found;
+    if (cell.scale === SIDEWAYS.scale) {
+      await prepareSideways(page, cell.width);
+      const overflow = await readSideways(page, '/');
+      found = overflow === null ? [] : [{ ...overflow, check: 'page', route: '/', ...cell }];
+    } else {
+      const { measurement, context } = await measure(page, '/', cell.theme, cell.width, cell.unhyphenated);
+      const seen = homeAnswerBoxes(measurement.boxes);
+      if (seen !== HOME_ANSWER_TEXT_BOXES) {
+        failures.push(`${where}: measured ${seen} text elements, expected ${HOME_ANSWER_TEXT_BOXES}`);
+      }
+      found = findTextDefects(measurement, context).findings;
+    }
+    for (const finding of found) findings.push(finding);
+    measurements += 1;
+    console.log(`  ${found.length === 0 ? green('ok  ') : red('FAIL')} ${where}`);
+  }
+  if (options.selfTest) {
+    const cell = { theme: 'dark', width: 1440, scale: 1 };
+    const problem = await openHomeAnswer(page, baseUrl, cell);
+    const squeezed = async () => {
+      const { measurement, context } = await measure(page, '/', cell.theme, cell.width);
+      return findTextDefects(measurement, context).findings.filter(
+        (finding) => finding.check === 'squeezed' && finding.sel.includes('prl-spot__ending'),
+      );
+    };
+    const before = problem === null ? await squeezed() : [];
+    await injectSheet(page, HOME_ANSWER_CONTROL);
+    const after = problem === null ? await squeezed() : [];
+    recordStateControl(controlResults, failures, {
+      id: 'home-answer-squeezed',
+      route: '/',
+      ...cell,
+      caught: before.length === 0 && after.length > 0,
+      detail: problem ?? `${before.length} squeezed ending(s) before, ${after.length} after`,
+    });
+  }
+  return measurements;
+}
+
+/** "kings." is 45px wide at 100% text. */
+export const HOME_ANSWER_CONTROL =
+  '.prl-spot__ending .prl-spot__text { inline-size: 2rem; overflow-wrap: normal; }';
+
 /** Six text elements: the title, three paragraphs and two controls. */
 const NOTICE_TEXT_BOXES = 6;
 
@@ -2506,7 +2604,7 @@ async function auditEntryNoticeLayout(page, options, findings, failures, control
 }
 
 /** The unnarrowed self-test run is the matrix CLAUDE.md counts. A narrower run records fewer on purpose. */
-export const FULL_RUN_NEGATIVE_CONTROLS = 34;
+export const FULL_RUN_NEGATIVE_CONTROLS = 35;
 
 export function fullRunControlCountFailure(options, count) {
   const whole =
@@ -3173,6 +3271,7 @@ async function main() {
   const controlResults = [];
   let compareMeasurements = 0;
   let noticeMeasurements = 0;
+  let answerMeasurements = 0;
   let headerCells = { checked: 0, skipped: 0, sessionRequests: 0 };
   const suppressed = {};
   const servers = [];
@@ -3233,6 +3332,13 @@ async function main() {
       } else {
         console.log(yellow('  skip Lab attempt status layout: this run does not measure /lab'));
       }
+      if (options.routes === null || options.routes.includes('/')) {
+        console.log(bold('\nHome hand, answered'));
+        answerMeasurements = await auditHomeAnswer(page, options, findings, failures, controlResults);
+        await page.setTextScale(passes[0].scale);
+      } else {
+        console.log(yellow('  skip home hand answer: this run does not measure /'));
+      }
       if (options.routes === null || options.routes.some((route) => route.split('?')[0] === COMPARE_ROUTE)) {
         const url = `${options.baseUrl}${COMPARE_ROUTE}`;
         if (!options.controlsOnly) compareMeasurements = await auditCompareFraming(page, url, failures);
@@ -3284,6 +3390,7 @@ async function main() {
   console.log(bold('\nSummary'));
   if (compareMeasurements > 0) console.log(`  Legends framing     ${compareMeasurements} measurements`);
   if (noticeMeasurements > 0) console.log(`  entry notice        ${noticeMeasurements} measurements`);
+  if (answerMeasurements > 0) console.log(`  home hand answer    ${answerMeasurements} measurements`);
   const skippedSideways = sidewaysSkipLine(options);
   if (skippedSideways !== null) console.log(yellow(`  ${skippedSideways}`));
   if (sideways !== null) {

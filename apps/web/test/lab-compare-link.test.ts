@@ -1,6 +1,6 @@
 /**
  * The Lab offers "Compare this spot" on every live scenario, hero's chips in this street included, and
- * never on a bundled copy served during an outage.
+ * never on a bundled copy served during an outage. The lesson on the scenario's topic is handed over too.
  */
 
 import assert from 'node:assert/strict';
@@ -11,6 +11,7 @@ import type { Scenario, ScenarioResponse } from '@prl/contracts';
 import type { ReactElement } from 'react';
 import { parseCompareTarget } from '../src/lib/compare-scenario.ts';
 import { COMPARE_SCENARIO_PARAM, labCompareHref } from '../src/lib/lab-compare-link.ts';
+import { lessonForTopic } from '../src/lib/lab-next.ts';
 import { importPage, json, outage, withStubbedFetch } from './page-render.ts';
 
 const { LAB_SCENARIOS, scenarioFixture } = await import('../src/fixtures/scenarios.ts');
@@ -100,6 +101,14 @@ describe('the Lab page hands the compare link to the stage', () => {
     assert.equal(props['compareHref'], '/legends/compare?scenario=rk-high-spr-same-top-pair');
   });
 
+  it('passes the lesson on the scenario’s topic, or null where no lesson teaches it', async () => {
+    const taught = await labStage('fl-flush-draw-counting-outs', byId('fl-flush-draw-counting-outs'));
+    assert.deepEqual(taught?.['lesson'], lessonForTopic('hand-reading-and-outs'));
+    assert.ok(taught?.['lesson'] !== null, 'premise: counting outs has a lesson');
+    const untaught = await labStage('rk-the-fold-that-feels-wrong', byId('rk-the-fold-that-feels-wrong'));
+    assert.equal(untaught?.['lesson'], null);
+  });
+
   it('passes none for the bundled copy it serves while the API is down', async () => {
     const props = await labStage('flop-flush-draw-price', null);
     assert.ok(props !== null, 'the page rendered no ScenarioStage, so the outage copy was not reached');
@@ -117,6 +126,11 @@ describe('the stage draws the compare link only when it is given one', () => {
       stage,
       /\{compareHref === undefined \? null : \(\s*<a className="prl-btn prl-btn--secondary" href=\{compareHref\}>/u,
       'the compare link is drawn whether or not the page passed one',
+    );
+    assert.match(
+      stage,
+      /\{lesson === undefined \|\| lesson === null \? null : \(\s*<a className="prl-btn prl-btn--secondary" href=\{lesson\.href\}>/u,
+      'the lesson link is drawn whether or not the page found one',
     );
   });
 });

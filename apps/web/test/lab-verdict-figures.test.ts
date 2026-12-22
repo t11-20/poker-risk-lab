@@ -13,15 +13,12 @@ import type { ReactElement } from 'react';
 import { declarationsOf } from '../../../packages/ui/test/support/css-math.ts';
 import { LAB_SCENARIO_ANALYSIS, LAB_SCENARIOS } from '../src/fixtures/scenarios.ts';
 import { type Consistency, judgeConsistency, type ScenarioAction } from '../src/lib/consistency.ts';
+import { fallsShort } from '../src/lib/verdict-rule.ts';
 import { coachInputFor } from './lab-coach-input.ts';
 import { importPage, markup } from './page-render.ts';
 
 const { Verdict } = await importPage<{
-  Verdict(props: {
-    judgement: Consistency;
-    action: ScenarioAction;
-    server: { state: 'pending' };
-  }): ReactElement;
+  Verdict(props: { judgement: Consistency; action: ScenarioAction }): ReactElement;
 }>('../src/components/ScenarioStage.tsx');
 
 const lab = readFileSync(new URL('../src/styles/lab.css', import.meta.url), 'utf8').replace(
@@ -107,7 +104,7 @@ function row(html: string, term: string): string | undefined {
 }
 
 it('names the chosen action’s worth, reading, benchmark, distance and allowance', () => {
-  const seen = { behind: 0, ahead: 0, level: 0, within: 0, outside: 0 };
+  const seen = { behind: 0, ahead: 0, level: 0, within: 0, outside: 0, moot: 0 };
   const signed = (ev: number): string => formatSignedUnits(ev, { decimals: 1 });
   for (const { label, judgement, action } of judgements) {
     const html = markup(createVerdict(judgement, action));
@@ -156,6 +153,13 @@ it('names the chosen action’s worth, reading, benchmark, distance and allowanc
       label,
     );
 
+    // The allowance is for falling short, so a choice level with or ahead of its benchmark has none.
+    if (!fallsShort(judgement)) {
+      assert.equal(kind === 'behind', false, `${label}: behind but no allowance`);
+      assert.equal(row(html, 'Allowance'), undefined, label);
+      seen.moot += 1;
+      continue;
+    }
     seen[within ? 'within' : 'outside'] += 1;
     assert.equal(
       row(html, 'Allowance'),
@@ -173,5 +177,5 @@ it('sets the words at body size beside a metric-size figure', () => {
 });
 
 function createVerdict(judgement: Consistency, action: ScenarioAction): ReactElement {
-  return Verdict({ judgement, action, server: { state: 'pending' } });
+  return Verdict({ judgement, action });
 }

@@ -79,10 +79,10 @@ interface ActionBarProps {
 }
 
 function actionRow(markup: string): string {
-  const start = markup.indexOf('<div class="prl-action-bar__actions">');
+  const start = markup.search(/<fieldset[^>]*class="prl-action-bar__actions"/u);
   assert.ok(start >= 0, `no action row rendered:\n${markup}`);
   let depth = 0;
-  const tags = /<\/?div\b[^>]*>/gu;
+  const tags = /<\/?fieldset\b[^>]*>/gu;
   tags.lastIndex = start;
   for (let match = tags.exec(markup); match !== null; match = tags.exec(markup)) {
     depth += match[0].startsWith('</') ? -1 : 1;
@@ -116,7 +116,7 @@ describe('the caret lands where it can be seen', () => {
 
   it('NEGATIVE CONTROL: the detector fails the old placement, after the row', () => {
     const old =
-      '<div class="prl-action-bar__actions"><button>Fold</button></div>' +
+      '<fieldset class="prl-action-bar__actions"><button>Fold</button></fieldset>' +
       '<p aria-label="Your decision is with the server" class="prl-action-bar__idle">Waiting</p>';
     assert.match(old, IN_FLIGHT);
     assert.doesNotMatch(actionRow(old), IN_FLIGHT);

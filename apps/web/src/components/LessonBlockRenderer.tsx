@@ -6,7 +6,7 @@
  */
 
 import type { GlossaryEntry, LessonBlock, LiveCalculation as LessonCalculationSpec } from '@prl/contracts';
-import { Callout, Chip, Formula, formatIndex, withKeys } from '@prl/ui';
+import { Callout, Formula, formatIndex, withKeys } from '@prl/ui';
 import Link from 'next/link';
 import type { ReactElement, ReactNode } from 'react';
 import { GlossaryTerm, type RelatedTerm } from '@/components/GlossaryTerm.tsx';
@@ -52,7 +52,6 @@ function digestOf(block: LessonBlock): string {
 interface KeyedBlock {
   readonly key: string;
   readonly block: LessonBlock;
-  readonly calculationIndex: number;
   readonly headingIndex: number;
   readonly blockIndex: number;
   readonly earlierOfKind: readonly LessonCalculationSpec[];
@@ -61,7 +60,6 @@ interface KeyedBlock {
 function keyBlocks(blocks: readonly LessonBlock[]): readonly KeyedBlock[] {
   const seen = new Map<string, number>();
   const out: KeyedBlock[] = [];
-  let calculations = 0;
   let headings = 0;
   const byKind = new Map<string, LessonCalculationSpec[]>();
 
@@ -71,7 +69,6 @@ function keyBlocks(blocks: readonly LessonBlock[]): readonly KeyedBlock[] {
     seen.set(digest, count + 1);
     let earlierOfKind: readonly LessonCalculationSpec[] = [];
     if (block.kind === 'liveCalculation') {
-      calculations += 1;
       const seenOfKind = byKind.get(block.calculation.kind) ?? [];
       earlierOfKind = [...seenOfKind];
       byKind.set(block.calculation.kind, [...seenOfKind, block.calculation]);
@@ -80,7 +77,6 @@ function keyBlocks(blocks: readonly LessonBlock[]): readonly KeyedBlock[] {
     out.push({
       key: `${digest}#${count}`,
       block,
-      calculationIndex: calculations,
       headingIndex: headings,
       blockIndex,
       earlierOfKind,
@@ -234,7 +230,6 @@ export function LessonBlockRenderer(props: LessonBlockRendererProps): ReactEleme
               caption={block.caption}
               {...(block.title === undefined ? {} : { title: block.title })}
               earlier={keyed.earlierOfKind}
-              index={keyed.calculationIndex}
               headingLevel={keyed.headingIndex === 0 ? 2 : 3}
             />
           );
@@ -244,14 +239,8 @@ export function LessonBlockRenderer(props: LessonBlockRendererProps): ReactEleme
           <div className="prl-learn-scenario" key={key}>
             <span className="prl-label prl-learn-scenario__eyebrow">Try it in the Scenario Lab</span>
             <p className="prl-learn-scenario__prompt">{block.prompt}</p>
-            <p className="prl-learn-scenario__note">
-              Change the spot in the Lab and watch the numbers move. Nothing there is scored.
-            </p>
             <Link className="prl-btn prl-btn--secondary prl-btn--sm" href={`/lab/${block.scenarioId}`}>
               Open the scenario
-              <Chip className="prl-learn-scenario__id" mono>
-                {block.scenarioId}
-              </Chip>
             </Link>
           </div>
         );

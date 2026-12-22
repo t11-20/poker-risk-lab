@@ -242,6 +242,16 @@ describe('a hand with a dead small blind is reviewed, not silently skipped', () 
     assert.equal(hand.actions[0]?.pot_after, 20, 'seat 0 called the big blind into a pot of 10');
   });
 
+  it('sends what each seat posted, and nothing when the log does not match the blinds', () => {
+    const hand = dealt();
+    assert.deepEqual(
+      reviewAs(hand, 0).forcedBets?.filter((bet) => bet.amount > 0),
+      [{ seat: 3, amount: BIG_BLIND }],
+    );
+    const actions = hand.actions.map((row) => ({ ...row, pot_after: row.pot_after + 1 }));
+    assert.equal(reviewAs({ ...hand, actions }, 0).forcedBets, undefined);
+  });
+
   it('gives the opener a real analysis of the pot and price they actually faced', () => {
     const hand = dealt();
     const skipped: SkippedAnalysis[] = [];

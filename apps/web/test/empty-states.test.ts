@@ -110,11 +110,9 @@ describe('the two empty states are empty states', () => {
     assert.match(css, /\.prl-empty > h2 \{[^}]*margin: 0;/u);
   });
 
-  it('keeps a gap between the record empty state and the panel after it', () => {
+  it('keeps a gap between the record empty state, or its warning, and "Your data" after it', () => {
     const css = read(WEB, 'src', 'styles', 'page.css');
-    assert.match(css, /\.prl-record > \.prl-empty \+ \.prl-panel\s*\{/u);
-    // The warning callout is still a callout, so its gap has to stay too.
-    assert.match(css, /\.prl-record > \.prl-callout \+ \.prl-panel/u);
+    assert.match(css, /\.prl-record__data \{[^}]*margin-block-start: var\(--prl-space-11\);/u);
   });
 });
 

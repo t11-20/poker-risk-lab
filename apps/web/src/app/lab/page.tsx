@@ -5,7 +5,7 @@
  */
 
 import type { ScenarioListResponse, ScenarioSummary } from '@prl/contracts';
-import { Chip, formatIndex, Reveal } from '@prl/ui';
+import { formatIndex, Reveal } from '@prl/ui';
 import type { Metadata } from 'next';
 import { cache, type ReactElement } from 'react';
 import {
@@ -18,12 +18,11 @@ import { API_PATHS, apiGet } from '../../lib/api.ts';
 import {
   anyCountFor,
   FILTER_ANY,
-  LAB_RESULTS_ID,
   type LabSelection,
   matchesSelection,
   optionsFor,
 } from '../../lib/lab-filters.ts';
-import { difficultyLabel, streetLabel, topicLabel } from '../../lib/lab-labels.ts';
+import { difficultyLabel, inLevelOrder, streetLabel, topicLabel } from '../../lib/lab-labels.ts';
 import { type FallbackCause, fallbackCause, listFallsBackToBundle } from '../../lib/lab-scenario-titles.ts';
 import { readerCallOptions } from '../../lib/server-session.ts';
 import '../../styles/page.css';
@@ -31,7 +30,7 @@ import '../../styles/lab.css';
 import { SuitMark } from '@/components/SuitMark.tsx';
 
 const DESCRIPTION =
-  'Decision situations with the maths worked out: pot odds, outs, expected value and stack depth, each with its assumptions stated before you decide.';
+  'Decision situations with the maths worked out: pot odds, outs, expected value and stack depth, each with its assumptions stated on the page.';
 
 const ROUTE = '/lab';
 
@@ -129,27 +128,17 @@ function ScenarioCard({
           <p className="prl-lab-card__index prl-index" aria-hidden="true">
             {formatIndex(position)}
           </p>
-          <h2 className="prl-lab-card__title">
+          <h3 className="prl-lab-card__title">
             <a className="prl-lab-card__link" href={`${ROUTE}/${scenario.id}`}>
               {/* Announced here, because the number above is decorative. */}
               <span className="prl-visually-hidden">{`Scenario ${position}: `}</span>
               {scenario.title}
             </a>
-          </h2>
+          </h3>
           <p className="prl-lab-card__question">{scenario.question}</p>
-          <ul className="prl-lab-card__chips">
-            <li>
-              <Chip tone="neutral">{topicLabel(scenario.topic)}</Chip>
-            </li>
-            <li>
-              <Chip tone="accent">{difficultyLabel(scenario.difficulty)}</Chip>
-            </li>
-            <li>
-              <Chip tone="info" glyph="▸">
-                {streetLabel(scenario.street)}
-              </Chip>
-            </li>
-          </ul>
+          <p className="prl-lab-card__chips">
+            {`${topicLabel(scenario.topic)} · ${streetLabel(scenario.street)}`}
+          </p>
           {scenario.attempted ? (
             <p className="prl-lab-card__state">
               <span aria-hidden="true">◍ </span>Attempted
@@ -163,10 +152,12 @@ function ScenarioCard({
 
 export default async function LabIndexPage({ searchParams }: LabIndexProps): Promise<ReactElement> {
   const { response, fromFixture, cause } = await loadScenarios();
-  const all = response.scenarios;
+  // "Next scenario" walks the same order (`nextScenarioHref`), so the two cannot disagree.
+  const all = inLevelOrder(response.scenarios);
   const selection = readSelection(await searchParams, all);
   const shown = all.filter((scenario) => matchesSelection(scenario, selection));
-  const introCount = all.filter((scenario) => scenario.difficulty === 'intro').length;
+  // `shown` is in level order, so the levels are too, and one with no match has no heading.
+  const levels = [...new Set(shown.map((scenario) => scenario.difficulty))];
 
   return (
     <div className="prl-container prl-lab-page">
@@ -177,19 +168,9 @@ export default async function LabIndexPage({ searchParams }: LabIndexProps): Pro
         </p>
         <h1 className="prl-display-2 prl-page-head__title">Scenario Lab</h1>
         <p className="prl-page-head__standfirst">
-          Practice hands with the maths done. Read the assumptions, choose an action, then see what each
-          action is worth.
+          Practice hands with the maths done. Read the situation, choose, then see why. Easiest first.
         </p>
-        {/*
-          A link rather than a re-sort, because the first Intro card is #14 (4,574px down at 360x640) and
-          a re-sort would renumber every card and change "Next scenario". Unfiltered views only.
-        */}
         <nav aria-label="Lab navigation" className="prl-lab-shortcuts">
-          {isFilteredSelection(selection) || introCount === 0 ? null : (
-            <a className="prl-lab-start-link" href={`${ROUTE}?difficulty=intro#${LAB_RESULTS_ID}`}>
-              {`Start with the ${introCount} Intro scenarios`}
-            </a>
-          )}
           <a className="prl-lab-shortcuts__link" href="/lab/spots/edit">
             Set up your own spot
           </a>
@@ -228,23 +209,31 @@ export default async function LabIndexPage({ searchParams }: LabIndexProps): Pro
 
       {shown.length === 0 ? (
         <div className="prl-empty">
-          <p>No scenarios match those filters. Widen a filter with a zero beside it or clear all filters.</p>
+          <p>No scenarios match those filters. Widen a filter with a zero beside it or clear the filters.</p>
           <a className="prl-btn prl-btn--secondary" href={ROUTE}>
-            Clear all filters
+            Clear filters
           </a>
         </div>
       ) : (
-        <ul className="prl-grid prl-lab-grid" data-tour="pick-scenario">
-          {shown.map((scenario, position) => (
-            <ScenarioCard
-              key={scenario.id}
-              scenario={scenario}
-              // The place in the full list, so a filter does not renumber cards.
-              position={all.findIndex((candidate) => candidate.id === scenario.id) + 1}
-              stagger={position}
-            />
-          ))}
-        </ul>
+        levels.map((level, group) => (
+          <section className="prl-lab-group" key={level}>
+            <h2 className="prl-lab-group__title">{difficultyLabel(level)}</h2>
+            {/* The guided tour outlines the first row of one list, so only the first is marked. */}
+            <ul className="prl-grid prl-lab-grid" data-tour={group === 0 ? 'pick-scenario' : undefined}>
+              {shown
+                .filter((scenario) => scenario.difficulty === level)
+                .map((scenario, place) => (
+                  <ScenarioCard
+                    key={scenario.id}
+                    scenario={scenario}
+                    // The place in the full list, so a filter does not renumber cards.
+                    position={all.findIndex((candidate) => candidate.id === scenario.id) + 1}
+                    stagger={place}
+                  />
+                ))}
+            </ul>
+          </section>
+        ))
       )}
     </div>
   );

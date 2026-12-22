@@ -751,10 +751,7 @@ function forcedEdgeFaults(css: string, button: string): string[] {
  * is no hover at all.
  */
 describe('a filled button is one colour from rim to plate in every state', () => {
-  const BUTTONS = [
-    ['.prl-btn--primary', ':not(:disabled, [aria-disabled="true"])'],
-    ['.prl-action-btn--primary', ':not(:disabled)'],
-  ] as const;
+  const BUTTONS = [['.prl-btn--primary', ':not(:disabled, [aria-disabled="true"])']] as const;
 
   for (const [button, enabled] of BUTTONS) {
     it(`${button} changes its rim with its plate on hover and press`, () => {

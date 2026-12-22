@@ -154,7 +154,7 @@ describe('the rendered glossary', () => {
     const html = render();
     assert.match(
       html,
-      /<p class="prl-learn-glossary__definition"><strong>a plain five word meaning<\/strong> Your share of the pot\.<\/p>/u,
+      /<p class="prl-learn-glossary__definition"><strong>a plain five word meaning<\/strong>\. Your share of the pot\.<\/p>/u,
     );
   });
 

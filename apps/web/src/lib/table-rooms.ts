@@ -19,6 +19,9 @@ import type {
 } from '@prl/contracts';
 import { API_PATHS } from '@prl/contracts';
 import { apiGet, apiSend } from './api.ts';
+import type { TableSession } from './guest-session.ts';
+
+export { ensureSession, type TableSession } from './guest-session.ts';
 
 export const BOT_TABLE: readonly { readonly profile: string; readonly count: number }[] = [
   // Two of one profile, so a learner sees a style is a policy rather than a personality.
@@ -63,39 +66,6 @@ export const FRIENDS_TABLE_REQUEST: CreateRoomRequest = {
 
 /** The reader's seat at the bot table. */
 export const READER_SEAT = 0;
-
-export interface TableSession {
-  readonly user: NonNullable<SessionResponse['user']>;
-  readonly csrfToken: string;
-}
-
-/**
- * Reads the session, minting a guest if there is none. The anonymous read supplies the CSRF token
- * that `POST /auth/guest` requires.
- */
-export async function ensureSession(signal?: AbortSignal): Promise<TableSession> {
-  const options = signal === undefined ? {} : { signal };
-  const current = await apiGet<SessionResponse>(API_PATHS.session(), options);
-  if (current.user !== null && current.csrfToken !== null) {
-    return { user: current.user, csrfToken: current.csrfToken };
-  }
-  if (current.csrfToken === null) {
-    throw new Error('the session endpoint returned no CSRF token, so no mutation can be made');
-  }
-  const created = await apiSend<SessionResponse>(
-    'POST',
-    API_PATHS.guest(),
-    {},
-    {
-      ...options,
-      csrfToken: current.csrfToken,
-    },
-  );
-  if (created.user === null || created.csrfToken === null) {
-    throw new Error('the guest endpoint answered without a user');
-  }
-  return { user: created.user, csrfToken: created.csrfToken };
-}
 
 /**
  * Never mints. `resumeRememberedTable` runs on page load, and minting there would give an expired tab

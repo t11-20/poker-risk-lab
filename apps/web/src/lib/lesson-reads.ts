@@ -6,7 +6,8 @@
  */
 
 import type { ContentId, LessonReadRequest, LessonReadResponse } from '@prl/contracts';
-import { API_PATHS, apiSend, fetchSession, safeFetch } from './api.ts';
+import { API_PATHS, apiSend, safeFetch } from './api.ts';
+import { writeToken } from './guest-session.ts';
 
 /** `'idle'` (not claimed) is distinct from `'anonymous'` (claimed but not stored). */
 export type LessonReadOutcome =
@@ -14,7 +15,7 @@ export type LessonReadOutcome =
   | { readonly state: 'pending' }
   /** Only the write response carries a timestamp. The curriculum list carries a flag. */
   | { readonly state: 'recorded'; readonly completedAt: string | null }
-  /** There is no session to attach a read to. */
+  /** No guest could be minted, so there is no session to attach a read to. */
   | { readonly state: 'anonymous' }
   | { readonly state: 'unavailable' };
 
@@ -27,31 +28,11 @@ export function shouldFocusLessonReadStatus(outcome: LessonReadOutcome, buttonHa
 /** `completed: false` is valid on the wire, and this client never sends it. */
 export const LESSON_READ_BODY: LessonReadRequest = Object.freeze({ completed: true });
 
-export const LESSON_READ_GUEST_NOTE = [
-  'Nothing was recorded, because this browser has no guest session to keep it on. A record ' +
-    'belongs to one learner — ',
-  'opening a table',
-  ' starts a guest session straight away, with no email and no password, and everything you do from ' +
-    'then on is counted.',
-] as const;
+/** The fallback for a guest that could not be minted. */
+export const LESSON_READ_GUEST_NOTE =
+  'Nothing was recorded, because a guest session could not be started. Pressing the button again is safe.';
 
-export const LESSON_READ_CONFIRMATION = 'This lesson is marked read';
-
-// Pin en-GB for day-first dates without seconds. Only a browser-side press supplies a timestamp,
-// so the reader's local time zone cannot cause a hydration mismatch.
-const READ_AT = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
-export function formatLessonReadTime(iso: string | null): string | null {
-  if (iso === null) return null;
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? null : READ_AT.format(date);
-}
+export const LESSON_READ_CONFIRMATION = 'Read.';
 
 /** This client only posts `completed: true`, so a null completion means no user to write a row for. */
 export function outcomeFor(response: LessonReadResponse): LessonReadOutcome {
@@ -60,17 +41,15 @@ export function outcomeFor(response: LessonReadResponse): LessonReadOutcome {
 }
 
 /**
- * The session read comes first because every mutation needs its double-submit CSRF token, which a
- * signed-out reader is issued too. Sent from the browser only, because a server render holds
- * neither the token nor its paired cookie.
+ * Mints a guest first when there is no session, so the read is kept (`guest-session.ts`). Sent from
+ * the browser only, because a server render holds neither the CSRF token nor its paired cookie.
  */
 export async function submitLessonRead(
   lessonId: ContentId,
   signal?: AbortSignal,
 ): Promise<LessonReadOutcome> {
   const options = signal === undefined ? {} : { signal };
-  const session = await fetchSession(options);
-  const token = session.ok ? session.data.csrfToken : null;
+  const token = await writeToken(signal);
   if (token === null) return { state: 'unavailable' };
 
   const recorded = await safeFetch<LessonReadResponse>(() =>
@@ -94,7 +73,7 @@ export function lessonReadNote(outcome: Exclude<LessonReadOutcome, { state: 'rec
     case 'pending':
       return 'Recording that you finished this lesson…';
     case 'anonymous':
-      return LESSON_READ_GUEST_NOTE.join('');
+      return LESSON_READ_GUEST_NOTE;
     case 'unavailable':
       return (
         'That could not be sent, so nothing was recorded. Nothing else about this lesson ' +

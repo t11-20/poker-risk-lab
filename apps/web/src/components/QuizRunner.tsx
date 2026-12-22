@@ -173,8 +173,8 @@ export function MultipleChoice(props: {
   const verdict = !answered
     ? ''
     : resolved.matched
-      ? 'That matches the answer this lesson gives. The reasoning is below.'
-      : 'That is not the answer this lesson gives. Nothing is deducted, and you can change it. Read the note under each option.';
+      ? 'Yes. That is this lesson’s answer.'
+      : 'Not quite. The lesson’s answer is marked. You can change yours.';
 
   return (
     <div className="prl-stack">
@@ -653,8 +653,7 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
       <Panel
         id={LESSON_QUIZ_ID}
         className="prl-learn-quiz"
-        eyebrow="Quiz"
-        title={quiz.title}
+        title={`Quiz: ${quiz.title}`}
         headingLevel={2}
         actions={<span className="prl-label">Review</span>}
       >
@@ -669,7 +668,7 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
           See how many different questions you’ve answered on <Link href={RECORD_PATH}>your record</Link>.
           This quiz has no overall score.
         </p>
-        {/* The lesson footer carries the onward links after the read control. */}
+        {/* The onward link is at the lesson's end, beside the read control. */}
         <div className="prl-btn-row">
           <Button variant="secondary" size="sm" onClick={() => go(0)}>
             Back to the first question
@@ -695,8 +694,7 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
     <Panel
       id={LESSON_QUIZ_ID}
       className="prl-learn-quiz"
-      eyebrow="Quiz"
-      title={quiz.title}
+      title={`Quiz: ${quiz.title}`}
       headingLevel={2}
       actions={
         <span className="prl-index prl-learn-quiz__position">

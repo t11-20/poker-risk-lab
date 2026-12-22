@@ -93,9 +93,10 @@ describe('the table and the decision on screen together', () => {
   it('restates the hand and board inside the decision controls', async () => {
     const id = 'eq-flush-draw-turn-small-bet';
     const html = await renderScenario(id, liveAnswer(id));
-    const bar = /<div class="prl-action-bar"[^>]*>[\s\S]*?<div class="prl-action-bar__actions">/u.exec(
-      html,
-    )?.[0];
+    const bar =
+      /<div class="prl-action-bar"[^>]*>[\s\S]*?<fieldset [^>]*class="prl-action-bar__actions"/u.exec(
+        html,
+      )?.[0];
     assert.ok(bar, 'no action bar in the scenario page');
     const glance = /<span class="prl-hand-glance__hand" role="img" aria-label="([^"]+)"/u.exec(bar);
     assert.ok(glance, 'the decision controls do not restate the hand and board');
@@ -103,14 +104,19 @@ describe('the table and the decision on screen together', () => {
     assert.doesNotMatch(glance[1] ?? '', /none dealt yet/u, 'a turn scenario restates its board');
   });
 
-  it('puts the situation and the decision in one block of their own', async () => {
+  it('puts the situation and the decision in one block, with the assumptions open after it', async () => {
     const id = 'fl-same-cards-on-the-button';
     const html = await renderScenario(id, liveAnswer(id));
-    const spot = /<div class="prl-stage__spot">([\s\S]*)<\/div><\/div><nav/u.exec(html)?.[1] ?? '';
-    const headings = [...spot.matchAll(/<h2 class="prl-panel__title">([^<]+)<\/h2>/gu)].map(
+    const stage = html.slice(html.indexOf('<div class="prl-stage">'));
+    const headings = [...stage.matchAll(/<h2 class="prl-panel__title">([^<]+)<\/h2>/gu)].map(
       ([, text]) => text,
     );
-    assert.deepEqual(headings, ['The situation', 'Your decision']);
+    assert.deepEqual(headings, ['The situation', 'Your decision', 'What this analysis assumes']);
+    assert.ok(stage.startsWith('<div class="prl-stage"><div class="prl-stage__spot">'), 'no shared block');
+    const assumptions = stage.slice(stage.indexOf('What this analysis assumes'));
+    const panel = assumptions.slice(0, assumptions.indexOf('</section>'));
+    assert.match(panel, /<li/u, 'the assumptions panel lists nothing');
+    assert.doesNotMatch(panel, /<details/u, 'the assumptions are behind no control');
   });
 
   it('sets the decision beside the table only where the table keeps its landscape oval', () => {
@@ -158,10 +164,6 @@ describe("the Lab's action controls are Play's", () => {
     assert.equal(button.get('background-color'), 'var(--prl-surface-inset)');
     assert.equal(button.get('min-height'), 'calc(var(--prl-space-12) + var(--prl-space-4))');
     assert.equal(declarationsOf(base, '.prl-action-btn:disabled').get('background-color'), 'transparent');
-    assert.equal(
-      declarationsOf(base, '.prl-action-btn--primary::before').get('border-radius'),
-      'var(--prl-radius-3)',
-    );
     assert.equal(declarationsOf(base, '.prl-sizer').get('background-color'), 'var(--prl-surface-inset)');
     assert.equal(
       declarationsOf(base, '.prl-preset[aria-pressed="true"]').get('background-color'),

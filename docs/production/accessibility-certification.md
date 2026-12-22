@@ -600,7 +600,7 @@ background out of the accessibility tree.
 |---|---|---|---|
 | G1 | auto | On loading `/`, the reader announces the document title **"Poker Risk Lab — a decision laboratory for poker"**. | |
 | G2 | auto | The **first** Tab stop announces **"Skip to main content, link"**. Pressing Enter on it moves the reading cursor into the main content — the next VO + Right / Down Arrow reads content, not the header. | |
-| G3 | auto | The landmark rotor lists exactly: one **banner** ("Site"), one **main**, one **contentinfo** ("About Poker Risk Lab"), and navigation landmarks that are **differently named** ("Primary", "Sections", and at narrow widths "All sections"). No two landmarks of the same role share a name. | |
+| G3 | auto | The landmark rotor lists exactly: one **banner** ("Site"), one **main**, one **contentinfo** ("About Poker Risk Lab"), and navigation landmarks that are **differently named** ("Primary", "Documents and record", and at narrow widths "All sections"). No two landmarks of the same role share a name. | |
 | G4 | auto | The heading rotor shows exactly **one level-1 heading** on the page, and no level is skipped going down the list. | |
 | G5 | auto | Every control the reader lands on announces a name and a role. Nothing is announced as a bare "button", "link" or "image". | |
 | G6 | auto | The theme control announces as a radio group with three options (Light, Dark, System), the current one announced as selected. | |
@@ -637,7 +637,7 @@ point is not whether the information exists but whether it arrives.
 | 1.2 | auto | VO + Command + H (or `H`) to the first heading | A single level-1 heading naming the curriculum is announced, with its level. | |
 | 1.3 | auto | Continue by heading | Each group of lessons (Intro, Core, Advanced) announces as a heading at level 2 or 3, in an order that never skips a level. | |
 | 1.4 | auto | Rotor → Links (or `K`) | Every lesson link announces the lesson's title. No link announces as a bare number, a glyph, or "link". | |
-| 1.6 | auto | Read the figures at the top (VO + Right / Down) | Each figure announces a **label and a value together** ("Lessons, 17"), never a bare number. | |
+| 1.6 | auto | Read the line under each group heading (VO + Right / Down) | Each line announces its **lessons and minutes in words** ("4 lessons · 19 minutes"), never a bare number. | |
 
 > **1.5 is missing on purpose.** It asked for a disclosure `/learn` has never had, and it was
 > retired rather than renumbered — see section 5. The number stays unused so that an older report
@@ -651,7 +651,7 @@ point is not whether the information exists but whether it arrives.
 | 2.2 | auto | Read to the quiz | The quiz panel announces as a heading, and the question prompt as a level-3 heading. | |
 | 2.3 | auto | Read the question's position | The heading announces **"Question 1 of 5"** before the prompt. | |
 | 2.4 | auto | Tab into the answer group | The group announces its purpose ("Choose one answer") and each option announces its own text. The prompt is **not** read twice. | |
-| 2.5 | auto | Select an option (Arrow keys, then Space if needed), then Tab to **Check answer** and press it | Selecting announces nothing and answers nothing. After the press, within a moment, politely and without interrupting: **"That matches the answer this lesson gives…"** or **"That is not the answer this lesson gives…"**, followed by the sentence about what was recorded. | |
+| 2.5 | auto | Select an option (Arrow keys, then Space if needed), then Tab to **Check answer** and press it | Selecting announces nothing and answers nothing. After the press, within a moment, politely and without interrupting: **"Yes. That is this lesson’s answer."** or **"Not quite. The lesson’s answer is marked. You can change yours."**, followed by the sentence about what was recorded. | |
 | 2.6 | auto | 2.5 again, on a **numeric** question: type letters into the answer field | The field announces itself as **invalid**, and the correction — "That is not a number this question can be checked against…" — is announced **with the field**, before the tolerance hint. | |
 | 2.7 | auto | Clear the field and type a number, then activate "Check against the computed figure" | The comparison is announced politely as one message ("… is within ±… of the computed …" or "… is more than ±… from the computed …"), including the sentence about whether anything was recorded. Hearing the recording sentence *without* the verdict in front of it is a FAIL. | |
 | 2.8 | auto | Activate "Next question" | The reading cursor moves to the new question's heading and announces **"Question 2 of 5"** followed by the new prompt. Being moved to a heading that announces only the prompt is a FAIL — the reader cannot tell whether they advanced. | |
@@ -697,7 +697,7 @@ units left; out of units, the band shows "Reset my units to the starting amount"
 | # | Checked by | Step (keys) | Assertion | Result |
 |---|---|---|---|---|
 | 4.1 | auto | Load `/lab` | Title **"Scenario Lab — Poker Risk Lab"** announced. | |
-| 4.2 | auto | Tab to the filters, change one, submit | The new count is announced. Submitting is a full document load, so it arrives in that document's TITLE — **"Scenario Lab — 12 of 36 scenarios — Poker Risk Lab"** — and not from the summary line, which arrives already holding its text and announces nothing. A filter that narrows the list to nothing must announce that, not leave it to be discovered by scrolling. | |
+| 4.2 | auto | Open "Filter scenarios", change one, submit | The new count is announced. Submitting is a full document load, so it arrives in that document's TITLE — **"Scenario Lab — 12 of 36 scenarios — Poker Risk Lab"** — and not from the summary line, which arrives already holding its text and announces nothing. A filter that narrows the list to nothing must announce that, not leave it to be discovered by scrolling. | |
 | 4.3 | auto | Open a scenario | The situation announces: the position, the stacks, the board and the price, each with a label. | |
 | 4.4 | auto | Make a decision | The analysis reveal is announced politely: **"The analysis for &lt;scenario&gt; is now shown below your decision."** | |
 | 4.5 | auto | Read the analysis | Every figure announces with its label and its unit. Every figure that has an interval announces the interval with it. No bare number. | |

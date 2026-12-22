@@ -14,14 +14,11 @@ import { LEARN_GLOSSARY } from '../src/fixtures/learn-glossary.ts';
 import { LEARN_LESSON_SUMMARIES } from '../src/fixtures/learn-lesson-summaries.ts';
 import { LEARN_LESSONS } from '../src/fixtures/learn-lessons.ts';
 import { LEARN_QUIZZES } from '../src/fixtures/learn-quizzes.ts';
-import { RECORD_FIGURES } from '../src/lib/record-data.ts';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const read = (...parts: readonly string[]): string => readFileSync(join(SRC, ...parts), 'utf8');
 
-const HOME = read('app', 'page.tsx');
 const LEARN = read('app', 'learn', 'page.tsx');
-// The evidence list and its counts moved off the home page to `/checks` in the 4.0 re-identity.
 const CHECKS = read('lib', 'checks.ts');
 
 interface StatedCount {
@@ -36,33 +33,6 @@ const stats = contentStats();
 const bundle = content();
 
 const STATED_COUNTS: readonly StatedCount[] = [
-  {
-    where: 'home page — lessons and topics',
-    page: HOME,
-    phrase: (n) => `${n} lessons across`,
-    computed: () => stats.lessons,
-  },
-  {
-    // The topics the lessons span. `topicsCovered` also counts the Lab's scenarios, which gave 11
-    // beside a /learn index showing 10.
-    where: 'home page — topics the lessons cover',
-    page: HOME,
-    phrase: (n) => `lessons across ${n} topics`,
-    computed: () => new Set(bundle.lessons.map((lesson) => lesson.topic)).size,
-  },
-  {
-    where: 'home page — glossary size',
-    page: HOME,
-    phrase: (n) => `A glossary of ${n} terms`,
-    computed: () => stats.glossaryTerms,
-  },
-  {
-    where: 'home page — scenario count',
-    page: HOME,
-    // The home bullet names the count. `/checks` still says every scenario carries a claim.
-    phrase: (n) => `${n} scenarios`,
-    computed: () => stats.scenarios,
-  },
   {
     where: '/checks — every scenario carries a claim',
     page: CHECKS,
@@ -115,7 +85,7 @@ describe('the counts the product prints about itself', () => {
       [],
       `product counts that no longer match the bundle:\n  - ${problems.join('\n  - ')}`,
     );
-    assert.ok(STATED_COUNTS.length >= 6, 'the registry must cover the counts the page actually prints');
+    assert.ok(STATED_COUNTS.length >= 2, 'the registry must cover the counts the page actually prints');
   });
 
   it('match it where the page spells them out in words', () => {
@@ -205,22 +175,7 @@ describe('the counts the product prints about itself', () => {
         `${lesson.id}: the fixture's glossary terms are stale`,
       );
       compared += 5;
-      // `counting-outs` ends with an authored `scenarioLink` block, because no content lesson uses
-      // that variant yet. Its other blocks are still joined.
-      if (lesson.id === 'counting-outs') {
-        assert.deepEqual(
-          lesson.blocks.slice(0, real.blocks.length),
-          real.blocks,
-          `${lesson.id}: the fixture's blocks are stale ahead of its authored scenarioLink`,
-        );
-        assert.equal(
-          lesson.blocks.at(-1)?.kind,
-          'scenarioLink',
-          'the documented counting-outs exception is gone; join its blocks like the others',
-        );
-      } else {
-        assert.deepEqual(lesson.blocks, real.blocks, `${lesson.id}: the fixture's blocks are stale`);
-      }
+      assert.deepEqual(lesson.blocks, real.blocks, `${lesson.id}: the fixture's blocks are stale`);
       compared += 1;
     }
     assert.ok(compared >= 47, `only ${compared} field(s) compared; a sweep of nothing is not a pass`);
@@ -282,24 +237,5 @@ describe('the counts the product prints about itself', () => {
       stats.glossaryTerms,
       stats.topicsCovered,
     ]);
-  });
-});
-
-describe('/record says how many counts and lists it shows', () => {
-  const record = read('app', 'record', 'page.tsx');
-  const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
-
-  it('matches the figures and the lists the page renders (REGRESSION)', () => {
-    // The metric row, plus the topic count in the note under the lists.
-    assert.match(record, /pluralise\(record\.progress\.topicsTouched\.length, 'topic'\)/u);
-    const counts = RECORD_FIGURES.length + 1;
-    const lists = record.match(/<dt className="prl-label">/gu)?.length ?? 0;
-    assert.ok(lists > 0, 'no lists found; a sweep of nothing is not a pass');
-    const stated = `${WORDS[counts] ?? String(counts)} counts and ${WORDS[lists] ?? String(lists)} lists`;
-    assert.match(
-      record.replace(/\s+/gu, ' '),
-      new RegExp(stated, 'iu'),
-      `the standfirst should say "${stated}"`,
-    );
   });
 });

@@ -89,19 +89,19 @@ describe('the sentence beside the verdict', () => {
     assert.doesNotMatch(VERDICT_SOURCE_NOTE.pending, /recorded/u);
   });
 
-  it('tells an anonymous learner what a session would change, without demanding one', () => {
+  it('tells a learner whose guest could not be started that trying again is safe, without demanding more', () => {
     const note = VERDICT_SOURCE_NOTE.anonymous;
-    assert.match(note, /no guest session to keep it on/u);
-    assert.match(note, /opening a table starts a guest session straight away/u);
-    assert.match(note, /no email and no password/u);
+    assert.match(note, /a guest session could not be started/u);
+    assert.match(note, /try again/u);
     // The product is guest-first on purpose, so this is not a demand.
     assert.doesNotMatch(note, /sign in|log in|create an account|you must|you need to/iu);
   });
 
   it('says the same thing the lesson-read note says, because it is the same fact', () => {
     const lesson = lessonReadNote({ state: 'anonymous' });
-    assert.match(lesson, /no guest session to keep it on/u);
-    assert.match(VERDICT_SOURCE_NOTE.anonymous, /no guest session to keep it on/u);
+    assert.match(lesson, /a guest session could not be started/u);
+    assert.match(lesson, /again is safe/u);
+    assert.match(VERDICT_SOURCE_NOTE.anonymous, /a guest session could not be started/u);
   });
 });
 

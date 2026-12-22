@@ -10,10 +10,8 @@ import { type Context, createElement, type ReactElement, type ReactNode } from '
 import { scoreDecisionQuality } from '../../../packages/poker-ai/src/comparison.ts';
 import { declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
 import type { ActionDistributionProps } from '../src/components/ActionDistribution.tsx';
-import type { LegendCardProps } from '../src/components/LegendCard.tsx';
 import type { ScenarioFiltersProps } from '../src/components/ScenarioFilters.tsx';
 import type { SpotEditorProps } from '../src/components/SpotEditor.tsx';
-import { LEGEND_PROFILES_FIXTURE } from '../src/fixtures/legends.ts';
 import { optionsFor } from '../src/lib/lab-filters.ts';
 import { topicLabel } from '../src/lib/lab-labels.ts';
 import type { ReportState } from '../src/lib/use-spot-report.ts';
@@ -37,9 +35,6 @@ const { default: SpotsPage } = await importPage<{ default(): ReactElement }>('..
 const { ActionDistribution } = await importPage<{
   ActionDistribution(props: ActionDistributionProps): ReactElement;
 }>('../src/components/ActionDistribution.tsx');
-const { LegendCard } = await importPage<{ LegendCard(props: LegendCardProps): ReactElement }>(
-  '../src/components/LegendCard.tsx',
-);
 const { AnalysisBody, SpotEditor } = await importPage<{
   AnalysisBody(props: { state: ReportState; waiting: string | null }): ReactNode;
   SpotEditor(props: SpotEditorProps): ReactElement;
@@ -503,19 +498,4 @@ it('keeps each model-reasoning heading tight to its paragraph', () => {
     /<div class="prl-stack prl-stack--tight"><h4>Why this model preferred that<\/h4><p>[^<]+<\/p><\/div>/gu,
   );
   assert.equal(tight?.length, headings.length);
-});
-
-it('points each index radar to the spoke key on the profile page', () => {
-  const profiles = LEGEND_PROFILES_FIXTURE.profiles;
-  assert.ok(profiles.length > 0, 'no profiles to render');
-  for (const profile of profiles) {
-    const html = markup(createElement(LegendCard, { profile, difficulty: 'realistic' }));
-    const figures = html.match(/<figure class="prl-stack prl-stack--tight">[\s\S]*?<\/figure>/gu) ?? [];
-    const radar = figures.filter((figure) => figure.includes('prl-legend-radar'));
-    assert.equal(radar.length, 1, `${profile.id}: one radar figure`);
-    assert.match(
-      radar[0] ?? '',
-      /<figcaption class="prl-note">See Full profile for the spoke key\.<\/figcaption><\/figure>$/u,
-    );
-  }
 });

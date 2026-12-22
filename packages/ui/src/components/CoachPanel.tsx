@@ -74,13 +74,12 @@ import { CoachJumpBar } from './CoachJumpBar.tsx';
 import { EquityBar } from './EquityBar.tsx';
 import { Formula } from './Formula.tsx';
 import { Metric } from './Metric.tsx';
-import { PanelHeading, type PanelProps } from './Panel.tsx';
 import { PlayingCard } from './PlayingCard.tsx';
 import { StatTile } from './StatTile.tsx';
 import { Tip } from './Tip.tsx';
 import { METHOD_CHIP, UncertaintyNote } from './UncertaintyNote.tsx';
 
-export interface CoachPanelProps extends Pick<PanelProps, 'index' | 'eyebrow'> {
+export interface CoachPanelProps {
   readonly report: CoachReport;
   readonly title?: string;
   readonly className?: string;
@@ -303,19 +302,16 @@ function EquitySection({ id, equity, interval, surplus, splitAcrossPots }: Equit
       : {};
 
   return (
-    // Both tips in the head explain the share below it, so the whole section is their subject.
+    // The tip in the head explains the share below it, so the whole section is its subject.
     <section
       id={id}
       tabIndex={-1}
       className="prl-coach__section prl-coach__section--equity"
       data-tip-subject=""
     >
-      {/* Each tip shares a row with its subject, so the head keeps two items for `space-between`. */}
+      {/* The chip and its tip share a row, so the head keeps two items for `space-between`. */}
       <div className="prl-coach__section-head">
-        <div className="prl-tip-row">
-          <h3 className="prl-coach__section-heading">Equity</h3>
-          <Tip tip={UI_TIPS.equity} />
-        </div>
+        <h3 className="prl-coach__section-heading">Equity</h3>
         <div className="prl-tip-row">
           <Chip className="prl-coach__method" tone={method.tone} glyph={method.glyph}>
             {method.label}
@@ -738,13 +734,7 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
         landmark (axe `landmark-unique`). Pages own landmarks.
       */}
       <div className="prl-coach__header">
-        {props.index === undefined && props.eyebrow === undefined ? (
-          <h2 className="prl-coach__title">{title}</h2>
-        ) : (
-          <div className="prl-panel__header">
-            <PanelHeading {...props} title={title} />
-          </div>
-        )}
+        <h2 className="prl-coach__title">{title}</h2>
         {/* The street only: the pot and the price are on the table, the action bar and in The price. */}
         <p className="prl-coach__summary">
           {report.street === 'preflop' ? 'Before the flop' : `On the ${report.street}`}

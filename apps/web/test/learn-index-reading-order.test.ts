@@ -1,5 +1,5 @@
 /**
- * The number on a lesson card is the step "Next" takes it to, and the card is the target. Next follows
+ * The number on a lesson row is the step "Next" takes it to, and the row is the target. Next follows
  * `lessonsInReadingOrder()`, and `learn-next-lesson.test.ts` shows the old topic order skips a
  * prerequisite, so the index is numbered by reading order. Tap targets are held as stylesheet rules,
  * because `test:layout` measures glyphs.
@@ -125,10 +125,6 @@ describe('the index is numbered in reading order', () => {
         );
         assert.ok(curriculum.groups.length > 1, 'the curriculum has more than one heading');
         assert.equal(new Set(curriculum.groups.map((group) => group.key)).size, curriculum.groups.length);
-      });
-
-      it('still counts topics, which are no longer the groups', () => {
-        assert.equal(curriculum.topicCount, new Set(summaries.map((summary) => summary.topic)).size);
       });
     });
   }
@@ -287,28 +283,22 @@ describe('tap targets (Minor 1)', () => {
   const learnCss = strip(read('styles', 'learn.css'));
   const labCss = strip(read('styles', 'lab.css'));
 
-  it('makes the whole lesson card the link’s target, as the Lab’s cards are', () => {
+  it('makes the whole lesson row the link’s target, as the Lab’s cards are', () => {
     assert.match(rule(learnCss, '.prl-learn-entry'), /position: relative;/u);
     const after = rule(learnCss, '.prl-learn-entry__link::after');
     assert.match(after, /position: absolute;/u);
     assert.match(after, /inset: 0;/u);
   });
 
-  it('keeps the prerequisite links tappable above that overlay', () => {
-    const lifted = rule(learnCss, '.prl-learn-entry__prereq-link');
-    assert.match(lifted, /position: relative;/u);
-    assert.match(lifted, /z-index: 1;/u);
-  });
-
   it('gives every standalone link the 44px floor', () => {
     const floor = rule(
       learnCss,
-      '.prl-learn-entry__prereq-link,\n.prl-learn-lesson__prereq a,\n.prl-learn-lesson__back,\n.prl-learn-terms__list a',
+      '.prl-learn-lesson__prereq a,\n.prl-learn-lesson__back,\n.prl-learn-words a',
     );
     assert.match(floor, /min-block-size: var\(--prl-target-min\);/u);
     assert.match(floor, /display: inline-flex;/u);
-    assert.match(rule(labCss, '.prl-lab-start-link'), /min-block-size: var\(--prl-target-min\);/u);
-    assert.match(read('app', 'lab', 'page.tsx'), /className="prl-lab-start-link"/u);
+    assert.match(rule(labCss, '.prl-lab-shortcuts__link'), /min-block-size: var\(--prl-target-min\);/u);
+    assert.match(read('app', 'lab', 'page.tsx'), /className="prl-lab-shortcuts__link"/u);
   });
 
   it('does not touch links inside lesson prose', () => {

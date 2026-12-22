@@ -12,8 +12,9 @@
  *
  * Each button shows its amount, if any, and has an `aria-label` sentence with the action and its amount
  * in units. Without it a screen reader runs the spans together and reads a bare figure.
- * The sizer comes first in the DOM, so tab order is "choose a size, then act". Presets use
- * `aria-pressed` plus a check glyph, so selection is not signalled by colour alone.
+ * The buttons come before the sizer, because Fold was eleven Tabs from the start of a turn behind it.
+ * They share one weight, because a filled Raise read as advice. Presets use `aria-pressed` plus a check
+ * glyph, so selection is not signalled by colour alone.
  */
 
 import {
@@ -42,9 +43,10 @@ import {
   type SizedAction,
   type StampedDraft,
   sizedButtonText,
+  startingBetTo,
 } from '../bet-sizing.ts';
 import { cx } from '../cx.ts';
-import { useFocusRescue } from '../focus-rescue.ts';
+import { browserAbandonedFocus, useFocusRescue } from '../focus-rescue.ts';
 import { foldPress, spotSignature } from '../fold-guard.ts';
 import { formatChips, formatUnits } from '../format.ts';
 import { UI_TIPS } from '../tips.ts';
@@ -69,8 +71,17 @@ export interface ActionBarProps {
   readonly idleText?: string;
   /** Drawn beside the idle line, such as the next deal once a hand is over. */
   readonly idleAction?: ReactNode;
-  /** Drawn between the price and the sizer, and above the idle line (`HandGlance` on a phone). */
+  /** Drawn between the price and the buttons, and above the idle line (`HandGlance` on a phone). */
   readonly context?: ReactNode;
+  /** Drawn under the buttons, so a line that arrives mid-turn moves the sizer and not a button. */
+  readonly notice?: ReactNode;
+  /** Drawn after "How betting works", for a second thing to look up. */
+  readonly help?: ReactNode;
+  /**
+   * A live table mounts the bar on the reader's first turn. A page that opens on a decision leaves this
+   * off, so its skip link stays the first stop.
+   */
+  readonly focusFirstTurn?: boolean;
   readonly className?: string;
 }
 
@@ -80,17 +91,16 @@ interface ActionButtonProps {
   readonly cost?: string;
   /** The whole button as one sentence for assistive tech. Always states the cost. */
   readonly spoken: string;
-  readonly primary?: boolean;
   readonly disabled: boolean;
   readonly onClick: (event: ReactMouseEvent<HTMLButtonElement>) => void;
 }
 
 function ActionButton(props: ActionButtonProps): ReactElement {
-  const { label, cost, spoken, primary = false, disabled, onClick } = props;
+  const { label, cost, spoken, disabled, onClick } = props;
   return (
     <button
       type="button"
-      className={cx('prl-action-btn', primary && 'prl-action-btn--primary')}
+      className="prl-action-btn"
       disabled={disabled}
       aria-label={spoken}
       onClick={onClick}
@@ -287,7 +297,7 @@ function ActionHelp(props: {
       <ul className="prl-action-help__list">
         <li>
           <strong>Fold</strong>
-          {': give up this hand. Chips you have already put in stay in the pot.'}
+          {': give up this hand. Chips already in the pot stay there.'}
         </li>
         {canCheck ? (
           <li>
@@ -333,6 +343,9 @@ export function ActionBar(props: ActionBarProps): ReactElement {
     idleText = 'Waiting for another player to act.',
     idleAction,
     context,
+    notice,
+    help,
+    focusFirstTurn = false,
     className,
   } = props;
 
@@ -355,6 +368,7 @@ export function ActionBar(props: ActionBarProps): ReactElement {
    * live. The line is a status because Chrome 151 does not report a focused `role="group"` as focused.
    */
   const idleRef = useRef<HTMLParagraphElement>(null);
+  const rowRef = useRef<HTMLFieldSetElement>(null);
   const inFlightRef = useRef<HTMLParagraphElement>(null);
   const focus = useFocusRescue();
   const lastControl = useRef<HTMLElement | null>(null);
@@ -363,6 +377,9 @@ export function ActionBar(props: ActionBarProps): ReactElement {
   const wasActing = useRef(false);
   const wasDisabled = useRef(disabled);
   const acting = legalActions.length > 0;
+  const spot = spotSignature(legalActions, toCall, pot, committedThisStreet);
+  // Undefined until the first render, which is a turn's start only where `focusFirstTurn` says so.
+  const lastSpot = useRef<string | null | undefined>(focusFirstTurn ? null : undefined);
 
   const onFocusCapture = (event: ReactFocusEvent<HTMLDivElement>): void => {
     focus.onFocusCapture();
@@ -377,12 +394,17 @@ export function ActionBar(props: ActionBarProps): ReactElement {
 
   useEffect(() => {
     const left = wasActing.current && !acting;
+    // A bot can act inside one frame, so a new spot is a new turn even when the bar never went idle.
+    const entered = acting && lastSpot.current !== undefined && spot !== lastSpot.current;
     wasActing.current = acting;
+    lastSpot.current = acting ? spot : null;
+    // The idle line unmounts as the turn arrives. Only a caret the browser dropped is moved.
+    if (entered && browserAbandonedFocus()) rowRef.current?.focus({ preventScroll: true });
     // A timed-out turn checks with the pot unchanged, so the next spot could match a stale arming.
     if (!left) return;
     setFoldArmedFor(null);
     focus.rescue(idleRef.current);
-  }, [acting, focus]);
+  }, [acting, spot, focus]);
 
   useLayoutEffect(() => {
     const taken = disabled && !wasDisabled.current;
@@ -411,14 +433,16 @@ export function ActionBar(props: ActionBarProps): ReactElement {
   const canFold = legalActions.some((action) => action.type === 'fold');
   const canCheck = legalActions.some((action) => action.type === 'check');
   const call = legalActions.find((action) => action.type === 'call');
-  const spot = spotSignature(legalActions, toCall, pot, committedThisStreet);
   const foldArmed = foldArmedFor === spot;
 
   // The single clamp every path goes through. The button reads `to`, so submit cannot disagree with it.
   // `draftForBounds` drops a draft typed against other bounds.
   const bounds = sized?.bounds ?? { min: 0, max: 0 };
   const draft = draftForBounds(stamped, bounds);
-  const to = resolveDraft(draft?.text ?? null, bounds);
+  const to =
+    draft === null
+      ? startingBetTo({ bounds, pot, toCall, committedThisStreet })
+      : resolveDraft(draft.text, bounds);
   const setDraft = (next: BetDraft): void => setStamped({ ...next, bounds });
   const callCost = call?.costAtMin ?? toCall;
 
@@ -476,20 +500,8 @@ export function ActionBar(props: ActionBarProps): ReactElement {
 
       {context}
 
-      {sized === null ? null : (
-        <BetSizer
-          sized={sized}
-          to={to}
-          draft={draft}
-          pot={pot}
-          toCall={toCall}
-          committedThisStreet={committedThisStreet}
-          disabled={disabled}
-          onDraft={setDraft}
-        />
-      )}
-
-      <div className="prl-action-bar__actions">
+      {/* A group the turn's start can focus, so Fold is one Tab away. */}
+      <fieldset aria-label="Your turn" className="prl-action-bar__actions" ref={rowRef} tabIndex={-1}>
         {canFold ? (
           <FoldButton canCheck={canCheck} armed={foldArmed} disabled={disabled} onClick={pressFold} />
         ) : null}
@@ -519,7 +531,6 @@ export function ActionBar(props: ActionBarProps): ReactElement {
         {sized === null ? null : (
           <ActionButton
             {...sizedButtonText(sized.kind, to, bounds, committedThisStreet)}
-            primary
             disabled={disabled}
             onClick={commitSized}
           />
@@ -541,7 +552,22 @@ export function ActionBar(props: ActionBarProps): ReactElement {
             {'Waiting for the server.'}
           </p>
         ) : null}
-      </div>
+      </fieldset>
+
+      {notice}
+
+      {sized === null ? null : (
+        <BetSizer
+          sized={sized}
+          to={to}
+          draft={draft}
+          pot={pot}
+          toCall={toCall}
+          committedThisStreet={committedThisStreet}
+          disabled={disabled}
+          onDraft={setDraft}
+        />
+      )}
 
       <div className="prl-action-bar__note">
         {/* Beside a free check, folding throws a hand away for no saving. */}
@@ -552,6 +578,7 @@ export function ActionBar(props: ActionBarProps): ReactElement {
           sized={sized}
           allInCallNote={call?.allInAtMax === true ? (call.note ?? null) : null}
         />
+        {help}
       </div>
     </div>
   );

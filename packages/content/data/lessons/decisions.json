@@ -11,7 +11,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "Every bet you face sets a price, called the pot odds. You can work it out from the chips you can see, with no guesswork. That makes it the place to begin."
+        "text": "Every bet you face sets a price, called the pot odds. You can work it out from the chips you can see, with no guesswork."
       },
       {
         "kind": "heading",
@@ -63,7 +63,7 @@
       },
       {
         "kind": "prose",
-        "text": "Across those three, only the size of the bet changed, not your cards or the board. A bigger bet, compared with the pot, asks you to win more often. The bettor picks the size."
+        "text": "Across those three, only the size of the bet changed, not your cards or the board. A bigger bet, compared with the pot, asks you to win more often."
       },
       {
         "kind": "callout",
@@ -89,7 +89,7 @@
         "kind": "callout",
         "tone": "misconception",
         "title": "'I have a draw, so I have to call'",
-        "text": "A draw does not oblige you to call. The price can be more than the draw is worth, however much you want the card. The opposite error is common too: folding a hand that clears a cheap price because it 'feels weak'."
+        "text": "A draw does not oblige you to call. The price can be more than the draw is worth. The opposite error is common too: folding a hand that clears a cheap price because it 'feels weak'."
       },
       {
         "kind": "heading",
@@ -114,6 +114,11 @@
         "tone": "warning",
         "title": "Exact price, estimated equity",
         "text": "A break-even figure is exact: you can count the chips. An equity figure is an estimate against a range you guessed. Never state the second as precisely as the first."
+      },
+      {
+        "kind": "scenarioLink",
+        "scenarioId": "eq-break-even-equity-and-bet-size",
+        "prompt": "A bet the size of the pot sets the price. Can your straight draw pay it?"
       }
     ],
     "keyTakeaways": [
@@ -159,7 +164,7 @@
       },
       {
         "kind": "prose",
-        "text": "Every EV is measured against folding, which counts as zero. The chips already in the pot are not yours, so folding neither wins nor loses them. That includes chips you put in on earlier streets."
+        "text": "Every EV is measured against folding, which counts as zero. The chips already in the pot, yours included, are gone, so folding neither wins nor loses them."
       },
       {
         "kind": "callout",
@@ -203,7 +208,7 @@
         "kind": "callout",
         "tone": "insight",
         "title": "EV is per decision, not per hand",
-        "text": "A hand is a chain of decisions, and each one is graded on its own. You can play the flop well and the river badly. Grade each decision on what you knew at the time, not on how the hand finished."
+        "text": "A hand is a chain of decisions, and each is graded on its own. Grade each decision on what you knew at the time, not on how the hand finished."
       },
       {
         "kind": "heading",
@@ -223,6 +228,11 @@
         "tone": "warning",
         "title": "The units here are counters, nothing more",
         "text": "In this lab chips are free, resettable and worth nothing at all: they cannot be bought, transferred or redeemed. That is precisely why it is a good place to practise a decision rule. You can be wrong at no cost and repeat the same spot until the reasoning is yours, which is not available anywhere the stakes are real."
+      },
+      {
+        "kind": "scenarioLink",
+        "scenarioId": "eq-flush-draw-turn-small-bet",
+        "prompt": "Your flush draw is behind, but the bet is small. Is a call worth it?"
       }
     ],
     "keyTakeaways": [
@@ -317,7 +327,7 @@
       { "kind": "heading", "text": "Ask which hands fold" },
       {
         "kind": "prose",
-        "text": "A fold rate sums up which of their hands can fold and which cannot, so start from their hands. A bet that folds only hands you already beat gains little. One that folds hands with real equity against you gains a lot, even when it is sometimes called."
+        "text": "Start from their hands. A bet that folds only hands you already beat gains little. One that folds hands with real equity against you gains a lot, even when it is sometimes called."
       },
       {
         "kind": "list",
@@ -333,6 +343,11 @@
         "tone": "warning",
         "title": "Fold equity is not a licence either",
         "text": "The formula trusts whatever fold rate you give it. If every bet you consider looks profitable, your fold guess is doing the work."
+      },
+      {
+        "kind": "scenarioLink",
+        "scenarioId": "rk-semi-bluff-raise-on-the-turn",
+        "prompt": "Your flush draw cannot afford to call. Could a raise win the pot instead?"
       }
     ],
     "keyTakeaways": [
@@ -355,7 +370,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "Before you pick a size, say in one sentence what the bet should do. Different goals want different sizes, and a size with no goal is just a habit."
+        "text": "Before you pick a size, say in one sentence what the bet should do."
       },
       {
         "kind": "heading",
@@ -437,7 +452,12 @@
         "kind": "callout",
         "tone": "misconception",
         "title": "'Bet half the pot' is not a strategy",
-        "text": "A default size is a fine place to start. But a default that never moves ignores the board, the stack sizes, the number of opponents and who you are playing. Start thinking there; do not stop there."
+        "text": "A default size is a fine place to start. But a default that never moves ignores the board, the stack sizes, the number of opponents and who you are playing."
+      },
+      {
+        "kind": "scenarioLink",
+        "scenarioId": "rk-raise-size-sets-up-the-turn",
+        "prompt": "Pick a raise size on the flop, and see how it shapes the turn."
       }
     ],
     "keyTakeaways": [
@@ -497,7 +517,7 @@
       },
       {
         "kind": "prose",
-        "text": "So top pair, a pair made with the highest card on the board, is enough to continue far more often than with deep stacks. It beats no more hands than usual. With so little left, losing to a better hand costs you only about one more bet."
+        "text": "So top pair, a pair made with the highest card on the board, is enough to continue far more often than with deep stacks. With so little left, losing to a better hand costs you only about one more bet."
       },
       {
         "kind": "prose",
@@ -539,7 +559,12 @@
         "kind": "callout",
         "tone": "misconception",
         "title": "'Top pair is a strong hand'",
-        "text": "It is strong at some depths and only fair at others, with the same two cards. Ranking hands without asking what is left ranks them for a game that does not exist."
+        "text": "It is strong at some depths and only fair at others, with the same two cards."
+      },
+      {
+        "kind": "scenarioLink",
+        "scenarioId": "rk-low-spr-commit-top-pair",
+        "prompt": "You hold top pair with less than one pot left to bet. Call, fold or go all in?"
       }
     ],
     "keyTakeaways": [
@@ -579,7 +604,7 @@
       },
       {
         "kind": "prose",
-        "text": "'He has ace-king' is a satisfying thought and an unreliable one. Even the most likely single hand is usually a small share of the range. One decision made against the whole range is roughly right against all of it, and you only get one decision."
+        "text": "Even the most likely single hand is usually a small share of the range. One decision made against the whole range is roughly right against all of it, and you only get one decision."
       },
       {
         "kind": "heading",
@@ -648,7 +673,7 @@
         "kind": "callout",
         "tone": "warning",
         "title": "Equity carries its range",
-        "text": "Change the assumed range and the equity changes, sometimes a lot. A number without its assumptions is a guess in disguise."
+        "text": "Change the assumed range and the equity changes, sometimes a lot."
       },
       {
         "kind": "heading",
@@ -662,6 +687,11 @@
           "Your own range matters too. What you could hold shapes what they should do, and that is where the subject gets hard.",
           "Nobody does this exactly in real time. Practising it slowly makes your quick estimate at the table less wrong."
         ]
+      },
+      {
+        "kind": "scenarioLink",
+        "scenarioId": "rk-counting-the-combos-that-beat-you",
+        "prompt": "Three hearts are on the board. Count the flushes that could beat you."
       }
     ],
     "keyTakeaways": [
@@ -754,7 +784,7 @@
       },
       {
         "kind": "prose",
-        "text": "Results cannot judge themselves on any timescale you will reach soon, so judge the inputs instead. It is slower and less satisfying than reading a graph, and it is the only thing that works."
+        "text": "Results cannot judge themselves on any timescale you will reach soon, so judge the inputs instead."
       },
       {
         "kind": "list",
@@ -782,6 +812,11 @@
         "tone": "insight",
         "title": "Nothing here is at stake",
         "text": "The units in this lab are free and resettable and cannot be redeemed for anything. That makes it a strange and useful place to practise sitting through a swing: the emotional half of variance is usually learned in the one setting where learning it is expensive. Here the only thing you can lose is a wrong idea about how results work."
+      },
+      {
+        "kind": "scenarioLink",
+        "scenarioId": "rk-a-right-call-that-usually-loses",
+        "prompt": "This call gains units on average, and still loses most of the time."
       }
     ],
     "keyTakeaways": [
@@ -1022,7 +1057,7 @@
       },
       {
         "kind": "prose",
-        "text": "So the choice shrinks to two: all-in or fold. That plan is called push/fold, and with only two branches it can be studied far more fully than deep-stack play. Its answers are clearer, but they still depend on how often you assume opponents call."
+        "text": "So the choice shrinks to two: all-in or fold. That plan is called push/fold. Its answers are clearer, but they still depend on how often you assume opponents call."
       },
       {
         "kind": "list",
@@ -1045,6 +1080,11 @@
         "tone": "insight",
         "title": "Two games, one deck",
         "text": "Equity, pot odds and fold equity are computed the same way in and out of tournaments. What changes is that the answer becomes prize value before you compare options, and that is the heart of tournament strategy."
+      },
+      {
+        "kind": "scenarioLink",
+        "scenarioId": "rk-nine-big-blinds-call-or-fold",
+        "prompt": "The small blind goes all in for nine big blinds. Call or fold?"
       }
     ],
     "keyTakeaways": [

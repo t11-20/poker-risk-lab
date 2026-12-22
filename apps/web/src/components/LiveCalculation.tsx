@@ -72,8 +72,6 @@ export interface LiveCalculationProps {
   readonly calculation: LiveCalculationSpec;
   /** The content's own sentence about why this calculation is here. Always shown. */
   readonly caption: string;
-  /** Position within the lesson, for the `01 02 03` motif. */
-  readonly index?: number;
   readonly headingLevel?: HeadingLevel;
   /** The lesson's name for this instance, so three calculators of one kind do not share a heading. */
   readonly title?: string;
@@ -315,7 +313,7 @@ function CalculationSkeleton(): ReactElement {
 }
 
 export function LiveCalculation(props: LiveCalculationProps): ReactElement {
-  const { calculation, caption, index, headingLevel = 3, earlier = NO_EARLIER } = props;
+  const { calculation, caption, headingLevel = 3, earlier = NO_EARLIER } = props;
   const { outcome, pending, computedOn } = useCalculationOutcome(calculation);
 
   const body = (): ReactElement => {
@@ -401,13 +399,7 @@ export function LiveCalculation(props: LiveCalculationProps): ReactElement {
       `prl-panel--inset` as a class, because `components.css` selects on that modifier and the `tone`
       prop only sets `data-tone`, so `tone="inset"` paints nothing.
     */
-    <Panel
-      className="prl-learn-calc prl-panel--inset"
-      eyebrow="Computed in your browser"
-      title={title}
-      headingLevel={headingLevel}
-      {...(index === undefined ? {} : { index })}
-    >
+    <Panel className="prl-learn-calc prl-panel--inset" title={title} headingLevel={headingLevel}>
       <p className="prl-learn-calc__caption">{caption}</p>
       <Inputs inputs={outcome?.ok === true ? outcome.result.inputs : []} />
       {body()}

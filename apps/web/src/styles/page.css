@@ -186,25 +186,48 @@
   }
 }
 
-/** A panel after a panel, a callout or an empty state gets the gap. Without it they met edge to edge. */
-.prl-record > .prl-panel + .prl-panel,
-.prl-record > .prl-callout + .prl-panel,
-.prl-record > .prl-empty + .prl-panel {
+/** A panel after a panel gets the gap. Without it they met edge to edge. */
+.prl-record > .prl-panel + .prl-panel {
   margin-block-start: var(--prl-space-8);
 }
 
-/* Keep the existing panel margins so Reset and Delete start level. */
+/* Each link stands alone, so it takes the full target height. */
+.prl-record__next {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prl-record__next > li {
+  margin: 0;
+}
+
+.prl-record__next a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--prl-target-min);
+}
+
+/** Reset and delete, unboxed under one heading. Side by side from 1024px, so they start level. */
+.prl-record__data {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-8);
+  margin-block-start: var(--prl-space-11);
+}
+
+/* The grid gap spaces the headings; their own margins would double it. */
+.prl-record__data :is(h2, h3) {
+  margin: 0;
+}
+
 @media (min-width: 64em) {
-  .prl-record {
-    display: grid;
+  .prl-record__data {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--prl-space-8);
     align-items: start;
   }
 
-  .prl-record > :not(.prl-panel),
-  .prl-record > .prl-panel:has(.prl-record__figures),
-  .prl-record:not(:has(> .prl-panel ~ .prl-panel)) > .prl-panel {
+  .prl-record__data > h2 {
     grid-column: 1 / -1;
   }
 }

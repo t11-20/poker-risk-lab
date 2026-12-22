@@ -84,7 +84,7 @@ const HELD: readonly HeldCopy[] = [
     where: 'record page ResetPanel, first paragraph',
     file: 'app/record/page.tsx',
     start: 'function ResetPanel(',
-    end: '</Panel>',
+    end: '</section>',
     sentences: [
       'Units are free practice counters with no value of any kind: they cannot be bought, transferred, ' +
         'redeemed or cashed out. Resetting them puts your balance back to the starting amount and puts ' +
@@ -96,7 +96,7 @@ const HELD: readonly HeldCopy[] = [
     where: 'record page ResetPanel, second paragraph',
     file: 'app/record/page.tsx',
     start: 'function ResetPanel(',
-    end: '</Panel>',
+    end: '</section>',
     sentences: [
       'It does not erase anything. The hands you have played stay in your history, and the net figure ' +
         'on this page is a sum over those hands rather than a balance \u2014 so it does not move either. ' +

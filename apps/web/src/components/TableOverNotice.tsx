@@ -2,7 +2,8 @@
 
 /**
  * Shown between hands once the reader has won every bot's last unit. Bots are never topped up, so the
- * server refuses any further deal there and the only way on is a new table or match.
+ * server refuses any further deal there and the only way on is a new table or match. The button sits
+ * the reader and deals, like "Deal me in".
  */
 
 import { Button, Callout, formatUnits } from '@prl/ui';
@@ -41,23 +42,35 @@ export function TableOverNotice({
   inLegendMatch,
   ready,
   onStartFresh,
-}: TableOverNoticeProps): ReactElement | null {
-  if (over === null || over.kind !== 'won') return null;
+}: TableOverNoticeProps): ReactElement {
+  const won = over !== null && over.kind === 'won';
+  const title = inLegendMatch ? 'You won the match' : 'You won the table';
   return (
-    <Callout tone="note" title={inLegendMatch ? 'You won the match' : 'You won the table'}>
-      <p>{wonSentence(over, inLegendMatch)}</p>
-      <p className="prl-btn-row">
-        {ready ? (
-          <Button variant="primary" onClick={onStartFresh}>
-            {inLegendMatch ? 'Start a new match' : 'Start a fresh table'}
-          </Button>
-        ) : null}
-        {inLegendMatch ? (
-          <Link className="prl-btn prl-btn--secondary prl-btn--md" href={LEGENDS_PATH}>
-            Choose another opponent
-          </Link>
-        ) : null}
+    <>
+      {/*
+        Mounted empty, because a region that arrives with its text is missed. Only the title, so the
+        button coming and going cannot announce it twice.
+      */}
+      <p aria-live="polite" className="prl-visually-hidden" role="status">
+        {won ? title : ''}
       </p>
-    </Callout>
+      {won ? (
+        <Callout tone="note" title={title}>
+          <p>{wonSentence(over, inLegendMatch)}</p>
+          <p className="prl-btn-row">
+            {ready ? (
+              <Button variant="primary" onClick={onStartFresh}>
+                {inLegendMatch ? 'Start a new match' : 'Start a fresh table'}
+              </Button>
+            ) : null}
+            {inLegendMatch ? (
+              <Link className="prl-btn prl-btn--secondary prl-btn--md" href={LEGENDS_PATH}>
+                Choose another opponent
+              </Link>
+            ) : null}
+          </p>
+        </Callout>
+      ) : null}
+    </>
   );
 }

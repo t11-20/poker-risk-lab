@@ -167,7 +167,7 @@ describe('one bust episode is one mounted reset', () => {
     const live = read('app', 'play', 'LiveTable.tsx');
     assert.match(
       live,
-      /const bandNotice = \(\s*<>\s*<UnitsReset key=\{episode\.serial\} table=\{\{ outOfUnits: showBust \}\} \/>/u,
+      /const bandNotice = \(\s*<>\s*<UnitsReset key=\{episode\.serial\} table=\{\{ outOfUnits: showBust, \.\.\.lostMatch \}\} \/>/u,
     );
     assert.match(live, /decisionNotice=\{bandNotice\}/u);
     assert.match(
@@ -184,5 +184,45 @@ describe('one bust episode is one mounted reset', () => {
   it('returns the same episode when nothing changed, so the render-time update settles', () => {
     const episode = step(null, 'h1', false);
     assert.equal(step(episode, 'h1', false), episode);
+  });
+});
+
+describe('a lost Legends match says so, beside the reset', () => {
+  const lost = (ready: boolean, outOfUnits = true): string =>
+    markup(
+      createElement(UnitsResetView, {
+        table: { outOfUnits, match: { ready, onStartNew: () => undefined } },
+        reset: { state: 'idle' },
+        onReset: () => undefined,
+      }),
+    );
+
+  it('names the loss calmly and offers a new match no louder than the reset', () => {
+    const html = lost(true);
+    assert.deepEqual(titles(html).shown, ['You lost the match']);
+    assert.doesNotMatch(html, /prl-callout--warning/u, 'a lost match is a note, not a warning');
+    assert.match(html, BUTTON);
+    const newMatch = /<button[^>]*class="([^"]*)"[^>]*>Start a new match<\/button>/u.exec(html);
+    assert.ok(newMatch, 'a new match is offered beside the reset');
+    assert.match(newMatch[1] ?? '', /prl-btn--secondary/u, 'starting again is never the primary action');
+    assert.ok(html.indexOf('Reset my units') < html.indexOf('Start a new match'), 'the reset stays first');
+  });
+
+  it('offers no second press while the new match is set up, and nothing once back in units', () => {
+    assert.doesNotMatch(lost(false), /Start a new match/u);
+    assert.equal(lost(true, false), '');
+  });
+
+  it('keeps the plain out-of-units notice at the bot table', () => {
+    assert.deepEqual(titles(atTable(true)).shown, [OUT]);
+    assert.doesNotMatch(atTable(true), /Start a new match|lost the match/u);
+  });
+
+  it('is wired to the same press as the won notice, on a Legends page only', () => {
+    const live = read('app', 'play', 'LiveTable.tsx');
+    assert.match(
+      live,
+      /const lostMatch =\s*legendMatch === undefined \? \{\} : \{ match: \{ ready: live\.phase !== 'preparing', onStartNew: startFresh \} \};/u,
+    );
   });
 });

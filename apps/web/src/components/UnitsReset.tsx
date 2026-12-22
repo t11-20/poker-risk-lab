@@ -22,9 +22,12 @@ export type ResetState =
 /** At the table, `outOfUnits` says whether the reader is still out. Without it, `/record`'s panel. */
 export interface TableReset {
   readonly outOfUnits: boolean;
+  /** At a Legends match, where being out of units ends the match. Hidden while one is being set up. */
+  readonly match?: { readonly ready: boolean; readonly onStartNew: () => void };
 }
 
 const OUT_TITLE = 'You are out of units';
+const LOST_TITLE = 'You lost the match';
 const AFTER_TITLE = 'Practice units';
 
 export function UnitsReset({ table }: { readonly table?: TableReset }): ReactElement | null {
@@ -40,8 +43,7 @@ export function UnitsReset({ table }: { readonly table?: TableReset }): ReactEle
         setReset({
           state: 'failed',
           // The CSRF token could not be fetched. The learner can act on "reload", not on "token".
-          message:
-            'Something went wrong before anything was sent, so nothing changed. Reload the page and try again.',
+          message: 'Nothing changed. Reload the page and try again.',
         });
         return;
       }
@@ -71,6 +73,9 @@ export function UnitsResetView({
 }): ReactElement | null {
   // The socket can clear the bust before the HTTP receipt arrives. Keep the button and its focus.
   if (table?.outOfUnits === false && reset.state === 'idle') return null;
+  const match = table?.outOfUnits === true ? table.match : undefined;
+  const lost = match !== undefined;
+  const outTitle = table?.match === undefined ? OUT_TITLE : LOST_TITLE;
 
   const controls = (
     <div className="prl-stack">
@@ -84,6 +89,12 @@ export function UnitsResetView({
         >
           {reset.state === 'working' ? 'Resetting…' : 'Reset my units to the starting amount'}
         </Button>
+        {/* Secondary like the reset, so starting again is never pushed harder than stopping. */}
+        {match?.ready === true ? (
+          <Button variant="secondary" onClick={match.onStartNew}>
+            Start a new match
+          </Button>
+        ) : null}
       </p>
       {/* Mounted empty from the first render. Screen readers miss a region that mounts with its text. */}
       <p className="prl-note" role="status">
@@ -110,12 +121,9 @@ export function UnitsResetView({
   // Both titles hold their height, so the restack's swap cannot move the focused button.
   return (
     <Callout
-      tone={table.outOfUnits ? 'warning' : 'note'}
+      tone={table.outOfUnits && !lost ? 'warning' : 'note'}
       title={
-        <SteadyText
-          text={table.outOfUnits ? OUT_TITLE : AFTER_TITLE}
-          alternatives={[OUT_TITLE, AFTER_TITLE]}
-        />
+        <SteadyText text={table.outOfUnits ? outTitle : AFTER_TITLE} alternatives={[outTitle, AFTER_TITLE]} />
       }
     >
       {controls}

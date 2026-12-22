@@ -64,14 +64,41 @@ export function watchTourLayout(
 /** The spot editor, which holds three steps' targets. With no query it opens a blank spot. */
 export const SPOT_EDITOR_HREF = '/lab/spots/edit';
 
-export type TourStepId = 'pick-scenario' | 'hand-board' | 'run' | 'result' | 'review';
+/** The first lesson in reading order, which `guided-tour.test.ts` holds to the content package. */
+export const FIRST_LESSON_HREF = '/learn/hand-flow';
+
+/** An Intro scenario, so a first decision is an easy one. */
+export const INTRO_SCENARIO_HREF = '/lab/fl-flush-draw-counting-outs';
+
+/** Which guide a page gets: the table's, the Lab's, the spot editor's, or the whole path elsewhere. */
+export type TourGuideId = 'path' | 'table' | 'lab-index' | 'lab' | 'spot-editor';
+
+export type TourStepId =
+  | 'learn'
+  | 'try'
+  | 'play'
+  | 'review'
+  | 'hole-cards'
+  | 'board'
+  | 'price'
+  | 'actions'
+  | 'coach'
+  | 'pick-scenario'
+  | 'situation'
+  | 'choose'
+  | 'why'
+  | 'hand-board'
+  | 'run'
+  | 'result';
 
 export interface TourStep {
-  /** Also the target's `data-tour` value. */
+  /** Also the value the root's `data-tour-showing` takes while the step is shown. */
   readonly id: TourStepId;
   readonly title: string;
   /** One sentence. */
   readonly text: string;
+  /** The part "Show me" outlines, one selector so tour.css can outline it too. */
+  readonly target: string;
   /** Where "Show me" goes when the target is not on this page. */
   readonly href: string | null;
   /** One sentence, shown when the target is not on the page. */
@@ -79,43 +106,186 @@ export interface TourStep {
 }
 
 const IN_THE_EDITOR = 'This part is in the spot editor, which has not finished loading yet.';
+const AT_THE_TABLE = 'This part appears once you sit down and a hand is dealt.';
+const ON_YOUR_TURN = 'This part appears when it is your turn to act.';
+const LOADING = 'This part has not finished loading yet.';
+const tagged = (id: TourStepId): string => `[data-tour="${id}"]`;
 
+/** On a scenario page these stay put, so "Show me" never swaps the reader's scenario for another. */
+const SITUATION: TourStep = {
+  id: 'situation',
+  title: 'Read the situation',
+  text: 'See your cards, the shared cards and the bet you face.',
+  target: '.prl-stage__spot .prl-table',
+  href: null,
+  missing: LOADING,
+};
+
+const CHOOSE: TourStep = {
+  id: 'choose',
+  title: 'Choose',
+  text: 'Pick Fold, Call or Raise, as you would at a table.',
+  target: '.prl-stage .prl-action-bar__actions',
+  href: null,
+  missing: 'You have chosen already, so use Choose again to bring the buttons back.',
+};
+
+const WHY: TourStep = {
+  id: 'why',
+  title: 'Read why',
+  text: 'After you choose, the reasoning explains what each choice is worth.',
+  target: '.prl-stage__reveal > .prl-stage__half:not(.prl-stage__half ~ .prl-stage__half)',
+  href: null,
+  missing: 'The reasoning appears once you choose.',
+};
+
+/** Off a scenario page the same steps open the Intro scenario. */
+const toIntro = (step: TourStep): TourStep => ({ ...step, href: INTRO_SCENARIO_HREF });
+
+const REVIEW: TourStep = {
+  id: 'review',
+  title: 'Look back at it',
+  text: 'Open a hand you played and step through each decision again.',
+  target: tagged('review'),
+  href: '/review',
+  missing: 'There are no hands to look back at yet, so play one at a table first.',
+};
+
+export const TOUR_GUIDES: Readonly<Record<TourGuideId, readonly TourStep[]>> = {
+  path: [
+    {
+      id: 'learn',
+      title: 'Learn the rules',
+      text: 'Lesson 1 shows how a hand of poker runs, one step at a time.',
+      target: tagged('learn'),
+      href: FIRST_LESSON_HREF,
+      missing: LOADING,
+    },
+    {
+      id: 'try',
+      title: 'Try one decision',
+      text: 'An easy Lab scenario asks what you would do with one hand.',
+      target: SITUATION.target,
+      href: INTRO_SCENARIO_HREF,
+      missing: LOADING,
+    },
+    {
+      id: 'play',
+      title: 'Play a hand',
+      text: 'Sit at a practice table against computer players.',
+      target: '.prl-play__controls',
+      href: '/play',
+      missing: LOADING,
+    },
+    REVIEW,
+  ],
+  table: [
+    {
+      id: 'hole-cards',
+      title: 'Your two cards',
+      text: 'These two cards are yours, and only you can see them.',
+      target: tagged('hole-cards'),
+      href: null,
+      missing: AT_THE_TABLE,
+    },
+    {
+      id: 'board',
+      title: 'The shared cards',
+      text: 'Up to five cards in the middle that every player can use.',
+      target: '.prl-play .prl-table__board',
+      href: null,
+      missing: AT_THE_TABLE,
+    },
+    {
+      id: 'price',
+      title: 'What it costs to stay in',
+      text: 'The pot is what you can win, and the Call button shows the price.',
+      target: '.prl-play .prl-action-bar__price',
+      href: null,
+      missing: ON_YOUR_TURN,
+    },
+    {
+      id: 'actions',
+      title: 'Fold, Call or Raise',
+      text: 'Fold gives up the hand, Call pays to stay in, and Raise bets more.',
+      target: '.prl-play .prl-action-bar__actions',
+      href: null,
+      missing: ON_YOUR_TURN,
+    },
+    {
+      id: 'coach',
+      title: 'The Coach explains',
+      text: 'The Coach shows your odds and what each choice is worth, with its assumptions.',
+      target: tagged('coach'),
+      href: null,
+      missing: AT_THE_TABLE,
+    },
+  ],
+  'lab-index': [
+    {
+      id: 'pick-scenario',
+      title: 'Pick a scenario',
+      text: 'Choose a spot from the list to practise one decision.',
+      target: tagged('pick-scenario'),
+      href: '/lab',
+      missing: 'The scenario list is not showing here, so clear the filters to bring it back.',
+    },
+    toIntro(SITUATION),
+    toIntro(CHOOSE),
+    toIntro(WHY),
+  ],
+  lab: [SITUATION, CHOOSE, WHY],
+  'spot-editor': [
+    {
+      id: 'hand-board',
+      title: 'Set your hand and board',
+      text: 'Choose your two cards and the shared cards on the table.',
+      target: tagged('hand-board'),
+      href: SPOT_EDITOR_HREF,
+      missing: IN_THE_EDITOR,
+    },
+    {
+      id: 'run',
+      title: 'Run it',
+      text: 'The numbers work themselves out again each time you change a card.',
+      target: tagged('run'),
+      href: SPOT_EDITOR_HREF,
+      missing: IN_THE_EDITOR,
+    },
+    {
+      id: 'result',
+      title: 'Read the result',
+      text: 'Compare how often you win with what a call costs you.',
+      target: tagged('result'),
+      href: SPOT_EDITOR_HREF,
+      missing: IN_THE_EDITOR,
+    },
+  ],
+};
+
+/** The panel's title, so a reader can tell the guide is about the page they are on. */
+export const TOUR_GUIDE_TITLES: Readonly<Record<TourGuideId, string>> = {
+  path: 'How to use Poker Risk Lab',
+  table: 'How a hand works',
+  'lab-index': 'How the Lab works',
+  lab: 'How the Lab works',
+  'spot-editor': 'How the spot editor works',
+};
+
+export function tourGuideFor(pathname: string): TourGuideId {
+  if (pathname === '/play' || pathname.startsWith('/play/')) return 'table';
+  if (pathname === SPOT_EDITOR_HREF) return 'spot-editor';
+  // The saved spots list holds no scenario, so it gets the list's guide, which goes to one.
+  if (pathname === TOUR_FIRST_VISIT_PATH || pathname === '/lab/spots') return 'lab-index';
+  if (pathname.startsWith(`${TOUR_FIRST_VISIT_PATH}/`)) return 'lab';
+  return 'path';
+}
+
+/** Every step id once. A step two guides share differs only in where "Show me" goes. */
 export const TOUR_STEPS: readonly TourStep[] = [
-  {
-    id: 'pick-scenario',
-    title: 'Pick a scenario',
-    text: 'Choose a spot from the Lab list to practise one decision.',
-    href: TOUR_FIRST_VISIT_PATH,
-    missing: 'The scenario list is not showing here, so clear the filters to bring it back.',
-  },
-  {
-    id: 'hand-board',
-    title: 'Set your hand and board',
-    text: 'Choose your two cards and the shared cards on the table.',
-    href: SPOT_EDITOR_HREF,
-    missing: IN_THE_EDITOR,
-  },
-  {
-    id: 'run',
-    title: 'Run it',
-    text: 'The numbers work themselves out again each time you change a card.',
-    href: SPOT_EDITOR_HREF,
-    missing: IN_THE_EDITOR,
-  },
-  {
-    id: 'result',
-    title: 'Read the result',
-    text: 'Compare how often you win with what a call costs you.',
-    href: SPOT_EDITOR_HREF,
-    missing: IN_THE_EDITOR,
-  },
-  {
-    id: 'review',
-    title: 'Review the hand',
-    text: 'Open a hand you played and step through each decision again.',
-    href: '/review',
-    missing: 'There are no hands to review yet, so finish a hand at a table first.',
-  },
+  ...new Map(
+    Object.values(TOUR_GUIDES).flatMap((steps) => steps.map((step) => [step.id, step] as const)),
+  ).values(),
 ];
 
 export function tourStep(id: TourStepId): TourStep {
@@ -170,6 +340,8 @@ export interface TourState {
   readonly open: boolean;
   /** Decides the close button's word: a tour nobody asked for is skipped, one they asked for closed. */
   readonly opener: 'first-visit' | 'button' | null;
+  /** Chosen for the page it opened on, kept through a "Show me" trip, and changed by any other one. */
+  readonly guide: TourGuideId;
   readonly step: TourStepId | null;
   /** Whether the shown step's target was found on the page. */
   readonly found: 'shown' | 'missing' | null;
@@ -193,6 +365,7 @@ export interface TourState {
 export const INITIAL_TOUR_STATE: TourState = {
   open: false,
   opener: null,
+  guide: 'path',
   step: null,
   found: null,
   awaiting: null,
@@ -205,7 +378,7 @@ export const INITIAL_TOUR_STATE: TourState = {
 
 export type TourAction =
   | { readonly type: 'open-first-visit' }
-  | { readonly type: 'open-from-button' }
+  | { readonly type: 'open-from-button'; readonly pathname: string }
   | { readonly type: 'close' }
   | { readonly type: 'set-steps-expanded'; readonly expanded: boolean }
   | { readonly type: 'show'; readonly step: TourStepId; readonly awaiting: string | null }
@@ -229,6 +402,7 @@ export function tourReducer(state: TourState, action: TourAction): TourState {
         ...state,
         open: true,
         opener: 'first-visit',
+        guide: tourGuideFor(TOUR_FIRST_VISIT_PATH),
         compact: true,
         stepsExpanded: false,
         settled: true,
@@ -238,6 +412,7 @@ export function tourReducer(state: TourState, action: TourAction): TourState {
         ...state,
         open: true,
         opener: state.open ? state.opener : 'button',
+        guide: state.open ? state.guide : tourGuideFor(action.pathname),
         ...compactnessOnOpen(state, false),
         // "How to use" asks for the steps, so a compact first-visit guide that is already open shows them.
         stepsExpanded: state.open,
@@ -272,7 +447,7 @@ export function tourReducer(state: TourState, action: TourAction): TourState {
         return { ...INITIAL_TOUR_STATE, focusRequest: state.focusRequest, settled: true };
       }
       // Somewhere the reader went on their own, so the outline would point at nothing they chose.
-      return { ...state, step: null, found: null, awaiting: null };
+      return { ...state, guide: tourGuideFor(action.pathname), step: null, found: null, awaiting: null };
     default:
       return state;
   }

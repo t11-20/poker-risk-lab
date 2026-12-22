@@ -297,6 +297,39 @@ export function figureDefect(figure) {
   return null;
 }
 
+// Each level's heading on /learn with the line that gives its lesson count and minutes.
+const LESSON_GROUPS_JS = `(() => {
+  const tidy = (el) => (el === null ? null : (el.textContent ?? '').replace(/\\s+/gu, ' ').trim());
+  const hidden = (el) => el === null || el.closest('[aria-hidden="true"]') !== null;
+  return [...document.querySelectorAll('.prl-learn-group')].map((group) => {
+    const title = group.querySelector('h2, h3');
+    const meta = group.querySelector('.prl-learn-group__meta');
+    return {
+      title: tidy(title),
+      titleHidden: hidden(title),
+      meta: tidy(meta),
+      metaHidden: hidden(meta),
+      titleFirst:
+        title !== null &&
+        meta !== null &&
+        (title.compareDocumentPosition(meta) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+    };
+  });
+})()`;
+
+// Returns a sentence describing the defect, or null when the group says its count and minutes in words.
+export function lessonGroupDefect(group) {
+  const title = (group.title ?? '').trim();
+  if (title === '' || group.titleHidden) return 'a group of lessons reaches the tree with no heading';
+  const meta = (group.meta ?? '').trim();
+  if (!/\b\d+ lessons?\b.*\b\d+ minutes?\b/u.test(meta)) {
+    return `"${title}" announces "${meta}", not its lessons and minutes in words`;
+  }
+  if (group.metaHidden) return `"${title}" hides its count and minutes from the tree`;
+  if (!group.titleFirst) return `"${title}" has its count read before its heading`;
+  return null;
+}
+
 const LIVE_REGIONS_JS = `
   [...document.querySelectorAll('[aria-live], [role="status"], [role="alert"]')].map((el) => ({
     role: el.getAttribute('role'),
@@ -645,12 +678,7 @@ async function gatherLearn(page) {
         .filter((entry) => !entry.ignored)
         .map((entry) => ({ name: entry.name, html: entry.html.slice(0, 80) })),
     ),
-    figures: await page.evaluate(
-      `(() => {
-        const row = document.querySelector('.prl-learn-page__figures');
-        return row === null ? null : (${METRICS_JS})(row);
-      })()`,
-    ),
+    groups: await page.evaluate(LESSON_GROUPS_JS),
   };
 }
 
@@ -719,26 +747,25 @@ const LEARN_CHECKS = [
   },
   {
     id: 'J1.6',
-    what: 'each figure at the top announces a label and a value together, never a bare number',
+    what: 'each group of lessons announces its count and its minutes in words, never a bare number',
     decide: (e) => {
-      if (e.figures === null) return fail('the figures block did not render on the curriculum index');
-      if (e.figures.length < 3) {
-        return fail(`only ${e.figures.length} figure(s) at the top of /learn; the header did not render`);
+      if (e.groups.length < 3) {
+        return fail(`only ${e.groups.length} group(s) of lessons on /learn; the curriculum did not render`);
       }
-      const defects = e.figures.map((figure) => figureDefect(figure)).filter((defect) => defect !== null);
+      const defects = e.groups.map((group) => lessonGroupDefect(group)).filter((defect) => defect !== null);
       if (defects.length > 0) {
         return fail(
-          `${defects.length} of ${e.figures.length} figure(s) announce a number a reader cannot ` +
-            `place: ${defects.slice(0, 3).join('; ')}`,
+          `${defects.length} of ${e.groups.length} group(s) announce a count a reader cannot place: ` +
+            defects.slice(0, 3).join('; '),
         );
       }
-      return pass(e.figures.map((figure) => `${figure.label} ${figure.value ?? figure.spoken}`).join(', '));
+      return pass(e.groups.map((group) => `${group.title}: ${group.meta}`).join(', '));
     },
   },
 ];
 
 export const QUIZ_VERDICT_OPENING =
-  /^(That matches the answer this lesson gives|That is not the answer this lesson gives)\./u;
+  /^(Yes\. That is this lesson’s answer|Not quite\. The lesson’s answer is marked)\./u;
 // "35.0 % is more than ±1.5 % from the computed 33.3 %." See `apps/web/src/lib/quiz-verdict.ts`.
 export const NUMERIC_VERDICT_OPENING = /^\S.* is (?:within ±.*? of|more than ±.*? from) the computed .*?\./u;
 
@@ -1183,13 +1210,13 @@ const QUIZ_REVIEW_CHECKS = [
       if (matched.chose.wanted === missed.chose.wanted) {
         return fail('both runs picked the same option, so nothing about correctness differed between them');
       }
-      if (!/^That matches the answer this lesson gives/u.test(matched.verdict ?? '')) {
+      if (!/^Yes\./u.test(matched.verdict ?? '')) {
         return fail(
           `the run that picked the lesson's own answer was told "${(matched.verdict ?? '').slice(0, 60)}", ` +
             'so it did not match after all and the two runs may have scored the same',
         );
       }
-      if (!/^That is not the answer this lesson gives/u.test(missed.verdict ?? '')) {
+      if (!/^Not quite\./u.test(missed.verdict ?? '')) {
         return fail(
           `the run that picked another option was told "${(missed.verdict ?? '').slice(0, 60)}", so it ` +
             'matched too and the two runs scored the same',
@@ -3106,9 +3133,22 @@ const LAB_OPTIONS_JS = `(() => [...document.querySelectorAll('form.prl-lab-filte
 
 const LAB_CONTEXT_MARKER = 'window.__prlLabContext';
 
+// Opens the filters through their summary, as a reader does. A select set by script submits from inside a
+// closed disclosure too, so without the `shown` count the check could not tell that nobody can reach one.
+const OPEN_LAB_FILTERS_JS = `(() => {
+  const filters = document.querySelector('form.prl-lab-filters details');
+  const summary = filters?.querySelector(':scope > summary') ?? null;
+  if (summary === null) return null;
+  const wasOpen = filters.open;
+  if (!wasOpen) summary.click();
+  const shown = [...filters.querySelectorAll('select')].filter((select) => select.checkVisibility());
+  return { wasOpen, shown: shown.length };
+})()`;
+
 // `wanting` is `'fewer'` or `'none'`, found from the counts the page prints.
 async function submitLabFilter(page, wanting) {
   await page.evaluate(`${LAB_CONTEXT_MARKER} = 'alive'; true`);
+  const filters = await page.evaluate(OPEN_LAB_FILTERS_JS);
   const chosen = await page.evaluate(
     `(() => {
       const wantEmpty = ${JSON.stringify(wanting === 'none')};
@@ -3136,7 +3176,7 @@ async function submitLabFilter(page, wanting) {
       return null;
     })()`,
   );
-  if (chosen === null) return { chosen: null };
+  if (chosen === null) return { chosen: null, filters };
   const submitted = await page.evaluate(
     `(() => {
       const button = document.querySelector('form.prl-lab-filters button[type="submit"]');
@@ -3145,11 +3185,12 @@ async function submitLabFilter(page, wanting) {
       return true;
     })()`,
   );
-  if (!submitted) return { chosen, submitted: false };
+  if (!submitted) return { chosen, filters, submitted: false };
   await page.settle(2500);
   const speech = await speechSoFar(page);
   return {
     chosen,
+    filters,
     submitted: true,
     url: await page.evaluate('location.href'),
     title: await page.evaluate('document.title'),
@@ -3219,6 +3260,7 @@ const LAB_INDEX_CHECKS = [
           would announce nothing;
         - the unfiltered title carries no count;
         - narrowing and emptying submits put the page's own count in the title;
+        - the filters open from their summary, and a filtered page loads with them open;
         - a run with no narrowing or zero-count option fails.
     */
     what: 'a filtered view announces its count, in the one channel a full document load has',
@@ -3229,6 +3271,12 @@ const LAB_INDEX_CHECKS = [
         return fail(
           'the filters offered no option that narrows the list, so no submit was made and nothing ' +
             `about the count was checked. What they offered: ${labOptionInventory(e.fields)}`,
+        );
+      }
+      if ((narrowed.filters?.shown ?? 0) === 0) {
+        return fail(
+          `opening "Filter scenarios" showed no selects (${JSON.stringify(narrowed.filters)}), so no ` +
+            'reader could reach the filters',
         );
       }
       if (narrowed.submitted !== true) return fail('the filter form has no submit control');
@@ -3271,6 +3319,11 @@ const LAB_INDEX_CHECKS = [
           'no filter combination on this catalogue narrows the list to nothing, so the half of this ' +
             'row about an empty result was never exercised. That is not a pass. What the unfiltered ' +
             `page offered: ${labOptionInventory(e.fields)}`,
+        );
+      }
+      if (emptied.filters?.wasOpen !== true) {
+        return fail(
+          'the filtered page loaded with the filters closed, so nothing on it says which filter is on',
         );
       }
       const emptyShown = labCountShown(emptied.summary);

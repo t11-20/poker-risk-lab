@@ -435,6 +435,11 @@ export interface HandReviewResponse {
    * the commitment. Optional because responses from before it was sent carry none.
    */
   readonly buttonSeat?: number;
+  /**
+   * What each seat posted before the first decision, zero included. Absent when the log does not match
+   * the stored blinds, and on responses from before it was sent.
+   */
+  readonly forcedBets?: readonly HandReviewForcedBet[];
   /** Merkle proofs for the cards that legitimately became public. */
   readonly reveal: unknown;
   readonly verification: {
@@ -446,6 +451,11 @@ export interface HandReviewResponse {
   /** `showdownWinners` of the stored result: empty unless the hand settled at a showdown. */
   readonly showdownWinners: readonly number[];
   readonly decisions: readonly HandReviewDecision[];
+}
+
+export interface HandReviewForcedBet {
+  readonly seat: number;
+  readonly amount: number;
 }
 
 export interface HandReviewSeat {

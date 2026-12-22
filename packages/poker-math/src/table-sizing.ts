@@ -70,7 +70,7 @@ export function presetTo(preset: SizingPreset, context: SizingContext): number {
 
 /** One size the table offers, and which control offers it. */
 export interface OfferedSize {
-  /** `'minimum'` is the floor, which is what an untouched sizer sends. */
+  /** `'minimum'` is the floor, which no preset names. */
   readonly id: 'minimum' | SizingPreset['id'];
   readonly to: number;
 }

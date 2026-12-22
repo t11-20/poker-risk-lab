@@ -115,20 +115,17 @@ describe('Learn at 360px with 200% text', () => {
     assert.doesNotMatch(learn, /\bhyphens:\s*auto/u);
   });
 
-  // `overflow-wrap: anywhere` tore "overcards" inside a 115px leftover, so below 20em the chip sits on
-  // its own row and wraps at hyphens. The default size keeps anywhere and its layout.
-  it('gives a scenario id its own row below 20em and keeps anywhere at the default size', () => {
-    assert.equal(
-      declares(unconditional(learn), '.prl-learn-scenario__id', 'overflow-wrap', 'anywhere'),
-      true,
+  // The card printed its raw scenario id, which tore "overcards" on a phone. It now prints none.
+  it('draws no scenario id on a lesson scenario card', () => {
+    assert.doesNotMatch(learn, /\.prl-learn-scenario__id/u);
+    const renderer = readFileSync(join(STYLES, '..', 'components', 'LessonBlockRenderer.tsx'), 'utf8');
+    assert.match(
+      renderer,
+      /href=\{`\/lab\/\$\{block\.scenarioId\}`\}/u,
+      'the card no longer links its scenario',
     );
-    assert.ok(declares(phone(), '.prl-learn-scenario__id', 'overflow-wrap', 'normal'));
-    assert.ok(declares(phone(), '.prl-learn-scenario__id', 'margin-inline-start', '0'));
-    assert.ok(declares(phone(), '.prl-learn-scenario__id', 'min-width', '0'));
+    assert.doesNotMatch(renderer, /(?<!\$)\{block\.scenarioId\}/u, 'the card prints the raw id');
     assert.ok(declares(phone(), '.prl-learn-scenario', 'padding-inline', 'var(--prl-space-3)'));
-    assert.ok(declares(phone(), '.prl-learn-scenario .prl-btn', 'flex-direction', 'column'));
-    assert.ok(declares(phone(), '.prl-learn-scenario .prl-btn', 'flex-wrap', 'nowrap'));
-    assert.ok(declares(phone(), '.prl-learn-scenario .prl-btn', 'padding-inline', 'var(--prl-space-4)'));
   });
 
   // Beside the index, "consequences" (186px) and "commitment" (159px) had 142px.
@@ -145,10 +142,16 @@ describe('the home hand example at 360px with 200% text', () => {
     assert.ok(declares(unconditional(home), '.prl-spot__cards', 'flex-wrap', 'wrap'));
   });
 
-  // Side by side, "25.0%" broke one digit a line.
-  it('stacks the two figures', () => {
+  // Side by side, each button had about 39px inside its padding for "Call 40".
+  it('stacks the two choices', () => {
     const phone = blocks(home, PHONE_AT_200).join('\n');
-    assert.ok(declares(phone, '.prl-spot__figures', 'grid-template-columns', 'minmax(0, 1fr)'));
+    assert.ok(declares(phone, '.prl-spot__options', 'grid-template-columns', 'minmax(0, 1fr)'));
+  });
+
+  it('stacks the two endings on any phone, and draws neither differently', () => {
+    const narrow = blocks(home, '@media (width < 30em)').join('\n');
+    assert.ok(declares(narrow, '.prl-spot__endings', 'grid-template-columns', 'minmax(0, 1fr)'));
+    assert.doesNotMatch(home, /prl-spot__ending(?:--|\[|:nth|:first|:last)/u);
   });
 });
 

@@ -123,7 +123,7 @@ The light value of each is declared twice (the `prefers-color-scheme` block and
   colour. A red heart or green club there would read as a risk or a result, and the shape plus the
   word already name the place. The header bar no longer carries them: the words name each place, and
   their width is what the theme switch needed to stay on one row at 860px. They remain in the phone
-  menu, the footer, page heads and the home page.
+  menu, page heads and the home page.
 
 ### 2.3 Measured contrast
 
@@ -168,6 +168,9 @@ wash, edge, veil or elevation token, in any rule, the table's included.
 Panel surfaces are `.prl-panel` and `.prl-panel--inset`. The 4.0 edge and
 veil tokens are gone, with the navy table and the old card tokens, now that the table is flat too.
 
+A panel has one heading, its title. No number and no small label sits beside it. Numbers stay where the
+order matters: lessons, the quiz position and the streets of a hand.
+
 **Removed, and why.** The 4.0 system built depth from translucent "glass" panes over a tinted page
 wash, a five-level elevation ladder of double shadows, lit top hairlines, gradient sheens on
 buttons, and coloured bars down the left edge of cards and callouts. Together they read as a
@@ -181,11 +184,11 @@ every tint, a halo beside every shadow, the wash composited into every contrast 
 | header, pills, Coach sheet, replay transport, learn rail and quiz pill, action bar, secondary and danger buttons | glass tint plus `backdrop-filter` | opaque surface token |
 | 81 `box-shadow` declarations in 78 rules across `components.css` and the route sheets | `--prl-elevation-1..4` shadows, and the `--_ring` mechanism that kept the halo beside them | none; base.css's halo is the only shadow |
 | 38 rules | lit top / shaded bottom edge (`--prl-edge-lit/-shade`) | one `--prl-line` hairline |
-| `.prl-btn--primary`, `.prl-range` thumb, `.prl-play .prl-action-btn--primary` | gradient sheen | one flat fill, darker on hover |
+| `.prl-btn--primary`, `.prl-range` thumb | gradient sheen | one flat fill, darker on hover |
 | `.prl-callout` and its four tones, `.prl-suggestion`, `.prl-uncertainty`, `.prl-error`, `.prl-stage__chosen`, `.prl-learn-scenario`, `.prl-term__panel`, `.prl-learn-quiz__explanation`, `.prl-learn-quiz__verdict`, the quiz's numeric error, `.prl-learn-entry[data-start]`, `.prl-lab-card__state`, `.prl-legal-flag`, `.prl-play__join`/`__invite`, `.prl-legend-disclaimers`, `.prl-source-note`, `.prl-gate__caveat` | coloured or grey 2–4px left-edge bar | a full hairline box; the tone is carried by the marker word (semibold, muted and medium on a note), its glyph, and red/amber only for warning and misconception. A note uses the decorative line, not the strong edge |
 | `.prl-legend-decision[data-actor]` | accent bar for yours, grey for the model's | a full accent edge on yours, which the page's own copy describes |
 | `.prl-timeline__street` | accent rail | 1px `--prl-line-strong` rail |
-| `.prl-lab-card`, `.prl-legend-card`, `.prl-learn-entry`, `.prl-timeline__marker` hover | lift (`translateY`) plus a bigger shadow | a surface step and a stronger edge |
+| `.prl-lab-card`, `.prl-legend-card`, `.prl-learn-entry`, `.prl-timeline__marker` hover | lift (`translateY`) plus a bigger shadow | a surface step and a stronger edge; a lesson row has no edge, so the step alone |
 | `Callout` "Insight", `TraitBars` "Signature axis" | `◆` glyph | the word alone |
 | header nav and Play button | coloured suit marks | none (see §2.2) |
 
@@ -700,7 +703,7 @@ Deltas always carry an explicit `+`/`−` **and** a word, never colour alone.
 | 2.4.11 Focus not obscured | Sticky nav has `scroll-padding-top` so a focused element is never behind it. No route pins a second surface to the bottom edge above 600px (§10.1) |
 | 2.4.3 Focus order, modal surfaces | A focus trap must cycle the **tabbable** set, not the focusable one — a radio group is ONE tab stop, at the *checked* radio. Cycling `focusable[length - 1]` traps only readers who happen to have selected the last radio. And because arrow keys move focus inside a group natively, with nothing for a `keydown` handler to cancel, Tab handling alone is not a trap: the sheet also pulls focus back from a `focusin` listener while it is open |
 | 2.5.8 Target size | 44×44 minimum |
-| 4.1.2 / 4.1.3 Status | Table updates in `aria-live="polite"`. Focus is never moved by a remote event |
+| 4.1.2 / 4.1.3 Status | Table updates in `aria-live="polite"`. A remote event moves focus in one case only: the reader's turn starts while no control has focus, and the "Your turn" group takes it, so Fold is one Tab away. A focused control always keeps its focus |
 | 1.3.1 Structure | One `h1` per page; `@prl/ui` components never emit `h1` |
 | 2.3.3 Animation | `prefers-reduced-motion` honoured throughout, §5.3 |
 
@@ -804,39 +807,19 @@ Five destinations, in learning order, with the numbered-system motif:
   sentinel — no scroll listener). §9.3.
 * The current destination uses the neutral active fill, a `::after` ring in `--prl-line-strong`,
   semibold weight and `aria-current="page"`. Play has its own accent fill and carries an inset
-  ring when current. The Lab count stays outlined so it reads as supporting information.
+  ring when current.
 * **The theme switch** — Light, Dark, System, three native radios in a fieldset named "Colour
   theme" — sits in the header bar from 860px and in the menu sheet below it, so exactly one copy is
   rendered. System is the default; a choice is saved under `prl-theme` in `localStorage` and applied
   before first paint. The checked word uses semibold weight and an inset `::before` with a neutral
   active fill and a `--prl-line-strong` ring. Arrow keys move between options.
-* In forced colors the current bar destination uses the `Highlight` and `HighlightText` pair,
-  including the current Lab tab's count. Play has a `ButtonText` border when another destination
+* In forced colors the current bar destination uses the `Highlight` and `HighlightText` pair.
+  Play has a `ButtonText` border when another destination
   is current. The checked theme word has an inset 2px `Highlight` ring in the bar and menu sheet.
 * Below 860px: a full-screen sheet, focus-trapped, `Escape` to close, opening with an accent
   wipe on `--prl-dur-in`.
 * The **units badge** is permanent in the header, always reading `1,000 UNITS` with an
   accessible description that they are free and valueless. Never a currency symbol.
-
-### 9.1 The process spine
-
-The reference tells a process story; ours is the educational loop, and it appears as a
-numbered spine on the home page and as a breadcrumb inside a hand:
-
-```
-01 LEARN → 02 CALCULATE → 03 DECIDE → 04 REVIEW
-```
-
-It is a **loop**, and the copy says so: step 04 leads back to 01. A linear four-step graphic
-implies you are finished at the end, which is exactly the belief the review step exists to
-correct.
-
-The connector is a border on the **list**, not on each step, so it is one continuous hairline
-rather than four segments with gaps. Each step meets it with a short accent tick; the current
-step's tick is longer *and* its label goes accent, so the state is never carried by colour
-alone. There are no arrow glyphs: `content: "→"` in a pseudo-element is announced by some
-screen readers as "right arrow" between every step, and the ordered list plus the numerals
-already carry the ordering.
 
 ### 9.2 The app-shell tokens
 
@@ -907,9 +890,9 @@ on the pixel shown here, and at 200% text a 1440px window takes the 720px layout
 Two narrower ranges exist for large text. Below `20em` (a window under 320px at the default size, under
 640px at 200%):
 
-- **Paired items stack.** A lesson card's number goes above its text, an assumption's index above its
+- **Paired items stack.** A lesson row's number goes above its text, an assumption's index above its
   sentence, a quiz radio above its answer and a Legends sigil above the names. The glossary's related
-  terms, the Legends contrast list, the home spot figures and the review summary take one track. The
+  terms, the Legends contrast list, the home hand's two buttons and the review summary take one track. The
   equity readout's figures go under the name, on `/play` as in the Coach, and a side pot's seats go
   under its amount.
 - **Each seat at the table takes a row.** The field is one track, and the seats and the board keep the

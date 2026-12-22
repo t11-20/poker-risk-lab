@@ -10,7 +10,7 @@ export function GlossaryMeaning(props: {
   return (
     <>
       <strong>{lead}</strong>
-      {rest === null ? null : ` ${rest}`}
+      {rest === null ? null : `${/[.!?]$/u.test(lead) ? '' : '.'} ${rest}`}
     </>
   );
 }
