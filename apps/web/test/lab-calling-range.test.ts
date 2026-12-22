@@ -181,10 +181,14 @@ describe('the Lab reads a bet or raise against what continues', () => {
       for (const [index, row] of report.candidates.entries()) {
         const before = guessed.candidates[index];
         assert.ok(before !== undefined && before.to === row.to, scenario.id);
-        if (row.to === undefined) continue;
-        const { action: chosen, to } = row;
         const verdict = (from: typeof report) =>
-          judgeConsistency({ report: from, action: chosen, to, bigBlind: scenario.bigBlind }).consistent;
+          judgeConsistency({
+            report: from,
+            action: row.action,
+            ...(row.to === undefined ? {} : { to: row.to }),
+            bigBlind: scenario.bigBlind,
+            setAside: scenario.actionsSetAside ?? [],
+          }).consistent;
         if (verdict(report) === verdict(guessed)) continue;
         assert.equal(verdict(report), false, `${scenario.id}: ${row.action} ${row.to} became consistent`);
         found.push([scenario.id, row.to, before.ev.toFixed(1), row.ev.toFixed(1)]);
