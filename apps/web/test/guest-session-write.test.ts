@@ -19,6 +19,7 @@ Object.defineProperty(globalThis, 'window', {
   writable: true,
 });
 
+const { subscribeToAcceptedMutations } = await import('../src/lib/api.ts');
 const { writeToken } = await import('../src/lib/guest-session.ts');
 const { submitQuizAttempt } = await import('../src/lib/quiz-attempts.ts');
 const { submitLessonRead } = await import('../src/lib/lesson-reads.ts');
@@ -90,6 +91,21 @@ describe('a write with no session mints a guest first', () => {
       const writes = seen.filter((call) => call.method === 'POST' && !call.path.endsWith('/auth/guest'));
       assert.ok(writes.length === 2);
       for (const write of writes) assert.equal(write.token, 'guest-token');
+    });
+  });
+
+  it('tells the header to re-read the session once the guest exists', async () => {
+    await withApi({}, async () => {
+      let fired = 0;
+      const unsubscribe = subscribeToAcceptedMutations(() => {
+        fired += 1;
+      });
+      try {
+        await writeToken();
+      } finally {
+        unsubscribe();
+      }
+      assert.equal(fired, 1, 'The header shows units only after a re-read, so the mint must signal it.');
     });
   });
 
