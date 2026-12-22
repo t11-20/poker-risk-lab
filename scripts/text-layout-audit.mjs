@@ -224,8 +224,8 @@ const FLOOR_PER_MEASUREMENT = {
 };
 
 /**
- * About a third of each detector on the default run. Only `/` and a Legends profile produce clip tests:
- * the charts on the `/legends` cards made nine in ten of them, and those cards no longer draw one.
+ * About a third of each detector on the default run. Clip tests measured 380 and 152 on 2026-12-23, all
+ * from `/` and one Legends profile, after the `/legends` cards stopped drawing a chart each.
  */
 const DEFAULT_RUN_FLOORS = {
   main: { textBoxes: 14225, ownBox: 14225, clipTests: 126, frameTests: 10153, pairs: 12012, breakTests: 78 },
