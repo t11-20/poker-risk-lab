@@ -637,7 +637,7 @@ point is not whether the information exists but whether it arrives.
 | 1.2 | auto | VO + Command + H (or `H`) to the first heading | A single level-1 heading naming the curriculum is announced, with its level. | |
 | 1.3 | auto | Continue by heading | Each group of lessons (Intro, Core, Advanced) announces as a heading at level 2 or 3, in an order that never skips a level. | |
 | 1.4 | auto | Rotor → Links (or `K`) | Every lesson link announces the lesson's title. No link announces as a bare number, a glyph, or "link". | |
-| 1.6 | auto | Read the figures at the top (VO + Right / Down) | Each figure announces a **label and a value together** ("Lessons, 17"), never a bare number. | |
+| 1.6 | auto | Read the line under each group heading (VO + Right / Down) | Each line announces its **lessons and minutes in words** ("4 lessons · 19 minutes"), never a bare number. | |
 
 > **1.5 is missing on purpose.** It asked for a disclosure `/learn` has never had, and it was
 > retired rather than renumbered — see section 5. The number stays unused so that an older report
@@ -697,7 +697,7 @@ units left; out of units, the band shows "Reset my units to the starting amount"
 | # | Checked by | Step (keys) | Assertion | Result |
 |---|---|---|---|---|
 | 4.1 | auto | Load `/lab` | Title **"Scenario Lab — Poker Risk Lab"** announced. | |
-| 4.2 | auto | Tab to the filters, change one, submit | The new count is announced. Submitting is a full document load, so it arrives in that document's TITLE — **"Scenario Lab — 12 of 36 scenarios — Poker Risk Lab"** — and not from the summary line, which arrives already holding its text and announces nothing. A filter that narrows the list to nothing must announce that, not leave it to be discovered by scrolling. | |
+| 4.2 | auto | Open "Filter scenarios", change one, submit | The new count is announced. Submitting is a full document load, so it arrives in that document's TITLE — **"Scenario Lab — 12 of 36 scenarios — Poker Risk Lab"** — and not from the summary line, which arrives already holding its text and announces nothing. A filter that narrows the list to nothing must announce that, not leave it to be discovered by scrolling. | |
 | 4.3 | auto | Open a scenario | The situation announces: the position, the stacks, the board and the price, each with a label. | |
 | 4.4 | auto | Make a decision | The analysis reveal is announced politely: **"The analysis for &lt;scenario&gt; is now shown below your decision."** | |
 | 4.5 | auto | Read the analysis | Every figure announces with its label and its unit. Every figure that has an interval announces the interval with it. No bare number. | |

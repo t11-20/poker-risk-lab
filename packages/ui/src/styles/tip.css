@@ -15,6 +15,7 @@
 }
 
 /**
+ * No ring at rest, so a row of labels reads as labels. The transparent border holds the ring's place.
  * 24px, WCAG 2.2's target floor rather than the 44px of a consequential control: eight of these sit
  * beside labels in the Coach, and at 44px each label row would grow by the height of the label again.
  */
@@ -25,31 +26,25 @@
   width: var(--prl-space-8);
   height: var(--prl-space-8);
   padding: 0;
-  border: 1px solid var(--prl-line-strong);
+  border: 1px solid transparent;
   border-radius: var(--prl-radius-pill);
   background-color: transparent;
-  color: var(--prl-text-secondary);
+  color: var(--prl-text-muted);
   font-size: var(--prl-type-label);
   font-weight: var(--prl-weight-semibold);
   letter-spacing: normal;
   line-height: 1;
   cursor: pointer;
   transition:
-    background-color var(--prl-dur-fast) var(--prl-ease-material),
     border-color var(--prl-dur-fast) var(--prl-ease-material),
     color var(--prl-dur-fast) var(--prl-ease-material);
 }
 
-.prl-tip__button:hover {
+.prl-tip__button:hover,
+.prl-tip__button:focus-visible,
+.prl-tip__button[aria-expanded="true"] {
   border-color: var(--prl-accent-edge);
   color: var(--prl-accent-text);
-}
-
-/** Open is a fill as well as `aria-expanded`, so the state is not carried by the border colour alone. */
-.prl-tip__button[aria-expanded="true"] {
-  border-color: var(--prl-accent-fill);
-  background-color: var(--prl-accent-fill);
-  color: var(--prl-text-on-accent);
 }
 
 /**
@@ -113,6 +108,13 @@
 
   to {
     opacity: 1;
+  }
+}
+
+/* Forced colours may drop the muted ink, so the ring always says this is a control. */
+@media (forced-colors: active) {
+  .prl-tip__button {
+    border-color: ButtonBorder;
   }
 }
 
