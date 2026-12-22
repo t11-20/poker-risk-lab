@@ -4,6 +4,7 @@
  * in force and warns when the profiles are bundled sample data.
  */
 
+import type { LegendProfileCardDto } from '@prl/contracts';
 import { Callout, Chip, pluralise } from '@prl/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -52,6 +53,25 @@ const FRAMING_ID = 'what-these-profiles-are';
 
 const SETTING_ID = 'how-the-opponent-plays';
 
+/** Easiest to read first: one that calls too much, one that plays by the book, one that waits. */
+const FIRST_OPPONENT_IDS: readonly string[] = ['calling-station', 'fundamentals-coach', 'patient-technician'];
+
+interface ProfileSection {
+  readonly title: string;
+  readonly profiles: readonly LegendProfileCardDto[];
+}
+
+/** A first opponent that did not load is skipped. With none of them, one plain list. */
+function profileSections(all: readonly LegendProfileCardDto[]): readonly ProfileSection[] {
+  const first = FIRST_OPPONENT_IDS.flatMap((id) => all.filter((profile) => profile.id === id));
+  if (first.length === 0) return [{ title: 'The profiles', profiles: all }];
+  const more = all.filter((profile) => !first.includes(profile));
+  return [
+    { title: 'Good first opponents', profiles: first },
+    ...(more.length === 0 ? [] : [{ title: 'More styles', profiles: more }]),
+  ];
+}
+
 export default async function LegendsPage({
   searchParams,
 }: {
@@ -66,6 +86,7 @@ export default async function LegendsPage({
     profiles.data.profiles.find((profile) => profile.id === (Array.isArray(asked) ? asked[0] : asked))?.id ??
     null;
   const { namingMode, universalDisclaimer, difficulties } = profiles.data;
+  const sections = profileSections(profiles.data.profiles);
 
   return (
     <div className="prl-legend-page">
@@ -106,10 +127,9 @@ export default async function LegendsPage({
         <LegendQuickStart
           difficulty={difficulty}
           framingHref={`#${FRAMING_ID}`}
-          profiles={profiles.data.profiles.map((profile) => ({
-            id: profile.id,
-            archetypeName: profile.disclosure.archetypeName,
-          }))}
+          profiles={sections
+            .flatMap((section) => section.profiles)
+            .map((profile) => ({ id: profile.id, archetypeName: profile.disclosure.archetypeName }))}
           selected={opponent}
           settingHref={`#${SETTING_ID}`}
           settings={difficulties.map(({ id, label, coachAvailable }) => ({ id, label, coachAvailable }))}
@@ -132,23 +152,21 @@ export default async function LegendsPage({
           selected={difficulty}
         />
 
-        <section className="prl-legend-section">
-          <h2>The profiles</h2>
-          <p className="prl-prose">
-            Each card shows the three traits that define the style. The chart shows all sixteen. A high number
-            is a different opponent, not a better one.
-          </p>
-          <div className="prl-legend-grid">
-            {profiles.data.profiles.map((profile) => (
-              <LegendCard
-                difficulty={difficulty}
-                key={profile.id}
-                profile={profile}
-                shownAbove={{ text: universalDisclaimer, href: `#${FRAMING_ID}` }}
-              />
-            ))}
-          </div>
-        </section>
+        {sections.map((section) => (
+          <section className="prl-legend-section" key={section.title}>
+            <h2>{section.title}</h2>
+            <div className="prl-legend-grid">
+              {section.profiles.map((profile) => (
+                <LegendCard
+                  difficulty={difficulty}
+                  key={profile.id}
+                  profile={profile}
+                  shownAbove={{ text: universalDisclaimer, href: `#${FRAMING_ID}` }}
+                />
+              ))}
+            </div>
+          </section>
+        ))}
       </LegendDifficultyScope>
     </div>
   );

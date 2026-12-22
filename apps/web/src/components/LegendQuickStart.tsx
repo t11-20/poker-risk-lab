@@ -18,7 +18,7 @@ const SELECT_ID = 'legend-quick-start-opponent';
 const SETTING_ID = 'legend-quick-start-setting';
 
 export interface LegendQuickStartProps {
-  /** Archetype names only, never the attributed name. */
+  /** Archetype names only, never the attributed name. The first is preselected when `selected` is null. */
   readonly profiles: readonly { readonly id: string; readonly archetypeName: string }[];
   readonly settings: readonly SettingName[];
   readonly difficulty: LegendDifficulty;

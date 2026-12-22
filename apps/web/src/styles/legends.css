@@ -12,7 +12,7 @@
 
 /**
  * Grid floors built from the ramp, like `--prl-container`.
- *   --prl-legend-card-min     a portrait card: sigil, three metrics, a radar, prose
+ *   --prl-legend-card-min     a card: sigil, name, tagline, disclaimers, two buttons
  *   --prl-legend-column-min   a comparison column, or a block of metrics
  *   --prl-legend-option-min   one radio option with a description
  *   --prl-legend-pick-min     one compare checkbox, whose longest name needs 233px plus 47px of chrome
@@ -445,11 +445,11 @@
 }
 
 /**
- * Each card spans six rows of the grid and shares them with its neighbours, so names, metrics, radars
- * and actions sit on common lines. `6` is `LegendCard`'s child count. Subgrid is Safari 16, Chrome 117.
+ * Each card spans three rows of the grid and shares them with its neighbours, so names, disclaimers and
+ * actions sit on common lines. `3` is `LegendCard`'s child count. Subgrid is Safari 16, Chrome 117.
  */
 .prl-legend-grid > .prl-legend-card {
-  grid-row: span 6;
+  grid-row: span 3;
   grid-template-rows: subgrid;
 }
 
@@ -468,7 +468,7 @@
 }
 
 /**
- * A longer disclaimer in the row sizes this track for all three cards. A shorter one stays under its radar
+ * A longer disclaimer in the row sizes this track for all three cards. A shorter one stays under its name
  * and the spare space falls above the actions, where it reads as padding, not as a 168px hole.
  */
 .prl-legend-grid > .prl-legend-card > .prl-legend-disclaimers {
