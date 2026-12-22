@@ -24,7 +24,7 @@ function spot(overrides: Partial<BehindSpot> = {}): CoachInput {
     heroStack: 1000,
     opponentStacks: [1000],
     bigBlind: 20,
-    wholeRangeContinues: true,
+    assumedFoldEquity: 0.35,
     ...overrides,
   });
 }
@@ -58,9 +58,25 @@ describe('repriceAtFoldEquity', () => {
     });
   }
 
+  it('starts at 0% where nobody folds, and moves from there to the report told a rate', () => {
+    const { assumedFoldEquity: _rate, ...unstated } = spot();
+    const report = buildCoachReport({ ...unstated, wholeRangeContinues: true });
+    const repriced = repriceAtFoldEquity(report, 0.35);
+    assert.ok(repriced.kind === 'available');
+    assert.equal(repriced.analysedFoldEquity, 0);
+    const told = buildCoachReport(spot());
+    for (const [index, row] of repriced.rows.entries()) {
+      assert.ok(
+        Math.abs(row.ev - (told.candidates[index]?.ev ?? Number.NaN)) < 1e-9,
+        `${row.action} ${row.to}`,
+      );
+    }
+  });
+
   it('refuses a table priced against the hands that continue, even where every row has one fold rate', () => {
     // The one known hand calls every size, so every raise row reads the same fold rate: none.
-    const report = buildCoachReport(spot({ wholeRangeContinues: false, opponentStacks: [50] }));
+    const { assumedFoldEquity: _rate, ...unstated } = spot({ opponentStacks: [50] });
+    const report = buildCoachReport(unstated);
     const rates = report.candidates.flatMap((row) => row.foldEquityAssumed ?? []);
     assert.ok(rates.length > 1 && new Set(rates).size === 1, 'the premise: one rate on several rows');
     assert.notEqual(rates[0], 0.35);

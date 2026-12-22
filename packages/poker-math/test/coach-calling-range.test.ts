@@ -159,7 +159,7 @@ test('a bet ahead of what calls it is the reading, and states the fold rate it w
 });
 
 test('a table priced at one fold rate for every size keeps its reason and caveat', () => {
-  const report = buildCoachReport(river(0, { wholeRangeContinues: true }));
+  const report = buildCoachReport(river(0, { assumedFoldEquity: 0.35 }));
   assert.equal(
     report.suggestion.reason,
     'Betting is ahead by 18.7 units over checking. Betting ' +
@@ -320,24 +320,74 @@ test('a share of exactly nothing stays a probability', () => {
   assert.equal(report.suggestion.action, 'fold');
 });
 
-test('a spot that says the whole range continues keeps the flat fold rate and the whole-range share', () => {
+test('a spot that says the whole range continues prices every size at no folds (REGRESSION)', () => {
   for (const toCall of [0, 50]) {
     const report = buildCoachReport(river(toCall, { wholeRangeContinues: true }));
     const sized = report.candidates.filter((c) => c.action === 'bet' || c.action === 'raise');
     assert.equal(sized.length, 6);
     for (const row of sized) {
-      assert.equal(row.foldEquityAssumed, 0.35);
+      assert.equal(row.foldEquityAssumed, 0);
       assert.equal(row.potShareIfCalled, 20 / 39);
     }
-    // 0.35 x 100 + 0.65 x ((20/39) x 300 - 100) = 70, and facing 50 the pot-sized raise to 250 is
-    // 0.35 x 150 + 0.65 x ((20/39) x 600 - 250) = 90.
-    close(rowAt(report, toCall === 0 ? 100 : 250).ev, toCall === 0 ? 70 : 90, 'EV');
-    assert.deepEqual(
-      report.suggestion.sizeRange,
-      toCall === 0 ? { min: 10, max: 100 } : { min: 100, max: 300 },
-    );
-    assert.deepEqual(report, buildCoachReport(river(toCall, { assumedFoldEquity: 0.35 })));
+    // (20/39) x 300 - 100 = 53.8, and facing 50 the pot-sized raise to 250 is (20/39) x 600 - 250 = 57.7.
+    const called = toCall === 0 ? (20 / 39) * 300 - 100 : (20 / 39) * 600 - 250;
+    close(rowAt(report, toCall === 0 ? 100 : 250).ev, called, 'EV');
+    const said = 'Bet and raise figures assume every bet is called, as this spot says.';
+    assert.ok(report.assumptions.includes(said), report.assumptions.join('\n'));
+    // A stated rate of 0 is the same table. Only the sentence about where the rate comes from differs.
+    const { assumptions: _said, ...figures } = report;
+    const { assumptions: _guess, ...stated } = buildCoachReport(river(toCall, { assumedFoldEquity: 0 }));
+    assert.deepEqual(figures, stated);
   }
+});
+
+test('a spot that says nobody folds and also states a fold rate above 0 is refused', () => {
+  const both = (rate: number) => river(50, { wholeRangeContinues: true, assumedFoldEquity: rate });
+  assert.throws(() => buildCoachReport(both(0.35)), /says nobody folds, but assumedFoldEquity is 0\.35/);
+  assert.doesNotThrow(() => buildCoachReport(both(0)));
+});
+
+test('with several callers possible, a spot where nobody folds says only one is counted (REGRESSION)', () => {
+  const range = parseRange('99, AK, KQ, KT, QQ, 88', parseCards(`${HERO} ${BOARD}`));
+  const report = buildCoachReport(
+    river(50, {
+      wholeRangeContinues: true,
+      opponents: [
+        { label: 'the bettor', range },
+        { label: 'the caller', range },
+      ],
+      opponentStacks: [
+        { behind: 250, committedThisStreet: 50 },
+        { behind: 250, committedThisStreet: 50 },
+      ],
+    }),
+  );
+  const stated = report.assumptions.filter((line) => line.startsWith('Bet and raise figures assume'));
+  assert.deepEqual(stated, [
+    'Bet and raise figures assume nobody folds, but count the units of one caller only.',
+  ]);
+});
+
+test('beside an all-in seat, a spot where nobody folds says every bet is called and nothing of a guess', () => {
+  const range = parseRange('99, AK, KQ, KT, QQ, 88', parseCards(`${HERO} ${BOARD}`));
+  const report = buildCoachReport(
+    river(50, {
+      wholeRangeContinues: true,
+      opponents: [
+        { label: 'the bettor', range },
+        { label: 'the caller', range },
+      ],
+      opponentStacks: [
+        { behind: 0, committedThisStreet: 50 },
+        { behind: 250, committedThisStreet: 50 },
+      ],
+    }),
+  );
+  const stated = report.assumptions.filter((line) => line.startsWith('Bet and raise figures assume'));
+  assert.deepEqual(stated, ['Bet and raise figures assume every bet is called, as this spot says.']);
+  const rates = report.candidates.flatMap((row) => row.foldEquityAssumed ?? []);
+  assert.ok(rates.length > 0, 'no bet or raise row; a sweep of nothing');
+  assert.deepEqual([...new Set(rates)], [0]);
 });
 
 test('before the flop, multiway, against an all-in seat and into an empty pot nothing is narrowed', () => {

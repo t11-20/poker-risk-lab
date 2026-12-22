@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { scenarioById } from '@prl/content';
+import { scenarioById, scenarios } from '@prl/content';
 import { buildCoachReport } from '@prl/poker-math';
 import { judgeConsistency } from '../src/lib/consistency.ts';
 import { coachInputFor } from './lab-coach-input.ts';
@@ -53,5 +53,22 @@ describe('a set-aside action on the Lab screen', () => {
     assert.match(stage, /bigBlind,\s*scenario\.actionsSetAside,\s*\)/);
     assert.match(stage, /this scenario does not evaluate that action/);
     assert.match(stage, /judgement\.setAside \? 'not evaluated in this scenario'/);
+  });
+
+  it('gets no fold slider, whose rows are all raises the scenario does not judge', () => {
+    const setAside = scenarios().filter((one) => one.actionsSetAside !== undefined);
+    assert.ok(setAside.length > 0, 'premise: a shipped scenario sets an action aside');
+    for (const one of setAside) {
+      const folding = buildCoachReport(coachInputFor(one)).candidates.filter(
+        (row) => row.foldEquityAssumed !== undefined,
+      );
+      assert.ok(folding.length > 0, `${one.id}: no row reads a fold frequency`);
+      assert.ok(
+        folding.every((row) => one.actionsSetAside?.some((action) => action === row.action)),
+        `${one.id}: hiding the slider would hide a row the scenario judges`,
+      );
+    }
+    const stage = readFileSync(join(SRC, 'components', 'ScenarioStage.tsx'), 'utf8');
+    assert.match(stage, /actionsSetAside\?\.includes\('raise'\) \? null : <FoldEquityControl/u);
   });
 });

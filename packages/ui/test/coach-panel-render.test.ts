@@ -1185,3 +1185,16 @@ test('the Coach explains expected value, the assumed hands and the margin of err
   );
   assert.doesNotMatch(bare, /<button/u);
 });
+
+test('a row nobody folds to says so, instead of a rate of 0%', async () => {
+  const at = (foldEquityAssumed: number): CoachReport => ({
+    ...NINE_OUT_DRAW,
+    candidates: NINE_OUT_DRAW.candidates.map((row) =>
+      row.action === 'raise' ? { ...row, foldEquityAssumed } : row,
+    ),
+  });
+  const never = await render(at(0));
+  assert.match(never, /assumes opponents never fold/u);
+  assert.doesNotMatch(never, /assumes opponents fold/u);
+  assert.match(await render(at(0.35)), /assumes opponents fold 35/u);
+});

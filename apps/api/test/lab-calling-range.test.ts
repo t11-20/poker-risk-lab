@@ -1,6 +1,6 @@
 /**
  * The Lab's readings through the task the route builds and the thread that prices it. A scenario that
- * says the opponent does not fold reaches the thread saying so, and every size keeps one fold rate.
+ * says the opponent does not fold reaches the thread saying so, and no size is given a fold rate.
  */
 
 import assert from 'node:assert/strict';
@@ -24,7 +24,7 @@ test('the task carries the statement, and the thread prices from it', async () =
 
   const rates = (await pool.runCoach(task)).candidates.flatMap((row) => row.foldEquityAssumed ?? []);
   assert.ok(rates.length > 1, 'no raise rows; a sweep of nothing');
-  assert.deepEqual([...new Set(rates)], [0.35]);
+  assert.deepEqual([...new Set(rates)], [0]);
 
   // The same task without the statement is priced size by size.
   const { wholeRangeContinues: _statement, ...unstated } = task;

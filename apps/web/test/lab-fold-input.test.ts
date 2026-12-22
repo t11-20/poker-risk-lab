@@ -11,9 +11,15 @@ import { describe, it } from 'node:test';
 import { content } from '@prl/content';
 import type { CoachReport } from '@prl/contracts';
 import { buildCoachReport, repriceAtFoldEquity, suggestedCandidate } from '@prl/poker-math';
+import { createElement, type ReactElement } from 'react';
 import { LAB_SCENARIO_ANALYSIS } from '../src/fixtures/scenarios.ts';
 import { type Formatters, repricingSummary, rowChangeText } from '../src/lib/fold-equity-lab.ts';
 import { coachInputFor } from './lab-coach-input.ts';
+import { importPage, markup } from './page-render.ts';
+
+const { FoldEquityControl } = await importPage<{
+  FoldEquityControl: (props: { report: CoachReport }) => ReactElement;
+}>('../src/components/FoldEquityControl.tsx');
 
 const FORMAT: Formatters = {
   units: (value) => `${value} units`,
@@ -103,22 +109,41 @@ describe('the fold-frequency control', () => {
   it('says what moved, and what did not', () => {
     const report = reports.find(([id]) => id === 'fl-flush-draw-counting-outs')?.[1];
     assert.ok(report !== undefined, 'fl-flush-draw-counting-outs is no longer in the bundle');
-    const repriced = repriceAtFoldEquity(report, 0);
+    const repriced = repriceAtFoldEquity(report, 0.35);
     assert.ok(repriced.kind === 'available');
     const call = repriced.rows.find((row) => row.action === 'call');
     const raise = repriced.rows.find((row) => row.action === 'raise');
     assert.ok(call !== undefined && raise !== undefined);
     assert.match(rowChangeText(call, FORMAT), /does not depend on the fold frequency, so it does not move/u);
-    assert.match(rowChangeText(raise, FORMAT), /as analysed, .* now \(-/u);
+    assert.match(rowChangeText(raise, FORMAT), /as analysed, .* now \(\+/u);
     assert.match(
       repricingSummary(repriced, suggestedCandidate(report), FORMAT),
-      /^At 0%, the highest row is /u,
+      /^At 35%, the row the Coach’s reading stands on, Call 25 units, .* the highest row is Raise to 50 /u,
     );
-    const analysed = repriceAtFoldEquity(report, 0.35);
+    const analysed = repriceAtFoldEquity(report, 0);
     assert.ok(analysed.kind === 'available');
     assert.match(
       repricingSummary(analysed, suggestedCandidate(report), FORMAT),
-      /^At the analysed 35%, the Coach’s reading stands on Call /u,
+      /^At the analysed 0%, the highest row is Call 25 units, .* reading stands on it\.$/u,
+    );
+  });
+
+  it('opens by saying nobody folds where nobody does, and calls any other rate a guess', () => {
+    const opening = (id: string) => {
+      const report = reports.find(([one]) => one === id)?.[1];
+      assert.ok(report !== undefined, `${id} is no longer in the bundle`);
+      const html = markup(createElement(FoldEquityControl, { report }));
+      return /<p class="prl-prose">(.*?)<\/p>/u.exec(html)?.[1] ?? '';
+    };
+    const never = opening('fl-flush-draw-counting-outs');
+    assert.match(
+      never,
+      /^These rows assume the opponent never folds\. Move the slider to see what a fold would change\. Your equity/u,
+    );
+    assert.doesNotMatch(never, /0% of the time|guess/u);
+    assert.match(
+      opening('fl-same-cards-on-the-button'),
+      /^The bet and raise rows assume the opponent folds 35% of the time\. That is a guess, not a measurement\. Move the slider and they update\. Your equity/u,
     );
   });
 
