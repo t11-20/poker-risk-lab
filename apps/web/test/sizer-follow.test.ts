@@ -592,7 +592,7 @@ describe('the live table uses it, on a narrow column only', () => {
     const scroll = /function watchScroll\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
     return (
       /const watchEdge = turnEdge === '' \? handEdge : null;/u.test(source) &&
-      /const landing = restingAt\(glide\.current\);\s*const ahead = landing - window\.scrollY;\s*const away = readerScrolledAway\(\{\s*anchor: anchor\.current,\s*scrollY: landing,\s*maxScroll: maxScroll\(\),\s*viewHeight: window\.innerHeight,\s*\}\);\s*const by = watchScroll\(element, edge, away, ahead\);\s*if \(by === 0\) return;\s*stopGlide\(anchor, glide\);\s*scrollFollowing\(anchor, glide, ahead \+ by, reduced\);\s*\}, \[watchEdge, band, reduced\]\);/u.test(
+      /const away = readerScrolledAway\(\{\s*anchor: anchor\.current,\s*scrollY: window\.scrollY,\s*maxScroll: maxScroll\(\),\s*viewHeight: window\.innerHeight,\s*\}\);[^}]*const ahead = glideAhead\([^;]*;\s*const by = ahead \+ watchScroll\(element, edge, away, ahead\);\s*if \(by === 0\) return;\s*stopGlide\(anchor, glide\);\s*scrollFollowing\(anchor, glide, by, reduced\);\s*\}, \[watchEdge, band, reduced\]\);/u.test(
         source,
       ) &&
       /readerAway: boolean,\s*ahead: number,\s*\): number \{/u.test(scroll) &&
@@ -707,8 +707,8 @@ describe('the live table uses it, on a narrow column only', () => {
     const watchMutants: readonly [string, string][] = [
       ['const away = readerScrolledAway({', 'const away = false && readerScrolledAway({'],
       ['watchScroll(element, edge, away, ahead);', 'watchScroll(element, edge, false, ahead);'],
-      ['glide, ahead + by, reduced);', 'glide, by, reduced);'],
-      ['glide, ahead + by, reduced);', 'glide, ahead + by, false);'],
+      ['const by = ahead + watchScroll', 'const by = watchScroll'],
+      ['glide, by, reduced);', 'glide, by, false);'],
       ['    readerAway,\n', '    readerAway: false,\n'],
     ];
     for (const [from, to] of watchMutants) {

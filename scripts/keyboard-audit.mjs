@@ -2784,8 +2784,11 @@ const QUICK_DEALER = `(() => {
     scrollBy(options);
   };
   document.addEventListener('scrollend', () => { quick.gliding = false; });
-  let midScroll = false;
+  let wasGliding = false;
   window.__prlQuickTimer = setInterval(() => {
+    // Read one tick late, because the turn's own follow starts a scroll in the frame that draws the turn.
+    const midScroll = wasGliding;
+    wasGliding = quick.gliding;
     if (quick.turn) return;
     const now = performance.now();
     const deal = find(${String(DEAL_CONTROL)});
@@ -2796,7 +2799,6 @@ const QUICK_DEALER = `(() => {
       quick.dealAt = now + 250;
       quick.deals += 1;
       quick.folding = false;
-      midScroll = quick.gliding;
       deal.click();
       return;
     }
@@ -2809,7 +2811,7 @@ const QUICK_DEALER = `(() => {
       return;
     }
     quick.turn = true;
-    if (midScroll && now - quick.dealAt < -150) quick.moving += 1;
+    if (midScroll) quick.moving += 1;
   }, 15);
 })()`;
 

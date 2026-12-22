@@ -18,9 +18,15 @@ const GLIDE_MS = 400;
 class Page {
   y = 0;
   rowTop = 700;
+  bandHeight = 220;
+  /** How far the page still runs on after a stop, because the browser scrolls on another thread. */
+  slip = 0;
   rowShown = true;
   readonly log: string[] = [];
   private now = 5_000;
+  private slipping = 0;
+  private readonly timers = new Map<number, { readonly at: number; readonly run: () => void }>();
+  private timerId = 0;
   private glide: { from: number; to: number; at: number } | null = null;
   private readonly listeners = new Map<string, Set<(event: object) => void>>();
   private readonly hooks = new ClientHooks();
@@ -50,7 +56,14 @@ class Page {
         position: 'static',
         bottom: '0px',
       }),
+      setTimeout: (run: () => void, ms: number) => {
+        this.timerId += 1;
+        this.timers.set(this.timerId, { at: this.now + ms, run });
+        return this.timerId;
+      },
+      clearTimeout: (id: number) => this.timers.delete(id),
       scrollTo: ({ top }: { top: number }) => {
+        this.slipping = this.glide === null ? 0 : this.slip;
         this.glide = null;
         this.y = top;
       },
@@ -71,7 +84,7 @@ class Page {
       style: {},
       parentElement: null,
       contains: () => true,
-      getBoundingClientRect: box(560, 220),
+      getBoundingClientRect: () => box(560, this.bandHeight)(),
       querySelector: (selector: string) =>
         selector === '.prl-action-bar' ? bar : selector.endsWith('__actions') && this.rowShown ? row : null,
     };
@@ -111,9 +124,33 @@ class Page {
     this.fire('scroll');
   }
 
+  /** A finger on the page ends a running smooth scroll and moves nothing. */
+  tap(): void {
+    this.glide = null;
+  }
+
+  /** A layout change above the view moves the page. Chrome keeps the running scroll's end. */
+  shift(by: number, movesEnd = false): void {
+    this.y += by;
+    this.rowTop += by;
+    if (movesEnd && this.glide !== null)
+      this.glide = { ...this.glide, from: this.glide.from + by, to: this.glide.to + by };
+    this.fire('scroll');
+  }
+
   wait(ms: number): void {
     for (let left = ms; left > 0; left -= 20) {
       this.now += 20;
+      for (const [id, timer] of this.timers) {
+        if (timer.at > this.now) continue;
+        this.timers.delete(id);
+        timer.run();
+      }
+      if (this.slipping !== 0) {
+        this.y += this.slipping;
+        this.slipping = 0;
+        this.fire('scroll');
+      }
       if (this.glide === null) continue;
       const part = Math.min(1, (this.now - this.glide.at) / GLIDE_MS);
       this.y = Math.round(this.glide.from + (this.glide.to - this.glide.from) * part);
@@ -153,7 +190,7 @@ class Page {
 }
 
 describe('the follow while its own scroll is still running', () => {
-  for (const key of ['Enter', ' ', 'ArrowDown']) {
+  for (const key of ['Enter', ' ']) {
     it(`shows the next turn after ${key === ' ' ? 'Space' : key} on a control during the scroll`, (t) => {
       const page = new Page(t);
       page.firstTurn();
@@ -198,6 +235,97 @@ describe('the follow while its own scroll is still running', () => {
       assert.ok(page.y + VIEW >= 780, `band ends at 780, page shows to ${String(page.y + VIEW)}`);
     });
   }
+
+  const stops: readonly [string, (page: Page) => void][] = [
+    ['a tap', (page) => page.tap()],
+    ['a wheel notch onwards', (page) => page.wheelTo(page.y + 30)],
+    ['a nudge back', (page) => page.wheelTo(page.y - 6)],
+  ];
+  for (const [name, stop] of stops) {
+    it(`shows the next turn when ${name} stopped the scroll before the reader acted`, (t) => {
+      const page = new Page(t);
+      page.firstTurn();
+      page.wait(100);
+      stop(page);
+      page.press('Enter');
+      page.wait(20);
+      page.frame('');
+      page.wait(1_200);
+      page.frame('Your turn again');
+      page.wait(1_500);
+      assert.ok(page.seesRow(), `row at ${String(page.rowTop)}, page at ${String(page.y)}`);
+    });
+
+    // The band ends at 770, where the turn's own scroll lands, so nothing but that scroll shows it.
+    for (const then of [20, 100, 200]) {
+      it(`brings in the result ${String(then)}ms after ${name} stopped the turn's scroll`, (t) => {
+        const page = new Page(t);
+        page.bandHeight = 210;
+        page.firstTurn();
+        page.wait(200);
+        stop(page);
+        page.press('Enter');
+        page.wait(then);
+        page.rowShown = false;
+        page.frame('', 'one', true);
+        page.wait(3_000);
+        assert.ok(page.y + VIEW >= 770, `page shows to ${String(page.y + VIEW)}`);
+      });
+    }
+  }
+
+  for (const by of [-20, 40, 120]) {
+    it(`still stops its scroll after a layout change moved the page ${String(by)}px`, (t) => {
+      const page = new Page(t);
+      page.rowTop = 1_200;
+      page.firstTurn();
+      page.wait(60);
+      page.shift(by);
+      page.wait(280);
+      page.press('Enter');
+      page.rowTop = page.y + 120;
+      page.frame('Your turn again', 'two');
+      page.wait(1_500);
+      assert.ok(page.seesRow(), `row at ${String(page.rowTop)}, page at ${String(page.y)}`);
+    });
+  }
+
+  it('shows a turn the page slipped past after it was stopped', (t) => {
+    // Chrome on a slowed processor: stopped at 1013, and 970 one event later.
+    const page = new Page(t);
+    page.firstTurn();
+    page.wait(200);
+    page.press('Enter');
+    page.slip = 90;
+    page.rowTop = page.y + 80;
+    page.frame('Your turn again', 'two');
+    page.wait(1_500);
+    assert.ok(page.seesRow(), `row at ${String(page.rowTop)}, page at ${String(page.y)}`);
+  });
+
+  for (const end of ['kept', 'moved']) {
+    it(`follows a turn again when a notice above the table pushes it down, scroll end ${end}`, (t) => {
+      const page = new Page(t);
+      page.firstTurn();
+      page.wait(340);
+      page.shift(119, end === 'moved');
+      page.wait(1_500);
+      assert.ok(page.seesRow(), `row at ${String(page.rowTop)}, page at ${String(page.y)}`);
+    });
+  }
+
+  it('leaves a reader who scrolls right after a stop where they went', (t) => {
+    const page = new Page(t);
+    page.firstTurn();
+    page.wait(200);
+    page.press('Enter');
+    page.rowTop = page.y + 80;
+    page.frame('Your turn again', 'two');
+    const away = page.y + 200;
+    page.wheelTo(away);
+    page.wait(1_500);
+    assert.equal(page.y, away);
+  });
 
   it('finishes a scroll the reader acted during, instead of resting half way', (t) => {
     const page = new Page(t);

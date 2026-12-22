@@ -40,11 +40,14 @@ import {
   anchorAfterFollow,
   type Glide,
   glideAfterScroll,
+  glideAhead,
+  glideIsLive,
+  glideOffCourse,
   inFlowFollowDelta,
   readerScrolledAway,
+  STILL_MS,
   showdownKeep,
   sizerFollowDelta,
-  stillGliding,
   type WatchGeometry,
   watchDelta,
 } from '@/lib/follow-the-table.ts';
@@ -850,34 +853,99 @@ function maxScroll(): number {
  * A turn's row can be stuck to the window, so the turn measures a page at rest. A turn that arrived mid-scroll found its buttons on screen, did
  * nothing, and the rest of the old scroll took them off (844x390, about one quick deal in three).
  */
-export function stopGlide(anchor: RefObject<number | null>, glide: RefObject<Glide | null>): void {
+function stopGlide(anchor: RefObject<number | null>, glide: RefObject<Glide | null>): void {
   const moving = glide.current;
   glide.current = null;
-  if (moving === null || !stillGliding(moving, window.scrollY, performance.now())) return;
+  if (moving === null || !glideIsLive(moving, performance.now())) return;
   window.scrollTo({ top: window.scrollY, behavior: 'instant' });
   anchor.current = window.scrollY;
 }
 
-/** Where the page is, or where the follow's own scroll will leave it. */
-export function restingAt(glide: Glide | null): number {
-  return glide !== null && stillGliding(glide, window.scrollY, performance.now())
-    ? Math.min(glide.to, maxScroll())
-    : window.scrollY;
+/**
+ * Looks at a new turn again once the page is still. A server refusal draws its notice above the table
+ * (119px), and a busy browser moves a stopped page once more (1013 to 970): each took the buttons off at
+ * 844x390. Not sooner, because Chrome drops a scroll that starts while it reports another.
+ */
+interface TurnCheck {
+  readonly until: number;
+  readonly follow: () => void;
+  timer: number;
+}
+/** The longest smooth scroll, and time for one more. */
+const TURN_CHECK_MS = 1_300;
+
+function checkWhenStill(check: RefObject<TurnCheck | null>): void {
+  const turn = check.current;
+  if (turn === null) return;
+  window.clearTimeout(turn.timer);
+  if (performance.now() <= turn.until) turn.timer = window.setTimeout(turn.follow, STILL_MS);
 }
 
-/** Forgets a scroll that has arrived or that the reader turned back, so their next move counts as theirs. */
-function useForgottenGlide(glide: RefObject<Glide | null>): void {
+function dropCheck(check: RefObject<TurnCheck | null>): void {
+  if (check.current !== null) window.clearTimeout(check.current.timer);
+  check.current = null;
+}
+
+/** Longer than a janky frame, so a scroll reported late is still matched to the input that made it. */
+const READER_INPUT_MS = 400;
+const SCROLL_KEYS: ReadonlySet<string> = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+]);
+
+/**
+ * Carries the anchor along while the follow's own scroll moves the page, so the anchor is always a place
+ * the page has been: a scroll the reader stops part way leaves it where they stopped.
+ */
+function useAnchorOnGlide(
+  anchor: RefObject<number | null>,
+  glide: RefObject<Glide | null>,
+  check: RefObject<TurnCheck | null>,
+): void {
   useEffect(() => {
+    let inputAt = Number.NEGATIVE_INFINITY;
+    const input = (): void => {
+      inputAt = performance.now();
+      dropCheck(check);
+    };
+    const keyed = (event: KeyboardEvent): void => {
+      const onControl =
+        event.target instanceof HTMLElement &&
+        event.target.closest('button, a, input, select, textarea, summary') !== null;
+      // Space presses a control, and scrolls the page from anywhere else.
+      if (SCROLL_KEYS.has(event.key) || (event.key === ' ' && !onControl)) input();
+    };
     const moved = (): void => {
-      if (glide.current !== null) glide.current = glideAfterScroll(glide.current, window.scrollY);
+      const now = performance.now();
+      const moving = glide.current !== null && glideIsLive(glide.current, now) ? glide.current : null;
+      const readers = now - inputAt < READER_INPUT_MS;
+      if (moving !== null && !(readers && glideOffCourse(moving, window.scrollY))) {
+        glide.current = glideAfterScroll(moving, window.scrollY, now);
+        anchor.current = window.scrollY;
+      } else {
+        glide.current = null;
+        if (check.current !== null) anchor.current = window.scrollY;
+      }
+      checkWhenStill(check);
     };
     window.addEventListener('scroll', moved, { passive: true });
-    return () => window.removeEventListener('scroll', moved);
-  }, [glide]);
+    window.addEventListener('wheel', input, { passive: true });
+    window.addEventListener('touchmove', input, { passive: true });
+    window.addEventListener('keydown', keyed);
+    return () => {
+      window.removeEventListener('scroll', moved);
+      window.removeEventListener('wheel', input);
+      window.removeEventListener('touchmove', input);
+      window.removeEventListener('keydown', keyed);
+    };
+  }, [anchor, glide, check]);
 }
 
-/** Moves the anchor to where this scroll ends, so the follow's own movement is not read as the reader's. */
-export function scrollFollowing(
+function scrollFollowing(
   anchor: RefObject<number | null>,
   glide: RefObject<Glide | null>,
   by: number,
@@ -885,8 +953,9 @@ export function scrollFollowing(
 ): void {
   const from = window.scrollY;
   const to = anchorAfterFollow(from, by, maxScroll());
-  anchor.current = to;
-  glide.current = reduced ? null : { from, to, reached: from, startedAt: performance.now() };
+  const now = performance.now();
+  anchor.current = reduced ? to : from;
+  glide.current = reduced ? null : { from, to, reached: from, movedAt: now, startedAt: now };
   window.scrollBy({ top: by, behavior: reduced ? 'auto' : 'smooth' });
 }
 
@@ -920,7 +989,8 @@ export function useFollowTheTable(
   const held = useRef<string | null>(null);
   const anchor = useRef<number | null>(null);
   const glide = useRef<Glide | null>(null);
-  useForgottenGlide(glide);
+  const check = useRef<TurnCheck | null>(null);
+  useAnchorOnGlide(anchor, glide, check);
   const handId = view?.handId ?? null;
   const anchoredHand = useRef<string | null>(null);
 
@@ -929,7 +999,7 @@ export function useFollowTheTable(
   useEffect(() => {
     if (handId === null || handId === anchoredHand.current) return;
     anchoredHand.current = handId;
-    anchor.current = restingAt(glide.current);
+    anchor.current = window.scrollY;
   }, [handId]);
 
   // Standing up clears the hand edge, and the watch below runs only on one, so the hold ends here.
@@ -943,26 +1013,32 @@ export function useFollowTheTable(
     if (turnEdge === '') return;
     const element = band.current;
     if (element === null || typingElsewhere(element)) return;
-    stopGlide(anchor, glide);
-    const away = readerScrolledAway({
-      anchor: anchor.current,
-      scrollY: window.scrollY,
-      maxScroll: maxScroll(),
-      viewHeight: window.innerHeight,
-    });
-    const follow = (by: number): void => scrollFollowing(anchor, glide, by, reduced);
-    const sized = stuckRowScroll(element);
-    if (sized !== null) {
-      // The sizer and the row leave when the decision ends, and the page shrank 718px at 390x844.
-      if (element.querySelector('.prl-sizer') !== null) {
-        held.current = handEdge;
-        element.style.minBlockSize = `${element.getBoundingClientRect().height}px`;
+    const followTurn = (): void => {
+      stopGlide(anchor, glide);
+      const away = readerScrolledAway({
+        anchor: anchor.current,
+        scrollY: window.scrollY,
+        maxScroll: maxScroll(),
+        viewHeight: window.innerHeight,
+      });
+      const follow = (by: number): void => scrollFollowing(anchor, glide, by, reduced);
+      const sized = stuckRowScroll(element);
+      if (sized !== null) {
+        // The sizer and the row leave when the decision ends, and the page shrank 718px at 390x844.
+        if (element.querySelector('.prl-sizer') !== null) {
+          held.current = handEdge;
+          element.style.minBlockSize = `${element.getBoundingClientRect().height}px`;
+        }
+        if (sized !== 0 && !away) follow(sized);
+        return;
       }
-      if (sized !== 0 && !away) follow(sized);
-      return;
-    }
-    const by = inFlowRowScroll(element);
-    if (by !== 0 && !away) follow(by);
+      const by = inFlowRowScroll(element);
+      if (by !== 0 && !away) follow(by);
+    };
+    followTurn();
+    check.current = { until: performance.now() + TURN_CHECK_MS, follow: followTurn, timer: 0 };
+    checkWhenStill(check);
+    return () => dropCheck(check);
   }, [turnEdge, handEdge, band, reduced]);
 
   const watchedHand = useRef<string | null>(null);
@@ -981,25 +1057,24 @@ export function useFollowTheTable(
     }
     if (typingElsewhere(element)) return;
     const edge = holding ? 'held' : watchEdge.endsWith(':true') ? 'complete' : dealt ? 'dealt' : 'decided';
-    // Measured where a running scroll will land, and that scroll is left alone when it lands well: a
-    // fold just after it began left the result and Deal off a phone on its side.
-    const landing = restingAt(glide.current);
-    const ahead = landing - window.scrollY;
     const away = readerScrolledAway({
       anchor: anchor.current,
-      scrollY: landing,
+      scrollY: window.scrollY,
       maxScroll: maxScroll(),
       viewHeight: window.innerHeight,
     });
-    const by = watchScroll(element, edge, away, ahead);
+    // A running scroll is judged where it will land, and sent there again, because a tap on Fold stops
+    // it: a fold just after it began left the result and Deal off a phone on its side.
+    const ahead = glideAhead(glide.current, window.scrollY, maxScroll(), performance.now());
+    const by = ahead + watchScroll(element, edge, away, ahead);
     if (by === 0) return;
     stopGlide(anchor, glide);
-    scrollFollowing(anchor, glide, ahead + by, reduced);
+    scrollFollowing(anchor, glide, by, reduced);
   }, [watchEdge, band, reduced]);
 
   return {
     acted: () => {
-      anchor.current = restingAt(glide.current);
+      anchor.current = window.scrollY;
     },
   };
 }

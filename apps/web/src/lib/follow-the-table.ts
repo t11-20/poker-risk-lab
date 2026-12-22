@@ -140,7 +140,7 @@ function roundToHeaderRows(by: number, geometry: InFlowGeometry, low: number, hi
 }
 
 export interface ReaderPosition {
-  /** `scrollY` at the reader's last act, moved by every scroll the follow made since. Null before one. */
+  /** `scrollY` at the reader's last act, carried along by the follow's own scrolls. Null before one. */
   readonly anchor: number | null;
   readonly scrollY: number;
   /** A page that shrank below the anchor clamps `scrollY` without the reader moving. */
@@ -152,36 +152,41 @@ export interface ReaderPosition {
 export interface Glide {
   readonly from: number;
   readonly to: number;
-  /** The nearest to `to` the page has come. */
+  /** The furthest it has taken the page. */
   readonly reached: number;
+  readonly movedAt: number;
   readonly startedAt: number;
 }
 
 /** Longer than any smooth scroll Chrome runs, so an old glide is never believed. */
 const GLIDE_MS = 1_000;
+/** Six frames. A page still for longer has arrived, or the reader stopped it. */
+export const STILL_MS = 100;
+/** Less than one wheel notch. */
+const OFF_COURSE_PX = 8;
 
-/** Further back than a layout nudge, and less than one wheel notch. */
-const TURNED_BACK_PX = 8;
-
-/**
- * The glide after the page moved, or null once it has arrived or the reader has scrolled back against
- * it. Read from the page's movement, because Space on a button and a drag on a slider scroll nothing.
- */
-export function glideAfterScroll(glide: Glide, scrollY: number): Glide | null {
-  const way = Math.sign(glide.to - glide.from);
-  const left = (glide.to - scrollY) * way;
-  const back = (glide.reached - scrollY) * way;
-  if (left < 1 || back > TURNED_BACK_PX) return null;
-  return back < 0 ? { ...glide, reached: scrollY } : glide;
+export function glideIsLive(glide: Glide, now: number): boolean {
+  return now - glide.startedAt <= GLIDE_MS;
 }
 
-/** Whether the follow's own scroll is still moving the page, and not the reader the other way. */
-export function stillGliding(glide: Glide, scrollY: number, now: number): boolean {
-  return (
-    now - glide.startedAt <= GLIDE_MS &&
-    scrollY >= Math.min(glide.from, glide.to) &&
-    scrollY <= Math.max(glide.from, glide.to)
-  );
+/** How far the page still has to go, or 0 when nothing is moving it. */
+export function glideAhead(glide: Glide | null, scrollY: number, maxScroll: number, now: number): number {
+  if (glide === null || !glideIsLive(glide, now) || now - glide.movedAt > STILL_MS) return 0;
+  const ahead = Math.min(glide.to, maxScroll) - scrollY;
+  return ahead * (glide.to - glide.from) > 0 ? ahead : 0;
+}
+
+/** Whether something else moved the page: back from the furthest point, or past the end. */
+export function glideOffCourse(glide: Glide, scrollY: number): boolean {
+  const way = Math.sign(glide.to - glide.from);
+  return Math.max((glide.reached - scrollY) * way, (scrollY - glide.to) * way) > OFF_COURSE_PX;
+}
+
+/** Keeps the furthest point through small moves back, so a slow drag still adds up. */
+export function glideAfterScroll(glide: Glide, scrollY: number, now: number): Glide {
+  const back = (glide.reached - scrollY) * Math.sign(glide.to - glide.from) > 0;
+  const nudged = back && !glideOffCourse(glide, scrollY);
+  return { ...glide, reached: nudged ? glide.reached : scrollY, movedAt: now };
 }
 
 /** The turn region still announces the next turn when the reader has moved away from the band. */

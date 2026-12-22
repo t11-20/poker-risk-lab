@@ -12,8 +12,10 @@ import { fileURLToPath } from 'node:url';
 import {
   anchorAfterFollow,
   glideAfterScroll,
+  glideAhead,
+  glideIsLive,
+  glideOffCourse,
   readerScrolledAway,
-  stillGliding,
   watchDelta,
 } from '../src/lib/follow-the-table.ts';
 
@@ -70,11 +72,8 @@ const keyedOnIntent = (source: string): boolean => {
     /const away = readerScrolledAway\(/u.test(turn) &&
     /if \(sized !== 0 && !away\) follow\(sized\);/u.test(turn) &&
     /if \(by !== 0 && !away\) follow\(by\);/u.test(turn) &&
-    /acted: \(\) => \{\s*anchor\.current = restingAt\(glide\.current\);\s*\}/u.test(hook) &&
-    /const act = \(action: TableAction\): void => \{\s*follow\.acted\(\);/u.test(source) &&
-    /function scrollFollowing[^{]*\{\s*const from = window\.scrollY;\s*const to = anchorAfterFollow\(from, by, [^;]*;\s*anchor\.current = to;/u.test(
-      source,
-    )
+    /acted: \(\) => \{\s*anchor\.current = window\.scrollY;\s*\}/u.test(hook) &&
+    /const act = \(action: TableAction\): void => \{\s*follow\.acted\(\);/u.test(source)
   );
 };
 
@@ -85,7 +84,7 @@ const keyedOnIntent = (source: string): boolean => {
 const anchorsEachHand = (source: string): boolean => {
   const hook = /function useFollowTheTable\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
   const reset =
-    /useEffect\(\(\) => \{\s*if \(handId === null \|\| handId === anchoredHand\.current\) return;\s*anchoredHand\.current = handId;\s*anchor\.current = restingAt\(glide\.current\);\s*\}, \[handId\]\);/u.exec(
+    /useEffect\(\(\) => \{\s*if \(handId === null \|\| handId === anchoredHand\.current\) return;\s*anchoredHand\.current = handId;\s*anchor\.current = window\.scrollY;\s*\}, \[handId\]\);/u.exec(
       hook,
     );
   const turn = hook.indexOf('const away = readerScrolledAway(');
@@ -104,23 +103,30 @@ describe('the follow’s own scroll moves the anchor to where it ends', () => {
   });
 });
 
-describe('a turn that arrives while the follow is still scrolling', () => {
+describe('who moved the page while the follow scrolls it', () => {
   // 844x390: the scroll from 1016 to 788 at a hand's end took the next hand's buttons off the screen.
-  const glide = { from: 1016, to: 788, reached: 1016, startedAt: 5_000 };
+  const glide = { from: 1016, to: 788, reached: 900, movedAt: 5_100, startedAt: 5_000 };
 
-  it('stops that scroll, and no other', () => {
-    assert.equal(stillGliding(glide, 1_013, 5_020), true);
-    assert.equal(stillGliding(glide, 1_100, 5_020), false, 'the reader went the other way');
-    assert.equal(stillGliding(glide, 900, 6_500), false, 'that scroll is long over');
+  it('is something else when the page moves back or past the end', () => {
+    assert.equal(glideOffCourse(glide, 860), false);
+    assert.equal(glideOffCourse(glide, 788), false);
+    assert.equal(glideOffCourse(glide, 920), true);
+    assert.equal(glideOffCourse(glide, 700), true);
   });
 
-  it('is forgotten once the page arrives or turns back, and not for a layout nudge', () => {
-    const half = glideAfterScroll(glide, 900);
-    assert.equal(half?.reached, 900);
-    assert.equal(glideAfterScroll(half ?? glide, 905), half, 'a nudge back is not the reader');
-    assert.equal(glideAfterScroll(half ?? glide, 920), null, 'the reader turned back');
-    assert.equal(glideAfterScroll(glide, 788), null, 'arrived');
-    assert.equal(glideAfterScroll(glide, 600), null, 'the reader went past');
+  it('keeps the furthest point through small moves back, so a slow drag still adds up', () => {
+    const nudged = glideAfterScroll(glide, 905, 5_120);
+    assert.equal(nudged.reached, 900);
+    assert.equal(glideOffCourse(nudged, 910), true);
+    assert.equal(glideAfterScroll(glide, 920, 5_120).reached, 920, 'the scroll runs on from there');
+  });
+
+  it('expects more movement only while the page is moving and short of the end', () => {
+    assert.equal(glideAhead(glide, 900, 3_802, 5_150), -112);
+    assert.equal(glideAhead(glide, 900, 3_802, 5_250), 0, 'the page has stopped');
+    assert.equal(glideAhead(glide, 780, 3_802, 5_150), 0, 'the page is past the end');
+    assert.equal(glideAhead(null, 900, 3_802, 5_150), 0);
+    assert.equal(glideIsLive(glide, 6_001), false);
   });
 });
 
