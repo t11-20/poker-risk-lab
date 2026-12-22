@@ -25,7 +25,7 @@ describe('every web tip is one plain sentence', () => {
   const entries = Object.entries(WEB_TIPS) as readonly (readonly [string, TipCopy])[];
 
   it('reads a real catalogue', () => {
-    assert.ok(entries.length >= 4, `only ${entries.length} tips`);
+    assert.ok(entries.length >= 3, `only ${entries.length} tips`);
   });
 
   for (const [key, copy] of entries) {
@@ -40,6 +40,16 @@ describe('every web tip is one plain sentence', () => {
   });
 });
 
+describe('plain controls carry no tip', () => {
+  for (const file of ['components/ScenarioFilters.tsx', 'app/review/page.tsx']) {
+    it(file, () => {
+      const source = readFileSync(join(SRC, file), 'utf8');
+      assert.match(source, /<SelectWithValue/u, 'premise: the control is still in this file');
+      assert.doesNotMatch(source, /<Tip\b/u);
+    });
+  }
+});
+
 describe('every tip on a page comes from WEB_TIPS, and every entry is shown', () => {
   const files = sourceFiles(SRC);
   const uses = files.flatMap((file) =>
@@ -50,7 +60,7 @@ describe('every tip on a page comes from WEB_TIPS, and every entry is shown', ()
 
   it('found pages and tips to check', () => {
     assert.ok(files.length > 30, `only ${files.length} source files`);
-    assert.ok(uses.length >= 5, `only ${uses.length} tips`);
+    assert.ok(uses.length >= 3, `only ${uses.length} tips`);
   });
 
   it('passes a catalogue entry, or forwards a prop that carries one', () => {
@@ -64,19 +74,5 @@ describe('every tip on a page comes from WEB_TIPS, and every entry is shown', ()
     for (const key of Object.keys(WEB_TIPS)) {
       assert.ok(all.includes(`WEB_TIPS.${key}`), `WEB_TIPS.${key} is never shown`);
     }
-  });
-});
-
-describe('a filter tip opens off the select it explains', () => {
-  it('marks the field, label and select together, as the subject the bubble keeps clear of', () => {
-    const source = readFileSync(join(SRC, 'components', 'ScenarioFilters.tsx'), 'utf8');
-    const field = /<p className="prl-field prl-lab-filters__field"([^>]*)>([\s\S]*?)<\/p>/u.exec(source);
-    assert.ok(field !== null, 'found the filter field');
-    assert.match(field[1] ?? '', /data-tip-subject=""/u);
-    const body = field[2] ?? '';
-    assert.ok(
-      body.indexOf('<Tip') >= 0 && body.indexOf('<SelectWithValue') > body.indexOf('<Tip'),
-      'tip then select',
-    );
   });
 });

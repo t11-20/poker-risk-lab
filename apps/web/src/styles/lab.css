@@ -20,14 +20,14 @@
   font-size: var(--prl-type-body-lg);
 }
 
-/* Filters. A real `<form method="get">` with native selects. The panel border is
-   `--prl-line-strong`, because it marks where the controls begin. */
+/* Filters. A real `<form method="get">` with native selects in a disclosure, and the count under it. The
+   panel border is `--prl-line-strong`, because it marks where the controls begin. */
 
 .prl-lab-filters {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--prl-space-5);
-  margin-block: var(--prl-space-9);
+  gap: var(--prl-space-4);
+  margin-block: var(--prl-space-7);
 }
 
 .prl-lab-filters__set {
@@ -39,14 +39,6 @@
   border: 1px solid var(--prl-line-strong);
   border-radius: var(--prl-radius-3);
   background-color: var(--prl-surface-raised);
-}
-
-.prl-lab-filters__legend {
-  padding-inline: var(--prl-space-3);
-  color: var(--prl-text);
-  font-size: var(--prl-type-label);
-  font-weight: var(--prl-weight-semibold);
-  letter-spacing: var(--prl-tracking-label);
 }
 
 /**
@@ -66,7 +58,6 @@
   max-width: none;
 }
 
-/** The result count shares the action row, so Apply and its result are one glance. */
 .prl-lab-filters__actions {
   display: flex;
   flex-wrap: wrap;
@@ -86,6 +77,22 @@
 /** The figure inside the sentence, so "6 of 36" is findable without reading the words around it. */
 .prl-lab-filters__count {
   font-weight: var(--prl-weight-semibold);
+}
+
+/* One group a level, headed like the groups on the lessons index. */
+
+.prl-lab-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-6);
+}
+
+.prl-lab-group + .prl-lab-group {
+  margin-block-start: var(--prl-space-10);
+}
+
+.prl-lab-group__title {
+  margin: 0;
 }
 
 /* Card grid. The system's `.prl-grid` (12 columns from 600px) with `.prl-span-4` cards. An
@@ -109,7 +116,7 @@
   flex: 1 1 auto;
 }
 
-/** The question absorbs height differences, so the chips sit at the same depth in each row. */
+/** The question absorbs height differences, so the last line sits at the same depth in each row. */
 .prl-lab-card {
   position: relative;
   display: grid;
@@ -149,7 +156,7 @@
   grid-column: 1 / -1;
 }
 
-/** The panel title's face by role, not by the h2 tag, so the Legend and Lab cards match. */
+/** The panel title's face by role, not by the heading tag, so the Legend and Lab cards match. */
 .prl-lab-card__title {
   margin: 0;
   font-family: var(--prl-font-display);
@@ -163,7 +170,7 @@
 
 /**
  * The whole card is the target via a stretched `::after` on the title link. Wrapping the card in an
- * anchor would read the chips and status as one long accessible name.
+ * anchor would read the whole card as one long accessible name.
  */
 .prl-lab-card__link {
   color: var(--prl-text);
@@ -216,32 +223,18 @@
   line-height: var(--prl-leading-body);
 }
 
+/** The topic and the street. A word wider than the card may break, or it would widen the card. */
 .prl-lab-card__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--prl-space-3);
   min-inline-size: 0;
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.prl-lab-card__chips > li {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-}
-
-/*
- * At 200% text "Fold equity and bluffing" set the card's width, and the card ran past its column at
- * 320 and at 600. The label wraps between words inside the chip, and a word wider than it may break.
- */
-.prl-lab-card .prl-chip {
-  max-inline-size: 100%;
+  color: var(--prl-text-muted);
+  font-size: var(--prl-type-label);
+  line-height: var(--prl-leading-snug);
+  letter-spacing: var(--prl-tracking-label);
   overflow-wrap: break-word;
-  white-space: normal;
 }
 
-/** Sharing the index track keeps the chips aligned when only some cards have a status. */
+/** Sharing the index track keeps the last line aligned when only some cards have a status. */
 .prl-lab-card__state {
   grid-area: 1 / 2;
   align-self: start;
@@ -616,11 +609,6 @@
     gap: var(--prl-space-4);
   }
 
-  /* 113px wide, so "Apply filters" and "Showing N scenarios." share a line at 390 (they were 9px short). */
-  .prl-lab-filters .prl-btn {
-    padding-inline: var(--prl-space-5);
-  }
-
   /* The start only: the end padding holds the caret. */
   .prl-lab-filters .prl-select-wrap {
     --prl-select-wrap-start: var(--prl-space-4);
@@ -659,11 +647,6 @@
 @media (min-width: 37.5em) {
   .prl-lab-filters__row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  /* Pushed to the end only from 600px. Below that a lone right-aligned count reads as a mistake. */
-  .prl-lab-filters__summary {
-    margin-inline-start: auto;
   }
 }
 
