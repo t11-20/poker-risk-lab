@@ -203,6 +203,8 @@ page/apps/web/src/lib/deck-proof.ts	211	0
 page/apps/web/src/lib/fold-equity-lab.ts	72	0
 page/apps/web/src/lib/hand-ending.ts	154	0
 page/apps/web/src/lib/hand-history-caption.ts	10	0
+page/apps/web/src/lib/hand-name.ts	8	0
+page/apps/web/src/lib/hand-story.ts	77	0
 page/apps/web/src/lib/hole-card-entitlement.ts	49	1
 page/apps/web/src/lib/home-spot.ts	7	0
 page/apps/web/src/lib/lab-labels.ts	1	0

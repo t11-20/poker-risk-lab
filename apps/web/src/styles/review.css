@@ -921,8 +921,18 @@ span.prl-review-table__cell-label {
   margin: 0;
 }
 
+.prl-replay-head__story {
+  max-width: var(--prl-measure);
+  margin: 0;
+  font-size: var(--prl-type-body-lg);
+}
+
 /* The side rail needs room for readable names and a short hand's current marker at enlarged text sizes. */
 @media (min-width: 48em) and (min-height: 42em) {
+  .prl-replay-head__story {
+    grid-column: 1;
+  }
+
   .prl-replay-head {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--prl-space-2) var(--prl-space-6);
@@ -937,7 +947,7 @@ span.prl-review-table__cell-label {
   }
 
   .prl-replay-head > .prl-review-summary {
-    grid-area: 1 / 2 / 3 / 3;
+    grid-area: 1 / 2 / 4 / 3;
     padding-block: var(--prl-space-4);
   }
 
