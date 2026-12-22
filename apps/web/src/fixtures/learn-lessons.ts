@@ -102,8 +102,8 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'scenarioLink',
-        scenarioId: 'fl-small-straight-beats-trips',
-        prompt: 'Find your best five cards, then decide whether to call a bet on the river.',
+        scenarioId: 'fl-board-plays-itself-river',
+        prompt: 'The five shared cards make a hand by themselves. Do your own two cards help?',
       },
     ],
     keyTakeaways: [

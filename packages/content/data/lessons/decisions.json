@@ -456,8 +456,8 @@
       },
       {
         "kind": "scenarioLink",
-        "scenarioId": "eq-flush-draw-turn-overbet",
-        "prompt": "The same flush draw faces a bet twice the size of the pot. See how the price changes."
+        "scenarioId": "rk-raise-size-sets-up-the-turn",
+        "prompt": "Pick a raise size on the flop, and see how it shapes the turn."
       }
     ],
     "keyTakeaways": [

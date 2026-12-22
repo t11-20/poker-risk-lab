@@ -1,5 +1,5 @@
 /**
- * The curriculum index, numbered in reading order so the numbers are the route "Next" takes
+ * The lessons index, numbered in reading order so the numbers are the route "Next" takes
  * (`test/learn-index-reading-order.test.ts`). Nothing is locked and nothing is scored: no progress
  * bar, no "3 of 17", no streak. The top figures describe the curriculum, never the reader.
  */
@@ -28,7 +28,7 @@ import { readerCallOptions } from '@/lib/server-session.ts';
 export const metadata: Metadata = {
   title: 'Learn',
   description:
-    'The curriculum: numbered lessons on probability, outs, pot odds, expected value, bet sizing, ' +
+    'Numbered lessons on probability, outs, pot odds, expected value, bet sizing, ' +
     'ranges, variance and bankroll. Every figure is computed, never stored.',
 };
 

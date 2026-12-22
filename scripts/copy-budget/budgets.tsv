@@ -108,7 +108,7 @@ glossary/units	40	0
 glossary/value-bet	37	0
 glossary/variance	53	0
 lesson/all-ins-and-side-pots	725	0
-lesson/bet-sizing	640	0
+lesson/bet-sizing	636	0
 lesson/betting-actions	626	0
 lesson/blinds-and-the-option	695	0
 lesson/counting-outs	808	0
@@ -118,7 +118,7 @@ lesson/hand-flow	520	0
 lesson/position-basics	506	0
 lesson/pot-odds	715	0
 lesson/ranges-and-combos	748	1
-lesson/reading-the-board	665	0
+lesson/reading-the-board	663	0
 lesson/rule-of-2-and-4	595	0
 lesson/sample-size-and-risk-of-ruin	905	2
 lesson/stack-to-pot-ratio	693	0
@@ -134,7 +134,7 @@ page/apps/web/src/app/lab/spots/page.tsx	55	0
 page/apps/web/src/app/layout.tsx	43	0
 page/apps/web/src/app/learn/[lessonId]/page.tsx	148	0
 page/apps/web/src/app/learn/glossary/page.tsx	46	0
-page/apps/web/src/app/learn/page.tsx	174	0
+page/apps/web/src/app/learn/page.tsx	172	0
 page/apps/web/src/app/legends/[profileId]/page.tsx	738	0
 page/apps/web/src/app/legends/compare/page.tsx	348	0
 page/apps/web/src/app/legends/hand-review/demo/page.tsx	71	0

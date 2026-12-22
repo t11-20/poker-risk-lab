@@ -91,8 +91,8 @@
       },
       {
         "kind": "scenarioLink",
-        "scenarioId": "fl-small-straight-beats-trips",
-        "prompt": "Find your best five cards, then decide whether to call a bet on the river."
+        "scenarioId": "fl-board-plays-itself-river",
+        "prompt": "The five shared cards make a hand by themselves. Do your own two cards help?"
       }
     ],
     "keyTakeaways": [
@@ -744,8 +744,8 @@
       },
       {
         "kind": "scenarioLink",
-        "scenarioId": "fl-board-plays-itself-river",
-        "prompt": "The five shared cards are already a straight. Read the board before your own cards."
+        "scenarioId": "fl-small-straight-beats-trips",
+        "prompt": "You hold a small straight, and they show three aces. Should you call?"
       }
     ],
     "keyTakeaways": [
