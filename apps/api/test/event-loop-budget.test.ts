@@ -39,8 +39,8 @@ const LOOP_BUDGET_MS = 50;
 const SOCKET_COACH_SAMPLES = 200_000;
 
 /**
- * The review's samples here. At the default 10,000 an in-process review costs about 30 to 50 ms of
- * CPU, under the budget; 300,000 cost 212 to 227 ms on the same machine.
+ * The review's samples here. At 10,000 an in-process review costs about 30 to 50 ms of CPU, under
+ * the budget, and the live Coach's 2,000 cost less; 300,000 cost 212 to 227 ms on the same machine.
  */
 const REVIEW_OPTIONS = { equitySamples: 300_000 } as const;
 

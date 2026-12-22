@@ -148,19 +148,26 @@ export function persistHand(options: PersistHandOptions): PersistedHand {
     state = applyAction(state, step.seat, step.action, { actionId: `fixture-action-${index + 1}` }).state;
   }
 
+  return persistedFrom(state, options.seats, options.startedAt);
+}
+
+/** A hand the caller played itself, as the rows the archive would hold. */
+export function persistedFrom(
+  state: HandState,
+  fixtures: readonly SeatFixture[],
+  startedAt = new Date('2026-08-17T14:26:23.974456Z'),
+): PersistedHand {
   const result = state.result;
   const shown = new Set((result?.showdowns ?? []).map((showdown) => showdown.seat));
-  const startingStacks = new Map(options.seats.map((seat) => [seat.seat, seat.stack]));
-  const startedAt = options.startedAt ?? new Date('2026-08-17T14:26:23.974456Z');
 
   const seats: HandSeatRow[] = state.seats.map((seat) => {
-    const fixture = options.seats.find((entry) => entry.seat === seat.seat);
+    const fixture = fixtures.find((entry) => entry.seat === seat.seat);
     return {
       seat: seat.seat,
       user_id: fixture?.userId ?? null,
       display_name: fixture?.displayName ?? null,
       is_bot: fixture?.isBot === true,
-      starting_stack: startingStacks.get(seat.seat) ?? 0,
+      starting_stack: fixture?.stack ?? 0,
       // Every dealt seat's cards, as `prl.hand_seats` holds them. Filtering is the reader's job.
       hole_cards: seat.holeCards === null ? null : seat.holeCards.map((card) => cardToString(card)),
       net_result: result === null ? null : (result.netBySeat[seat.seat] ?? 0),
@@ -188,7 +195,7 @@ export function persistHand(options: PersistHandOptions): PersistedHand {
     room_id: state.roomId,
     hand_number: state.handNumber,
     button_seat: state.buttonSeat,
-    config: asJson(config),
+    config: asJson(state.config),
     commitment_root: state.commitment.root,
     commitment_context: state.commitment.context,
     // The stacked deck's real source. A review must never claim `csprng` for it.
@@ -207,7 +214,7 @@ export function persistHand(options: PersistHandOptions): PersistedHand {
     seats,
     actions,
     state,
-    seatOfUser: new Map(options.seats.map((seat) => [seat.userId, seat.seat])),
+    seatOfUser: new Map(fixtures.map((seat) => [seat.userId, seat.seat])),
   };
 }
 
