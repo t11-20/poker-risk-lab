@@ -134,14 +134,14 @@ page/apps/web/src/app/lab/spots/page.tsx	55	0
 page/apps/web/src/app/layout.tsx	43	0
 page/apps/web/src/app/learn/[lessonId]/page.tsx	148	0
 page/apps/web/src/app/learn/glossary/page.tsx	46	0
-page/apps/web/src/app/learn/page.tsx	175	0
+page/apps/web/src/app/learn/page.tsx	174	0
 page/apps/web/src/app/legends/[profileId]/page.tsx	738	0
 page/apps/web/src/app/legends/compare/page.tsx	348	0
 page/apps/web/src/app/legends/hand-review/demo/page.tsx	71	0
 page/apps/web/src/app/legends/hand-review/page.tsx	268	1
 page/apps/web/src/app/legends/page.tsx	198	2
 page/apps/web/src/app/not-found.tsx	50	0
-page/apps/web/src/app/page.tsx	280	1
+page/apps/web/src/app/page.tsx	279	1
 page/apps/web/src/app/play/EnrolmentRefusal.tsx	42	0
 page/apps/web/src/app/play/LiveTable.tsx	550	0
 page/apps/web/src/app/play/page.tsx	321	0
