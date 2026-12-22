@@ -158,6 +158,17 @@ export interface Glide {
 /** Longer than any smooth scroll Chrome runs, so an old glide is never believed. */
 const GLIDE_MS = 1_000;
 
+/** Keys that scroll the page. A press of any other key leaves the follow's scroll running. */
+export const SCROLL_KEYS: ReadonlySet<string> = new Set([
+  'ArrowDown',
+  'ArrowUp',
+  'End',
+  'Home',
+  'PageDown',
+  'PageUp',
+  ' ',
+]);
+
 /** Whether the follow's own scroll is still moving the page, and not the reader the other way. */
 export function stillGliding(glide: Glide, scrollY: number, now: number): boolean {
   return (

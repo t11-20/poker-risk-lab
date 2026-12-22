@@ -2,10 +2,10 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { type HandState, redactFor } from '@prl/poker-engine';
+import { evaluate, type HandState, parseCards, redactFor } from '@prl/poker-engine';
 import { createElement, type ReactElement } from 'react';
 import { eachPlayedHand } from '../../../packages/poker-engine/test/properties/generate.ts';
-import { handStory } from '../src/lib/hand-story.ts';
+import { handStory, settledStory } from '../src/lib/hand-story.ts';
 import { tableStory } from '../src/lib/table-story.ts';
 import type { TableState } from '../src/lib/use-live-table.ts';
 import {
@@ -124,7 +124,7 @@ describe('what the band says when a hand ends', () => {
     [
       'a split side pot under a lost main pot',
       { ...SHORT, viewerSeat: 2, hole: { 0: 'Ah Ad', 1: 'Ks Qs', 2: 'Kc Qd' } },
-      'Bot 0 had the better hand: a pair of aces. You split the rest. You got 50 units less than you put in.',
+      'Bot 0 had the better hand: a pair of aces. You split a side pot. You got 50 units less than you put in.',
     ],
     [
       'a profit from a fold, not from the better hand',
@@ -146,6 +146,11 @@ describe('what the band says when a hand ends', () => {
       'Bot 1 had the better hand: a pair of aces. You still won 10 units, because another player folded.',
     ],
     [
+      'units back from a side pot, under a better hand',
+      { ...SHORT, viewerSeat: 1, hole: { 0: 'Ah Ad', 1: 'Ks Kc', 2: 'Qs Qc' } },
+      'Bot 0 had the better hand: a pair of aces. You still got your units back, from a side pot.',
+    ],
+    [
       'two pots won by two other seats',
       { ...SHORT, viewerSeat: 2, hole: { 0: 'Ah Ad', 1: 'Ks Kc', 2: 'Qs Qc' } },
       'You lost 100 units. You had a pair of queens.',
@@ -164,6 +169,17 @@ describe('what the band says when a hand ends', () => {
       assert.equal(handStory(review, hand.viewerSeat), sentence, 'the review says it another way');
     });
   }
+
+  it('names no one player when two had better hands, and says a fold paid the units back', () => {
+    const [low, high] = ['7h 7s', 'Ah As'].map((hole) => evaluate(parseCards(`${hole} Ks 9h 4s 2c 3d`)));
+    assert.ok(low !== undefined && high !== undefined);
+    const rivals = [1, 2].map((seat) => ({ seat, name: `Bot ${seat}`, score: high }));
+    const hand = { seat: 0, net: 0, foldedOn: null, endedByFold: false, winners: [1, 2], own: low, rivals };
+    assert.equal(
+      settledStory(hand),
+      'Other players had better hands. You still got your units back, because another player folded.',
+    );
+  });
 
   it('gives a big blind its units back when everyone folds and no small blind was posted', () => {
     const { state } = playHand({
@@ -229,6 +245,9 @@ it('tells every seat of every seeded hand exactly what its review tells it', () 
     ['fold-out', /^Everyone else folded/u],
     ['split', /^The pot was split/u],
     ['one name', /^You (?:won|lost) .* You both had /u],
+    ['a fold paid', /had (?:the )?better hands?.*because another player folded\.$/u],
+    ['a side pot paid', /had (?:the )?better hands?.*from a side pot\.$/u],
+    ['a side pot split', /had (?:the )?better hands?.*You split a side pot\./u],
     ['showdown', /^You (?:won|lost) .* You had .* had /u],
   ] as const;
   let severalPots = 0;

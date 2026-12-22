@@ -2343,12 +2343,13 @@ async function auditLessonReadRecording(page, recorded) {
       `${note}?.textContent.includes('Nothing was recorded')`,
       'the anonymous completion notice',
     );
-    const retry = `document.querySelector('.prl-learn-read button')`;
-    if (await page.evaluate(`${retry}?.textContent.includes('Mark as read') && !${retry}.ariaDisabled`)) {
-      ok('Lesson read: a completion that was not recorded can be pressed again');
-    } else {
-      bad('Lesson read', 'nothing was recorded, and the button to try again is gone');
-    }
+    // Pressed again, because a button that is still drawn may do nothing.
+    const sent = `performance.getEntriesByType('resource').filter((e) => e.name.includes('/lessons/')).length`;
+    const before = await page.evaluate(sent);
+    await focusLearnControl(page, '.prl-learn-read button');
+    await page.press('Enter');
+    await waitForLearnState(page, `${sent} > ${String(before)}`, 'a second request to record the lesson');
+    ok('Lesson read: a completion that was not recorded can be pressed again');
   }
 }
 
@@ -2766,6 +2767,91 @@ const PRESS_IN_PAGE = (pattern) => `(() => {
   button?.click();
   return button !== undefined;
 })()`;
+
+/**
+ * Folds and deals within a frame or two of each button appearing, which is faster than the page's own
+ * smooth scroll, then holds at each turn until it has been measured.
+ */
+const QUICK_DEALER = `(() => {
+  ${MATCHER_SOURCE}
+  const press = (pattern) => {
+    const button = [...document.querySelectorAll('.prl-play__decision button')].find(
+      (candidate) => !candidate.disabled && pattern.test(prlActionName(candidate)));
+    button?.click();
+    return button !== undefined;
+  };
+  window.__prlQuick = { turn: false, folding: false, rest: 0 };
+  window.__prlQuickTimer = setInterval(() => {
+    const quick = window.__prlQuick;
+    if (quick.turn || Date.now() < quick.rest) return;
+    if (press(${String(DEAL_CONTROL)})) {
+      quick.folding = false;
+      quick.rest = Date.now() + 250;
+      return;
+    }
+    const turn = [...document.querySelectorAll('.prl-action-bar__actions button')].some(
+      (button) => prlIsAction(prlActionName(button)) && !button.disabled);
+    if (!turn) return;
+    if (quick.folding) press(/^fold/iu);
+    else quick.turn = true;
+  }, 15);
+})()`;
+
+const QUICK_TURNS = 14;
+
+/** A new turn that arrives during the last scroll must still end with everything on screen. */
+export async function auditQuickDeals(page) {
+  const [width, height] = [844, 390];
+  const cell = `${width}x${height}`;
+  section(`Quick folds and deals: each new turn on screen  ${DIM}${cell}${RESET}`);
+  const until = async (expression, seconds) => {
+    for (let attempt = 0; attempt < seconds * 10; attempt += 1) {
+      if ((await page.evaluate(expression).catch(() => false)) === true) return true;
+      await delay(100);
+    }
+    return false;
+  };
+  try {
+    await page.send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: true,
+    });
+    await page.goto(`${WEB_ORIGIN}/play?profile=adaptive-exploiter&difficulty=realistic`);
+    await page.evaluate(PRESS_IN_PAGE('/^deal me in$/iu'));
+    await page.evaluate(QUICK_DEALER);
+    const faults = [];
+    let turns = 0;
+    while (turns < QUICK_TURNS && (await until('window.__prlQuick.turn', 20))) {
+      for (let still = 0, last = Number.NaN; still < 4; ) {
+        await delay(110);
+        const now = await page.evaluate('window.scrollY');
+        still = now === last ? still + 1 : 0;
+        last = now;
+      }
+      const seen = await page.evaluate(TURN_IN_VIEW);
+      if (seen.buttons > 0) {
+        turns += 1;
+        if (seen.hidden.length > 0) faults.push(`${seen.hidden.join(', ')} at scrollY ${seen.scrollY}`);
+      }
+      await page.evaluate('Object.assign(window.__prlQuick, { turn: false, folding: true })');
+    }
+    if (turns < QUICK_TURNS) {
+      bad(`Quick deals: ${cell}`, `only ${turns} of ${QUICK_TURNS} turns arrived, so too few were measured`);
+    } else if (faults.length > 0) {
+      bad(
+        `Quick deals: ${cell}`,
+        `${faults.length} of ${turns} turn(s) left something off screen: ${faults.slice(0, 3).join('; ')}`,
+      );
+    } else {
+      ok(`Quick deals: ${cell}, ${turns} turns, everything on screen`);
+    }
+  } finally {
+    await page.evaluate('clearInterval(window.__prlQuickTimer)').catch(() => undefined);
+    await page.send('Emulation.clearDeviceMetricsOverride');
+  }
+}
 
 /**
  * Plays heads-up hands by check or call, so they reach a flop, and measures every turn once the
@@ -3642,11 +3728,12 @@ async function main() {
       ['wrapped-select', auditWrappedSelect],
       ['entry-notice', auditEntryNotice],
       ['turn-in-view', auditTurnInView],
+      ['quick-deals', auditQuickDeals],
     ]).get(JOURNEY);
     if (JOURNEY !== null && (requestedJourney === undefined || ROUTE_LIST !== null)) {
       throw new Error(
-        '--journey takes replay-timeline, learn-recording, wrapped-select, entry-notice or turn-in-view, ' +
-          'without --routes',
+        '--journey takes replay-timeline, learn-recording, wrapped-select, entry-notice, turn-in-view or ' +
+          'quick-deals, without --routes',
       );
     }
     if (CDP_PORT !== null && !/^\d{1,5}$/u.test(CDP_PORT)) {
@@ -3830,6 +3917,11 @@ async function main() {
         await auditTurnInView(page);
       } catch (error) {
         bad('Turn in view: audit', error instanceof Error ? error.message : String(error));
+      }
+      try {
+        await auditQuickDeals(page);
+      } catch (error) {
+        bad('Quick deals: audit', error instanceof Error ? error.message : String(error));
       }
       try {
         await auditAccountDeletionFocus(page);

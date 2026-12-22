@@ -41,6 +41,7 @@ import {
   type Glide,
   inFlowFollowDelta,
   readerScrolledAway,
+  SCROLL_KEYS,
   showdownKeep,
   sizerFollowDelta,
   stillGliding,
@@ -841,7 +842,7 @@ function maxScroll(): number {
  * Every follow measures a page at rest. A turn that arrived mid-scroll found its buttons on screen, did
  * nothing, and the rest of the old scroll took them off (844x390, about one quick deal in three).
  */
-function stopGlide(anchor: RefObject<number | null>, glide: RefObject<Glide | null>): void {
+export function stopGlide(anchor: RefObject<number | null>, glide: RefObject<Glide | null>): void {
   const moving = glide.current;
   glide.current = null;
   if (moving === null || !stillGliding(moving, window.scrollY, performance.now())) return;
@@ -849,8 +850,39 @@ function stopGlide(anchor: RefObject<number | null>, glide: RefObject<Glide | nu
   anchor.current = window.scrollY;
 }
 
+/** Where the reader acted: the end of a scroll still on its way, so its last part is not read as theirs. */
+export function actedAt(glide: Glide | null): number {
+  return glide !== null && stillGliding(glide, window.scrollY, performance.now()) ? glide.to : window.scrollY;
+}
+
+/** Forgets a scroll that has ended or that the reader took over, so their next move counts as theirs. */
+function useForgottenGlide(glide: RefObject<Glide | null>): void {
+  useEffect(() => {
+    const taken = (): void => {
+      glide.current = null;
+    };
+    const ended = (): void => {
+      // Stopping one scroll can report its end after the next has started.
+      if (glide.current !== null && Math.abs(window.scrollY - glide.current.to) < 2) glide.current = null;
+    };
+    const keyed = (event: KeyboardEvent): void => {
+      if (SCROLL_KEYS.has(event.key)) glide.current = null;
+    };
+    document.addEventListener('scrollend', ended);
+    window.addEventListener('wheel', taken, { passive: true });
+    window.addEventListener('touchmove', taken, { passive: true });
+    window.addEventListener('keydown', keyed);
+    return () => {
+      document.removeEventListener('scrollend', ended);
+      window.removeEventListener('wheel', taken);
+      window.removeEventListener('touchmove', taken);
+      window.removeEventListener('keydown', keyed);
+    };
+  }, [glide]);
+}
+
 /** Moves the anchor to where this scroll ends, so the follow's own movement is not read as the reader's. */
-function scrollFollowing(
+export function scrollFollowing(
   anchor: RefObject<number | null>,
   glide: RefObject<Glide | null>,
   by: number,
@@ -859,7 +891,7 @@ function scrollFollowing(
   const from = window.scrollY;
   const to = anchorAfterFollow(from, by, maxScroll());
   anchor.current = to;
-  glide.current = { from, to, startedAt: performance.now() };
+  glide.current = reduced ? null : { from, to, startedAt: performance.now() };
   window.scrollBy({ top: by, behavior: reduced ? 'auto' : 'smooth' });
 }
 
@@ -893,6 +925,7 @@ function useFollowTheTable(
   const held = useRef<string | null>(null);
   const anchor = useRef<number | null>(null);
   const glide = useRef<Glide | null>(null);
+  useForgottenGlide(glide);
   const handId = view?.handId ?? null;
   const anchoredHand = useRef<string | null>(null);
 
@@ -953,7 +986,8 @@ function useFollowTheTable(
       element.style.minBlockSize = '';
     }
     if (typingElsewhere(element)) return;
-    stopGlide(anchor, glide);
+    // A held band never scrolls here, so stopping would leave the page part way.
+    if (!holding) stopGlide(anchor, glide);
     const edge = holding ? 'held' : watchEdge.endsWith(':true') ? 'complete' : dealt ? 'dealt' : 'decided';
     const away = readerScrolledAway({
       anchor: anchor.current,
@@ -967,8 +1001,7 @@ function useFollowTheTable(
 
   return {
     acted: () => {
-      stopGlide(anchor, glide);
-      anchor.current = window.scrollY;
+      anchor.current = actedAt(glide.current);
     },
   };
 }

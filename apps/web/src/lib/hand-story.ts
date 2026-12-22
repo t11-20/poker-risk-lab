@@ -76,17 +76,18 @@ function showdownStory({ seat, net, winners, rivals }: SettledHand, own: HandSco
   const outcome = outcomeOf(net);
   const wonSome = winners.includes(seat);
   const ahead = rivals.filter((entry) => winners.includes(entry.seat) && (entry.score ?? 0) > own);
+  const kept = net === 0 ? 'You still got your units back' : `You still won ${units}`;
   // The profit is a side pot nobody else stayed in, which must not read as beating the winner's cards.
   if (!wonSome && net >= 0 && ahead.length > 0) {
-    const kept = net === 0 ? 'got your units back' : `won ${units}`;
-    return `${betterHand(ahead)} You still ${kept}, because another player folded.`;
+    return `${betterHand(ahead)} ${kept}, because another player folded.`;
   }
   // Equal hands that both won shared a pot: the shorter stack's pots are all open to the deeper one.
   if (wonSome && rivals.some((rival) => winners.includes(rival.seat) && rival.score === own)) {
     const share = net === 0 ? UNITS_BACK : `You got ${units} ${net > 0 ? 'more' : 'less'} than you put in.`;
-    const split = ahead.length > 0 ? `${betterHand(ahead)} You split the rest.` : 'The pot was split.';
+    const split = ahead.length > 0 ? `${betterHand(ahead)} You split a side pot.` : 'The pot was split.';
     return `${split} ${share}`;
   }
+  if (wonSome && net >= 0 && ahead.length > 0) return `${betterHand(ahead)} ${kept}, from a side pot.`;
   const rival = wonSome ? rivals[0] : rivals.find((entry) => winners.includes(entry.seat));
   if (rival === undefined || (wonSome ? rivals.length : winners.length) !== 1) {
     return `${outcome} You had ${plainHandName(own)}.`;
