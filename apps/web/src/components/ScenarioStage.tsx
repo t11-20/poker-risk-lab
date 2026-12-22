@@ -550,7 +550,8 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
           </Panel>
 
           {/* Straight after the callout, whose sentence points at "the next panel". */}
-          <FoldEquityControl report={analysis} />
+          {/* Folds move only raise rows here, and a scenario that sets raising aside judges none of them. */}
+          {scenario.actionsSetAside?.includes('raise') ? null : <FoldEquityControl report={analysis} />}
 
           <CoachPanel report={analysis} title="The analysis in full" unnestOnPhone />
 

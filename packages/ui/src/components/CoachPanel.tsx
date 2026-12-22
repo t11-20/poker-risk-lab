@@ -513,8 +513,8 @@ function CandidateTable({ candidates }: { readonly candidates: readonly ActionCa
               const folds = formatProbability(candidate.foldEquityAssumed);
               extras.push(
                 folds === null
-                  ? 'the fold-equity this line assumes is not a probability, so it is not stated'
-                  : `assumes opponents fold ${folds} of the time`,
+                  ? 'the fold rate is not a probability, so it is not stated'
+                  : `assumes opponents ${candidate.foldEquityAssumed === 0 ? 'never fold' : `fold ${folds} of the time`}`,
               );
             }
             if (candidate.potShareIfCalled !== undefined) {

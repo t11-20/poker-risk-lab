@@ -42,7 +42,7 @@ export function FoldEquityControl({ report }: { readonly report: CoachReport }):
   const equity = report.equity.heroEquity;
   const opening =
     repriced.analysedFoldEquity === 0
-      ? 'These rows assume the opponent never folds. Move the slider to see what a fold would add.'
+      ? 'These rows assume the opponent never folds. Move the slider to see what a fold would change.'
       : `The bet and raise rows assume the opponent folds ${percentText(repriced.analysedFoldEquity)} of the time. That is a guess, not a measurement. Move the slider and they update.`;
 
   return (

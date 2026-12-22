@@ -138,7 +138,7 @@ describe('the fold-frequency control', () => {
     const never = opening('fl-flush-draw-counting-outs');
     assert.match(
       never,
-      /^These rows assume the opponent never folds\. Move the slider to see what a fold would add\. Your equity/u,
+      /^These rows assume the opponent never folds\. Move the slider to see what a fold would change\. Your equity/u,
     );
     assert.doesNotMatch(never, /0% of the time|guess/u);
     assert.match(
