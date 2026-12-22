@@ -13,7 +13,7 @@ import type { SessionAccount } from '../src/auth/session.ts';
 import { closeDatabase, configureDatabase, getSql } from '../src/db.ts';
 import { newHandId, newRoomId, newUserId } from '../src/repositories/ids.ts';
 import type { HandRow, SkippedAnalysis } from '../src/review/build-review.ts';
-import { buildHandReview, REVIEW_OPPONENT_RANGE, toHandSummary } from '../src/review/build-review.ts';
+import { buildHandReview, toHandSummary } from '../src/review/build-review.ts';
 import { decodeCursor, encodeCursor } from '../src/routes/hands.ts';
 import { holeCardsOf, type PersistedHand, persistHand } from './helpers/hand-rows.ts';
 import {
@@ -356,12 +356,13 @@ describe('analysis is computed for the viewer’s own decisions and nobody else�
     );
   });
 
-  it('states the assumed opponent range as an assumption of its own', () => {
+  it('states the live Coach’s range as an assumption of its own', () => {
     const analysis = analysisAt(reviewAs(foldOutHand(), ALICE), 1);
-    const last = analysis.assumptions.at(-1) ?? '';
-    assert.match(last, /fixed range/);
-    assert.ok(last.includes(REVIEW_OPPONENT_RANGE), 'the exact range must be legible to the learner');
-    assert.match(last, /not a read of what they actually held/);
+    assert.equal(
+      analysis.assumptions.at(-1),
+      'The review assumes what the live Coach assumed: each opponent holds one of the strongest 40% of ' +
+        'starting hands. That is a guess, not a read of their cards.',
+    );
     assert.ok(analysis.assumptions.length > 1, 'the Coach’s own assumptions are kept, not replaced');
   });
 
