@@ -349,37 +349,45 @@ describe('a hand with a dead button is reviewed, not silently skipped', () => {
 });
 
 describe('the pot cross-check still refuses a hand it cannot faithfully replay', () => {
-  it('refuses every decision when the persisted pot does not follow from the rows', () => {
-    const hand = deal({
-      handId: 'hand_x3tamperedaaaaaaaaaaaaa',
-      buttonSeat: DEAD_SMALL_BLIND.buttonSeat,
-      smallBlindSeat: DEAD_SMALL_BLIND.smallBlindSeat,
-      bigBlindSeat: DEAD_SMALL_BLIND.bigBlindSeat,
-      dealtIn: DEAD_SMALL_BLIND.dealtIn,
-      steps: [
-        { seat: 0, action: { type: 'call' } },
-        { seat: 1, action: { type: 'fold' } },
-        { seat: 3, action: { type: 'check' } },
-        { seat: 3, action: { type: 'check' } },
-        { seat: 0, action: { type: 'check' } },
-      ],
-    });
-    // No blind arrangement produces this pot.
-    const tampered: DealtHand = {
-      ...hand,
-      actions: hand.actions.map((action) => (action.sequence === 1 ? { ...action, pot_after: 999 } : action)),
-    };
+  const FITS_NO_BLINDS = { sequence: 1, reason: 'the situation could not be reconstructed' };
+  // A decision is checked against the pot after the action before it.
+  const DRIFTS_LATER = { sequence: 4, reason: 'the replayed pot disagrees with the persisted pot' };
+  for (const { sequence, reason } of [FITS_NO_BLINDS, DRIFTS_LATER]) {
+    it(`refuses to analyse from a persisted pot that does not follow, at action ${sequence}`, () => {
+      const hand = deal({
+        handId: 'hand_x3tamperedaaaaaaaaaaaaa',
+        buttonSeat: DEAD_SMALL_BLIND.buttonSeat,
+        smallBlindSeat: DEAD_SMALL_BLIND.smallBlindSeat,
+        bigBlindSeat: DEAD_SMALL_BLIND.bigBlindSeat,
+        dealtIn: DEAD_SMALL_BLIND.dealtIn,
+        steps: [
+          { seat: 0, action: { type: 'call' } },
+          { seat: 1, action: { type: 'fold' } },
+          { seat: 3, action: { type: 'check' } },
+          { seat: 3, action: { type: 'check' } },
+          { seat: 0, action: { type: 'check' } },
+        ],
+      });
+      // No blind arrangement produces this pot.
+      const tampered: DealtHand = {
+        ...hand,
+        actions: hand.actions.map((action) =>
+          action.sequence === sequence ? { ...action, pot_after: 999 } : action,
+        ),
+      };
 
-    const skipped: SkippedAnalysis[] = [];
-    const review = reviewAs(tampered, 0, skipped);
-    for (const decision of decisionsOf(review, 0)) {
-      assert.equal(decision.analysis, null, 'a hand that cannot be replayed gets no analysis');
-    }
-    assert.ok(skipped.length > 0, 'and the refusal is recorded with its reason');
-    assert.deepEqual(
-      [...new Set(skipped.map((entry) => entry.reason))],
-      ['the replayed pot disagrees with the persisted pot'],
-      'the recovery must never explain away a pot; the cross-check is what stops it',
-    );
-  });
+      const skipped: SkippedAnalysis[] = [];
+      const review = reviewAs(tampered, 0, skipped);
+      for (const decision of decisionsOf(review, 0)) {
+        if (decision.sequence < sequence) continue;
+        assert.equal(decision.analysis, null, 'a hand that cannot be replayed gets no analysis');
+      }
+      assert.ok(skipped.length > 0, 'and the refusal is recorded with its reason');
+      assert.deepEqual(
+        [...new Set(skipped.map((entry) => entry.reason))],
+        [reason],
+        'the recovery must never explain away a pot; the cross-check is what stops it',
+      );
+    });
+  }
 });

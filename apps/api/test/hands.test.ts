@@ -252,7 +252,7 @@ describe('the review replays a hand from its rows, with no deck anywhere', () =>
     assert.equal(review.decisions[0]?.analysis, null);
     assert.deepEqual(
       skipped.map((entry) => entry.reason),
-      ['the replayed pot disagrees with the persisted pot'],
+      ['the situation could not be reconstructed'],
     );
   });
 });

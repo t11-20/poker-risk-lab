@@ -139,14 +139,18 @@ function coachFields(view: PlayerView): unknown {
     amountToCall: view.amountToCall,
     minimumRaiseTo: view.minimumRaiseTo,
     legalActions: view.legalActions,
-    seats: view.seats.map(({ seat, status, stack, committedThisStreet, committedTotal, isSelf }) => ({
-      seat,
-      status,
-      stack,
-      committedThisStreet,
-      committedTotal,
-      isSelf,
-    })),
+    seats: view.seats.map(
+      ({ seat, status, stack, committedThisStreet, committedTotal, isSelf, holeCards }) => ({
+        seat,
+        status,
+        stack,
+        committedThisStreet,
+        committedTotal,
+        isSelf,
+        // The viewer sees no cards but their own, whoever acts, so only other seats are compared.
+        othersCards: isSelf ? null : holeCards,
+      }),
+    ),
   };
 }
 
@@ -293,31 +297,34 @@ describe('a reviewed decision is the decision the live Coach read', () => {
   });
 
   /**
-   * The one case that still differs. When an ante takes the whole stack of the seat before the opener, the
-   * rows cannot say whether that seat was the big blind or was skipped, so the review analyses nothing.
+   * An ante can take the whole stack of the seat before the opener, so that seat may have been skipped. The
+   * recorded pot shows whether it posted the big blind, and a pot that fits neither reading is refused.
    */
-  it('refuses a hand where an ante may have skipped the first seat to act, and matches every other', async () => {
-    let refused = 0;
-    let compared = 0;
-    for (let index = 0; index < HANDS; index++) {
+  it('matches every hand whose antes broke a seat, and refuses only a pot that fits no blinds', async () => {
+    const seen = { broke: 0, matched: 0, refused: 0, compared: 0 };
+    for (let index = 0; index < HANDS * 2; index++) {
       const hand = play(index, ANTES_BUST_SEATS);
       const { seats, hand: row, actions } = hand.rows;
       const { ante } = row.config as { readonly ante: number };
       const opener = seats.findIndex((seat) => seat.seat === actions[0]?.seat);
-      const beforeOpener = seats.at(opener - 1)?.starting_stack ?? 0;
-      const ambiguous = seats.length > 2 && beforeOpener <= ante;
+      const brokeBeforeOpener = seats.length > 2 && (seats.at(opener - 1)?.starting_stack ?? 0) <= ante;
       for (const seat of seatsDeciding(hand)) {
         const { review, live, skipped } = await tasksOf(hand, seat);
-        assert.deepEqual(review, ambiguous ? [] : live, `${row.id}, seat ${seat}`);
-        compared += review.length;
-        if (!ambiguous) continue;
-        assert.equal(skipped.length, live.length);
-        assert.ok(skipped.every(({ reason }) => reason === 'the situation could not be reconstructed'));
-        refused += 1;
+        seen.compared += review.length;
+        if (brokeBeforeOpener) seen.broke += 1;
+        if (review.length === 0 && live.length > 0) {
+          assert.ok(brokeBeforeOpener, `${row.id}: refused with no ante to blame`);
+          assert.equal(skipped.length, live.length);
+          assert.ok(skipped.every(({ reason }) => reason === 'the situation could not be reconstructed'));
+          assert.equal(await rebuiltViews(hand), null, row.id);
+          seen.refused += 1;
+          continue;
+        }
+        assert.deepEqual(review, live, `${row.id}, seat ${seat}`);
+        if (brokeBeforeOpener) seen.matched += 1;
       }
-      if (ambiguous && actions.length > 0) assert.equal(await rebuiltViews(hand), null, row.id);
     }
-    assert.ok(refused > 20, `only ${refused} seats were refused`);
-    assert.ok(compared > 500, `compared only ${compared} tasks`);
+    assert.ok(seen.matched > 200 && seen.refused > 20, JSON.stringify(seen));
+    assert.ok(seen.compared > 500, JSON.stringify(seen));
   });
 });
