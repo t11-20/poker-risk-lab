@@ -86,6 +86,10 @@
   max-width: var(--prl-measure);
 }
 
+.prl-learn-start {
+  margin-block: var(--prl-space-5);
+}
+
 /** A lone button in a panel body would stretch to the column, so the body uses `justify-items: start`. */
 .prl-learn-start .prl-panel__body,
 .prl-learn-glossary-cta .prl-panel__body {

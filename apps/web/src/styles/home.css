@@ -120,15 +120,17 @@
   border-radius: var(--prl-radius-2);
 }
 
+/* A legend sits above its fieldset's top padding, so the question carries that space itself. */
 .prl-spot__choice {
   min-inline-size: 0;
   margin: 0;
-  padding: var(--prl-space-8);
+  padding: 0 var(--prl-space-8) var(--prl-space-8);
 }
 
 .prl-spot__question {
   max-width: var(--prl-measure);
   margin-block-end: var(--prl-space-6);
+  padding-block-start: var(--prl-space-7);
   color: var(--prl-text);
   font-size: var(--prl-type-body-lg);
   font-weight: var(--prl-weight-semibold);
