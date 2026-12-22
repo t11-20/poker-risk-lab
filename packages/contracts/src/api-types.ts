@@ -277,9 +277,8 @@ export interface CoachSuggestion {
   readonly sizeRange?: { readonly min: number; readonly max: number };
   readonly confidence: 'low' | 'moderate' | 'reasonable';
   /**
-   * What the action rests on. `starting-guide` is a rule of thumb for before the flop, so no client may
-   * show a units figure as its worth or score a decision against it. Absent means `units`, which is all
-   * an older report could mean.
+   * `starting-guide` is a rule of thumb, so no client may show a units figure as its worth or score a
+   * decision against it. Absent means `units`, which is all an older report could mean.
    */
   readonly basis?: 'units' | 'starting-guide';
   readonly reason: string;

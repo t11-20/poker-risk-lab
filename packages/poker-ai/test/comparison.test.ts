@@ -710,7 +710,7 @@ test('a hand with nothing scored says so, and produces no outcome-versus-quality
   }
 });
 
-/** The preflop decision read from the starting guide, as the live Coach reads it, the later ones from units. */
+/** Reads the preflop decision from the starting guide, as the live Coach does, and later ones from units. */
 function analyseWithGuide(guided: (street: string) => boolean) {
   const units = analyseWithGap(1);
   return (decision: RecordedDecision): CoachReport => {

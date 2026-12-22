@@ -1,8 +1,6 @@
 /**
- * The starting guide: a rule of thumb for paying to play before the flop with players still to act. There
- * the units table counts every opponent's hand and none of their later chips, so it folds hands like JJ.
- * The guide plays a hand that is more likely than not the strongest among the opponents still in, ranked
- * by `strengthTable`. It says nothing about units, so nothing may score a decision against it (ADR 0015).
+ * A rule of thumb for paying to play before the flop with players still to act, where the units table
+ * counts none of their later chips. It says nothing about units, so nothing may score against it (ADR 0015).
  */
 
 import type { CoachSuggestion } from '@prl/contracts';
@@ -27,7 +25,7 @@ export interface StartingGuide {
   readonly others: number;
 }
 
-/** The chance that no opponent holds a stronger hand. Floored, because an even power hides a negative base. */
+/** The chance that no opponent is stronger. Floored, because an even power hides a negative base. */
 function chanceStrongest(percent: number, strong: number, others: number): number {
   return Math.max(0, 1 - percent / RAISER_PERCENT) ** strong * (1 - percent / 100) ** others;
 }
@@ -112,8 +110,8 @@ function plainLine(guide: StartingGuide, action: CoachSuggestion['action']): str
 }
 
 /**
- * The guide as a reading. `raiseSizes` is null where the table offers no raise. `tableRaises` is the units
- * table's own reading: it assumes nobody folds, so a raise that leads there is ahead even when called.
+ * `raiseSizes` is null where the table offers no raise. `tableRaises` is the units table's own reading,
+ * which assumes nobody folds, so a raise that leads there is ahead even when called.
  */
 export function guideSuggestion(
   guide: StartingGuide,

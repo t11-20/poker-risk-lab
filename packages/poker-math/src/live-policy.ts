@@ -1,4 +1,4 @@
-/** The live Coach's policy, apart from `coach-view.ts` so the starting guide can read it without a load cycle. */
+/** Apart from `coach-view.ts` so the starting guide can read the live policy without a load cycle. */
 
 /** An opponent's range in either form the contract's `RANGE_PATTERN` accepts, not yet expanded. */
 export type AssumedRange =
