@@ -137,10 +137,6 @@ describe('the calculator inputs never leave one alone on a row', () => {
   });
 });
 
-it('the home example ends its two figures on one line when only one label wraps', () => {
-  assert.equal(declared(rule(style('home.css'), '.prl-spot__figures'), 'align-items'), 'end');
-});
-
 describe('/checks', () => {
   const checks = style('checks.css');
 

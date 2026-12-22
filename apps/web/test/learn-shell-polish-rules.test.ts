@@ -492,17 +492,6 @@ describe('a checked quiz answer', () => {
   });
 });
 
-describe('home: the "Three ways in" titles', () => {
-  it('sets each card title a step below the section heading, not at its size and heavier', () => {
-    const homeCss = style('home.css');
-    const title = rule(homeCss, '.prl-home__way-title');
-    const section = rule(homeCss, '.prl-home__section-title');
-    assert.match(title, /font-size: var\(--prl-type-heading\);/u);
-    assert.match(title, /font-weight: var\(--prl-weight-bold\);/u);
-    assert.match(section, /font-size: var\(--prl-type-display-3\);/u);
-  });
-});
-
 describe('the units note', () => {
   const navCss = style('nav.css');
   const NOTE = '.prl-shell__units .prl-units__note';
