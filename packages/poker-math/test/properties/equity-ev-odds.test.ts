@@ -24,6 +24,7 @@ import { computeOuts, OutsError } from '../../src/outs.ts';
 import { type Combo, exactRange, type ParsedRange, parseRange } from '../../src/ranges.ts';
 import { sprBandFor } from '../../src/spr-band.ts';
 import { stackToPotRatio } from '../../src/stacks.ts';
+import { ungrouped } from './coach-grade-oracle.ts';
 import {
   aggressionValue,
   aheadOnBoard,
@@ -902,7 +903,7 @@ test('P08 / 15: a folding live seat leaves the all-in match and its pot at showd
       const called = sideShare * (2 * increment) - risk;
       near(raise.ev, foldRate * folded + (1 - foldRate) * called, context);
       assert.ok(
-        raise.derivation.includes(
+        ungrouped(raise.derivation).includes(
           `you still play for the ${main} main pot at 0%, less your ${call}: worth -${call}`,
         ),
         `${context}: ${raise.derivation}`,

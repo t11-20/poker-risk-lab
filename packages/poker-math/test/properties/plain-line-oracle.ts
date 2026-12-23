@@ -5,7 +5,7 @@
  */
 
 import type { CoachReport } from '@prl/contracts';
-import type { Ledger, Row } from './coach-grade-oracle.ts';
+import { type Ledger, type Row, ungrouped } from './coach-grade-oracle.ts';
 
 export interface PlainFacts {
   readonly report: CoachReport;
@@ -270,7 +270,7 @@ function problemWith(template: string, m: RegExpExecArray, facts: PlainFacts): s
 
 /** The template the words belong to, and whether they are true. Two templates for one line is a defect. */
 export function readPlain(facts: PlainFacts): PlainReading {
-  const { plain } = facts.report.suggestion;
+  const plain = ungrouped(facts.report.suggestion.plain);
   const hits = TEMPLATES.flatMap(([name, pattern]) => {
     const m = pattern.exec(plain);
     return m === null ? [] : [{ name, m }];

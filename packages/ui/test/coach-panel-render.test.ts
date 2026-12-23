@@ -16,7 +16,10 @@ import { SPLIT_POTS, UI_LABELS, UI_TIPS } from '../src/tips.ts';
 import { findAll, hasClass, type MarkupElement, markupTree } from './support/markup-tree.ts';
 import { loadComponent } from './support/render-component.ts';
 
-async function render(report: CoachReport, options: { title?: string } = {}): Promise<string> {
+async function render(
+  report: CoachReport,
+  options: { title?: string; uncounted?: string } = {},
+): Promise<string> {
   const CoachPanel = await loadComponent<{ report: CoachReport } & typeof options>(
     'components/CoachPanel',
     'CoachPanel',
@@ -603,6 +606,20 @@ test('the panel opens with the plain line, its confidence and its disclaimer, an
     order.toSorted((left, right) => at(left) - at(right)),
     order,
   );
+});
+
+test('a reading that leaves something out says so before it says what to do', async () => {
+  const said = 'The scenario folds because of what a finishing place is worth, which this does not count.';
+  const markup = await render(NINE_OUT_DRAW, { uncounted: 'what a finishing place is worth' });
+  assert.ok(markup.includes('>Counting chips only</span>'));
+  assert.doesNotMatch(markup, /One reading of this spot/u);
+  assert.match(markup, /moderate confidence, in chips</u);
+  assert.ok(markup.indexOf(said) > 0, 'the limit is on the page');
+  assert.ok(markup.indexOf(said) < markup.indexOf(NINE_OUT_DRAW.suggestion.plain ?? ''), 'and comes first');
+
+  const without = await render(NINE_OUT_DRAW);
+  assert.match(without, /One reading of this spot/u, 'control: every other spot keeps its label');
+  assert.doesNotMatch(without, /Counting chips only|does not count|, in chips/u);
 });
 
 test('a report from before the plain line shows its reason alone, and no empty line', async () => {

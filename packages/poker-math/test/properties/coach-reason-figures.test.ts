@@ -14,7 +14,7 @@ import {
   deriveLegalActions,
 } from '../../src/coach.ts';
 import { parseRange } from '../../src/ranges.ts';
-import { bundledScenarios } from './coach-grade-oracle.ts';
+import { bundledScenarios, ungrouped } from './coach-grade-oracle.ts';
 import { scenarioInput } from './scenario-input.ts';
 
 interface Pinned {
@@ -118,6 +118,58 @@ test('the price summary states the gap between the two shares it prints, as prin
   assert.ok(checked >= 20, `checked ${checked} summaries`);
 });
 
+/** The same spot with every chip amount multiplied, so its shares and its reading do not move. */
+function atTimes(input: CoachInput, times: number): CoachInput {
+  const spot = {
+    toCall: input.toCall * times,
+    heroCommittedThisStreet: (input.heroCommittedThisStreet ?? 0) * times,
+    heroStack: input.heroStack * times,
+    opponentStacks: (input.opponentStacks ?? []).map((seat) => ({
+      behind: seat.behind * times,
+      committedThisStreet: seat.committedThisStreet * times,
+    })),
+  };
+  const pot = input.pot * times;
+  return {
+    ...input,
+    ...spot,
+    pot,
+    contestablePot: deriveContestablePot({ ...spot, pot }),
+    bigBlind: (input.bigBlind ?? 1) * times,
+    legalActions: deriveLegalActions(spot),
+  };
+}
+
+/** Every sentence in a report, by where it is. */
+function sentencesOf(value: unknown, path: string): (readonly [string, string])[] {
+  if (typeof value === 'string') return [[path, value]];
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([key, inner]) => sentencesOf(inner, `${path}.${key}`));
+}
+
+test('no chip figure of four digits is printed without its comma (exhaustive over the bundled scenarios at 1, 2 and 20 times their chips)', () => {
+  const COUNTED = /\d{4,} (?:two-card combinations|combinations|boards|run-outs|showdowns)/gu;
+  const BARE = /(?<![\d.,])\d{4,}/u;
+  const grouped = new Set<string>();
+  for (const scenario of bundledScenarios()) {
+    for (const times of [1, 2, 20]) {
+      const report = buildCoachReport(atTimes(scenarioInput(scenario), times));
+      for (const [path, text] of sentencesOf(report, 'report')) {
+        assert.doesNotMatch(text.replace(COUNTED, ''), BARE, `${scenario.id} x${times} ${path}: ${text}`);
+        if (/\d,\d{3}/u.test(text)) grouped.add(path.replace(/\d+/gu, 'n'));
+      }
+    }
+  }
+  for (const path of [
+    'suggestion.reason',
+    'suggestion.plain',
+    'teachingNotes.n',
+    'candidates.n.derivation',
+  ]) {
+    assert.ok(grouped.has(`report.${path}`), `no grouped figure was seen in ${path}`);
+  }
+});
+
 test('no gap to another line is printed below zero, where the reason already says it is ahead', () => {
   const reports = [
     ...bundledReports(),
@@ -126,7 +178,7 @@ test('no gap to another line is printed below zero, where the reason already say
   let behindNow = 0;
   for (const { where, report } of reports) {
     for (const line of report.suggestion.whatWouldChangeIt) {
-      const m = /^The gap to .+? is (?:only )?(-?[\d.]+) units/u.exec(line);
+      const m = /^The gap to .+? is (?:only )?(-?[\d.]+) units/u.exec(ungrouped(line));
       if (m !== null) assert.ok(Number(m[1]) >= 0, `${where}: ${line}`);
     }
     if (

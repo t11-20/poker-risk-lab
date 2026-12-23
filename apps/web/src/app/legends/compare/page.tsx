@@ -495,7 +495,12 @@ function ComparisonBody({
         </div>
       </section>
 
-      <CoachPanel report={comparison.analysis} title="The maths for this spot, computed once" unnestOnPhone />
+      <CoachPanel
+        report={comparison.analysis}
+        title="The maths for this spot, computed once"
+        unnestOnPhone
+        uncounted={scenario?.beyondTheCount?.reason}
+      />
 
       {/* One column has no disagreement to describe; `selectionNotices` says so above instead. */}
       {entries.length < MIN_COMPARE_PROFILES ? null : (

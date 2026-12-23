@@ -48,6 +48,7 @@ import {
   seeded,
   shareAgainstRange,
   toCallOf,
+  ungrouped,
   winnablePotOf,
 } from './coach-grade-oracle.ts';
 import { longestSentence, NEVER_SAID, PLAIN_TEMPLATES, readPlain } from './plain-line-oracle.ts';
@@ -908,7 +909,7 @@ test(`P06: the stack panel never says fewer chips can change hands than the call
   let everyoneAllIn = 0;
   for (const { spot, report, label } of SPOTS) {
     const call = report.candidates.find((row) => row.action === 'call');
-    const text = report.stackContext.explanation;
+    const text = ungrouped(report.stackContext.explanation);
     assert.ok(text.length > 0, `${label}: no stack explanation`);
     if (call !== undefined && spot.opponents.every((seat) => seat.behind === 0)) everyoneAllIn += 1;
     for (const match of text.matchAll(AT_MOST)) {
@@ -938,7 +939,7 @@ test(`P06: a call with seats still to match names their chips, only when each ca
     const cannotPay = owing.some((seat) => seat.behind < level - seat.committed);
     const allIn = spot.opponents.some((seat) => seat.behind === 0);
     const named = !allIn && !cannotPay && owing.length > 0;
-    const match = THEY_CALL.exec(report.potOdds.explanation);
+    const match = THEY_CALL.exec(ungrouped(report.potOdds.explanation));
     assert.equal(match !== null, named, `seed ${seed}: "${report.potOdds.explanation}"`);
     if (cannotPay && !allIn) reach.cannotPay += 1;
     if (match !== null) {
@@ -1056,7 +1057,7 @@ test(`P09: every margin and figure a reason states is like for like, and every "
   for (const priced of [...SCENARIO_REPORTS, ...RANGED]) {
     if (priced.ledger.opponents.length !== 1) continue;
     const { report, ledger, label } = priced;
-    const { reason } = report.suggestion;
+    const reason = ungrouped(report.suggestion.reason);
     const reading = report.candidates.find((row) => row.action === report.suggestion.action);
     if (reading === undefined || aggressive(reading)) continue;
     const rowTo = (to: string) => report.candidates.find((row) => aggressive(row) && row.to === Number(to));
@@ -1171,7 +1172,7 @@ test('the fixed claims hold in every scenario report: combinations, sizes, limit
     const input = scenarioInput(scenario);
     const report = buildCoachReport(input);
     const where = scenario.id;
-    const all = JSON.stringify(report);
+    const all = ungrouped(JSON.stringify(report));
     assert.doesNotMatch(all, /starting hands/u, `${where}: combinations, not hands`);
     assert.doesNotMatch(all, /whole range calls any size/u, `${where}: a flat fold rate is in the figure`);
     assert.doesNotMatch(all, /well under a big blind/u, where);

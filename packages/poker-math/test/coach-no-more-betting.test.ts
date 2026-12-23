@@ -41,7 +41,7 @@ test('control: a shallow stack with an opponent behind keeps its SPR and its com
   // 400 behind into 1,300 is an SPR of 0.3, and a bet can still follow.
   const report = facing([{ behind: 400, committedThisStreet: 0 }], 0);
   assert.equal(report.stackContext.effectiveStack, 400);
-  assert.match(report.stackContext.explanation, /SPR = effective stack \/ pot = 400 \/ 1300/);
+  assert.match(report.stackContext.explanation, /SPR = effective stack \/ pot = 400 \/ 1,300/);
   assert.ok(report.teachingNotes.some((note) => /At an SPR of 0\.3 .* one more bet commits them/.test(note)));
 });
 

@@ -284,7 +284,9 @@ export function Verdict({
         </div>
         {judgement.reading === null ? null : (
           <div className="prl-stage__ev-row">
-            <dt className="prl-label">One reading of this spot</dt>
+            <dt className="prl-label">
+              {judgement.pricing === 'beyond-the-count' ? 'Counting chips only' : 'One reading of this spot'}
+            </dt>
             <dd className="prl-stage__ev-value">
               {formatSignedUnits(judgement.reading.ev, { decimals: 1 })}{' '}
               <span className="prl-stage__ev-words">{`— ${judgement.reading.name}`}</span>
@@ -587,7 +589,12 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
           {/* Folds move only raise rows here, and a scenario that sets raising aside judges none of them. */}
           {scenario.actionsSetAside?.includes('raise') ? null : <FoldEquityControl report={analysis} />}
 
-          <CoachPanel report={analysis} title="The analysis in full" unnestOnPhone />
+          <CoachPanel
+            report={analysis}
+            title="The analysis in full"
+            unnestOnPhone
+            uncounted={scenario.beyondTheCount?.reason}
+          />
 
           {glossary.length === 0 ? null : (
             <Panel title="Terms used here" headingLevel={2}>
