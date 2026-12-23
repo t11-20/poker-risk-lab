@@ -25,3 +25,4 @@ supersedes the old one, and the old one is marked. That history is the point.
 | [0013](0013-room-affinity-and-horizontal-scale.md) | Room affinity, and why horizontal scale is a protocol change | Accepted |
 | [0014](0014-chat-bot-client-runs-packages-in-process.md) | The chat bot runs the packages in-process, not as a client of the API | Proposed |
 | [0015](0015-coach-suggestion-says-what-it-stands-on.md) | A Coach suggestion says what it stands on, and in one plain line | Accepted |
+| [0016](0016-unmatched-answers-are-named-never-counted.md) | Unmatched answers are named, never counted | Accepted |

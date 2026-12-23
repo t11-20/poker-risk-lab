@@ -107,6 +107,8 @@ and Legends profiles, `/legends/compare`, `/record` with the API unreachable, th
 and 390px in light mode, with a floor of 100 measurements and its own injected control, a box twice
 the viewport wide on `/`. The API-served Lab scenarios (the `rk-*` ids) are not bundled, so this pass
 never loads them; their card-run and badge rules are held by `packages/ui/test/large-text-css.test.ts`.
+`/record` shows its lists only with an API, so the rule that lets their links break is held by
+`apps/web/test/large-text-css.test.ts`.
 There are no exemptions; the machinery stays, and a rule a full pass never uses fails the gate. The run
 with none of `--routes`, `--widths`, `--themes` or `--text-scale` is held to coverage floors of its own,
 which the summary prints. A narrowed run is held to floors scaled to its size, never zero.

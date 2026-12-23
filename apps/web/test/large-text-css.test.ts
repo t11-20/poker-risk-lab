@@ -27,7 +27,11 @@ const rules = {
     [['.prl-legend-contrast__group'], { 'padding-inline': '16px' }],
     [['.prl-legend-picker__option'], { 'overflow-wrap': 'anywhere' }],
   ],
-  page: [[['.prl-source-note'], { 'padding-inline': '12px' }]],
+  page: [
+    [['.prl-source-note'], { 'padding-inline': '12px' }],
+    // The layout gate loads /record with no API, so it never measures these links.
+    [['.prl-record__next a'], { 'overflow-wrap': 'anywhere' }],
+  ],
   play: [[['.prl-play__idle'], { 'padding-inline': '80px' }]],
   'spot-editor': [
     [['.prl-panel.prl-spot-editor__cards', '.prl-spot-editor__opponent'], { 'padding-inline': '12px' }],

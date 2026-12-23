@@ -34,7 +34,7 @@ function flop(opponents: CoachInput['opponents']): ReturnType<typeof buildCoachR
 }
 
 const rangeLines = (report: ReturnType<typeof buildCoachReport>) =>
-  report.assumptions.filter((line) => / one of \d+ two-card combinations/u.test(line));
+  report.assumptions.filter((line) => / one of [\d,]+ two-card combinations/u.test(line));
 
 test('seats that share a range are named together on one line', () => {
   const report = flop([

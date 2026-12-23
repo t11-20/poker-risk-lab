@@ -1741,6 +1741,55 @@ describe('progress — against Postgres', dbOptions, () => {
     });
   });
 
+  it('lists what has never matched, and drops an item for good once any attempt matches', async () => {
+    await inRollback(async (tx) => {
+      const userId = await makeGuest(tx, 'Learner');
+      const readerId = await makeGuest(tx, 'Somebody Else');
+      const answer = (owner: string, questionId: string, wasCorrect: boolean, kind = 'choice') =>
+        progress.recordQuizAttempt(tx, {
+          userId: owner,
+          quizId: 'foundations',
+          questionId,
+          answer: { kind },
+          wasCorrect,
+        });
+      const choose = (owner: string, scenarioId: string, matchedExpected: boolean | null) =>
+        progress.recordScenarioAttempt(tx, { userId: owner, scenarioId, action: 'call', matchedExpected });
+
+      assert.deepEqual((await progress.readProgress(tx, userId)).worthAnotherLook, {
+        quizQuestions: [],
+        scenarios: [],
+      });
+
+      await answer(userId, 'q-missed-twice', false);
+      await answer(userId, 'q-missed-twice', false);
+      await answer(userId, 'q-matched-then-missed', true);
+      await answer(userId, 'q-matched-then-missed', false);
+      await answer(userId, 'q-missed-then-matched', false);
+      await answer(userId, 'q-missed-then-matched', true);
+      await answer(userId, 'q-a-decision', false, 'action');
+      await choose(userId, 's-missed', false);
+      await choose(userId, 's-missed-then-unjudged', false);
+      await choose(userId, 's-missed-then-unjudged', null);
+      await choose(userId, 's-only-unjudged', null);
+      await choose(userId, 's-matched-then-missed', true);
+      await choose(userId, 's-matched-then-missed', false);
+      await choose(userId, 's-missed-then-matched', false);
+      await choose(userId, 's-missed-then-matched', true);
+
+      await answer(readerId, 'q-somebody-elses', false);
+      await choose(readerId, 's-somebody-elses', false);
+      // Their match must not clear this learner's miss either.
+      await answer(readerId, 'q-missed-twice', true);
+      await choose(readerId, 's-missed', true);
+
+      assert.deepEqual((await progress.readProgress(tx, userId)).worthAnotherLook, {
+        quizQuestions: [{ quizId: 'foundations', questionId: 'q-missed-twice' }],
+        scenarios: ['s-missed', 's-missed-then-unjudged'],
+      });
+    });
+  });
+
   it('refuses a content id the domain would refuse, and a non-object answer', async () => {
     await inRollback(async (tx) => {
       const userId = await makeGuest(tx, 'Learner');

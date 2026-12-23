@@ -146,7 +146,9 @@ page/apps/web/src/app/play/EnrolmentRefusal.tsx	42	0
 page/apps/web/src/app/play/LiveTable.tsx	550	0
 page/apps/web/src/app/play/page.tsx	321	0
 page/apps/web/src/app/record/DeleteAccount.tsx	464	6
+page/apps/web/src/app/record/GuestRecordReach.tsx	36	0
 page/apps/web/src/app/record/page.tsx	285	1
+page/apps/web/src/app/record/WorthAnotherLook.tsx	44	0
 page/apps/web/src/app/review/[handId]/error.tsx	40	0
 page/apps/web/src/app/review/[handId]/page.tsx	259	0
 page/apps/web/src/app/review/[handId]/ReviewNotFoundBody.tsx	24	0
@@ -178,7 +180,7 @@ page/apps/web/src/components/ProfileDisclaimers.tsx	92	2
 page/apps/web/src/components/QuizRunner.tsx	240	0
 page/apps/web/src/components/ScenarioFilters.tsx	10	0
 page/apps/web/src/components/ScenarioSpotLinks.tsx	44	0
-page/apps/web/src/components/ScenarioStage.tsx	354	0
+page/apps/web/src/components/ScenarioStage.tsx	348	0
 page/apps/web/src/components/SessionDuration.tsx	31	0
 page/apps/web/src/components/SiteFooter.tsx	118	1
 page/apps/web/src/components/SiteHeader.tsx	33	0
@@ -223,6 +225,7 @@ page/apps/web/src/lib/quiz-attempts.ts	67	0
 page/apps/web/src/lib/quiz-tolerance.ts	15	0
 page/apps/web/src/lib/quiz-verdict.ts	36	0
 page/apps/web/src/lib/record-data.ts	111	0
+page/apps/web/src/lib/record-links.ts	1	0
 page/apps/web/src/lib/replay-steps.ts	58	0
 page/apps/web/src/lib/review-fetch.ts	27	0
 page/apps/web/src/lib/review-titles.ts	27	0
@@ -255,7 +258,7 @@ page/packages/ui/src/components/CardPicker.tsx	41	0
 page/packages/ui/src/components/CardRow.tsx	3	0
 page/packages/ui/src/components/CardText.tsx	2	0
 page/packages/ui/src/components/CoachJumpBar.tsx	4	0
-page/packages/ui/src/components/CoachPanel.tsx	972	4
+page/packages/ui/src/components/CoachPanel.tsx	972	3
 page/packages/ui/src/components/EquityBar.tsx	4	0
 page/packages/ui/src/components/HandGlance.tsx	4	0
 page/packages/ui/src/components/HandRankings.tsx	8	0

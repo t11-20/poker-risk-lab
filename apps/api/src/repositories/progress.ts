@@ -5,7 +5,7 @@
  * it. The expected quiz answer is never stored, so it cannot disagree with the maths.
  */
 
-import type { ContentId } from '@prl/contracts';
+import type { ContentId, WorthAnotherLook } from '@prl/contracts';
 import { AppError } from '../errors.ts';
 import { newLessonProgressId, newQuizAttemptId, newScenarioAttemptId } from './ids.ts';
 import { type Db, jsonbObjectParam, jsonbParam, violationError } from './sql.ts';
@@ -164,6 +164,7 @@ export interface ProgressSnapshot {
   /** Seats held in finished hands only. */
   readonly handsPlayed: number;
   readonly unitsNetLifetime: number;
+  readonly worthAnotherLook: WorthAnotherLook;
 }
 
 interface ProgressRow {
@@ -173,6 +174,8 @@ interface ProgressRow {
   readonly quiz_questions_answered: number;
   readonly hands_played: number;
   readonly units_net_lifetime: number;
+  readonly unmatched_questions: WorthAnotherLook['quizQuestions'];
+  readonly unmatched_scenarios: readonly string[];
 }
 
 /**
@@ -180,6 +183,8 @@ interface ProgressRow {
  * aggregate, so the cross join cannot fan out. `::text` drops the `prl.content_id` domain so the
  * `coalesce` with `'{}'::text[]` resolves. Counts are cast to `int` because postgres.js returns
  * `bigint` as a string.
+ * The `unmatched` lists look at every attempt, not the newest, so trying other options after a match
+ * lists nothing. An action answer is left out: it is marked even where two actions are defensible.
  */
 export async function readProgress(sql: Db, userId: string): Promise<ProgressSnapshot> {
   const rows = await sql<ProgressRow[]>`
@@ -208,14 +213,42 @@ export async function readProgress(sql: Db, userId: string): Promise<ProgressSna
         from prl.hand_seats s
         join prl.hands h on h.id = s.hand_id
        where s.user_id = ${userId} and h.completed_at is not null
+    ),
+    unmatched_questions as (
+      select coalesce(
+               jsonb_agg(
+                 jsonb_build_object('quizId', quiz_id::text, 'questionId', question_id::text)
+                 order by quiz_id::text, question_id::text
+               ),
+               '[]'::jsonb
+             ) as listed
+        from (
+          select quiz_id, question_id
+            from prl.quiz_attempts
+           where user_id = ${userId} and answer ->> 'kind' is distinct from 'action'
+           group by quiz_id, question_id
+          having not bool_or(was_correct)
+        ) questions
+    ),
+    unmatched_scenarios as (
+      select coalesce(array_agg(scenario_id::text order by scenario_id::text), '{}'::text[]) as listed
+        from (
+          select scenario_id
+            from prl.scenario_attempts
+           where user_id = ${userId}
+           group by scenario_id
+          having not bool_or(matched_expected)
+        ) spots
     )
     select lessons.completed              as lessons_completed,
            lessons.viewed                 as lessons_viewed,
            scenarios.attempted            as scenarios_attempted,
            quizzes.answered               as quiz_questions_answered,
            hands.played                   as hands_played,
-           hands.net                      as units_net_lifetime
-      from lessons, scenarios, quizzes, hands
+           hands.net                      as units_net_lifetime,
+           unmatched_questions.listed     as unmatched_questions,
+           unmatched_scenarios.listed     as unmatched_scenarios
+      from lessons, scenarios, quizzes, hands, unmatched_questions, unmatched_scenarios
   `;
   const row = rows[0];
   if (row === undefined) {
@@ -228,5 +261,6 @@ export async function readProgress(sql: Db, userId: string): Promise<ProgressSna
     quizQuestionsAnswered: row.quiz_questions_answered,
     handsPlayed: row.hands_played,
     unitsNetLifetime: row.units_net_lifetime,
+    worthAnotherLook: { quizQuestions: row.unmatched_questions, scenarios: row.unmatched_scenarios },
   };
 }

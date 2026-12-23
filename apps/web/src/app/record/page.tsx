@@ -1,6 +1,6 @@
 /**
- * `/record`: what to do next, the learner's own progress, the units reset the footer promises, and
- * account deletion.
+ * `/record`: what to do next, what is worth another look, the learner's own progress, the units reset
+ * the footer promises, and account deletion.
  * Not on `/learn` and not in the main navigation, because a progress count beside the syllabus is the
  * shape `docs/PRODUCT-GUARDRAILS.md` rules out. Counted, never scored: no percentage, rank or streak.
  * A per-reader render, so it is never prerendered or cached.
@@ -19,9 +19,18 @@ import {
   RECORD_LABELS,
   type RecordFigureName,
 } from '@/lib/record-data.ts';
-import { type RecordEntry, type RecordUpNext, recordLists, recordUpNext } from '@/lib/record-links.ts';
+import {
+  type RecordEntry,
+  type RecordUpNext,
+  recordAnotherLook,
+  recordLists,
+  recordUpNext,
+} from '@/lib/record-links.ts';
 import { readerCallOptions } from '@/lib/server-session.ts';
 import { AccountDeletion } from './DeleteAccount.tsx';
+import { FreshOnReturn } from './FreshOnReturn.tsx';
+import { GuestRecordReach } from './GuestRecordReach.tsx';
+import { WorthAnotherLook } from './WorthAnotherLook.tsx';
 import '../../styles/page.css';
 
 export const metadata: Metadata = {
@@ -118,6 +127,7 @@ export default async function RecordPage(): Promise<ReactElement> {
 
   return (
     <div className="prl-container prl-record">
+      <FreshOnReturn renderId={crypto.randomUUID()} />
       <header className="prl-page-head">
         <p className="prl-label">Your record</p>
         <h1 className="prl-page-head__title prl-display-2">What you have actually done</h1>
@@ -152,6 +162,8 @@ export default async function RecordPage(): Promise<ReactElement> {
       ) : null}
 
       {record.state === 'ready' ? <UpNextPanel next={recordUpNext(record.progress)} /> : null}
+
+      {record.state === 'ready' ? <WorthAnotherLook look={recordAnotherLook(record.progress)} /> : null}
 
       {record.state === 'ready' ? (
         <Panel title="What you have covered" headingLevel={2}>
@@ -210,6 +222,7 @@ export default async function RecordPage(): Promise<ReactElement> {
 
       <section className="prl-record__data">
         <h2>Your data</h2>
+        <GuestRecordReach />
         <ResetPanel signedOut={record.state === 'signedOut'} />
         {/*
           Last, below the reset, so a reader looking for one does not hit the other. Rendered

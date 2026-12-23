@@ -40,7 +40,7 @@ import {
 const BANNED = /\b(?:correct|optimal|best play|GTO)\b/i;
 
 /** The engine's line for a range, which names every seat that holds it. */
-const RANGE_LINE = /^(.+?) (?:holds|each hold) one of \d+ two-card combinations\b/u;
+const RANGE_LINE = /^(.+?) (?:holds|each hold) one of [\d,]+ two-card combinations\b/u;
 
 const GUIDE_NOTE =
   /^Price: .+\nThe reading below is the starting guide's\. It does not compare your equity with the price above\.\n\n/m;
@@ -382,7 +382,7 @@ describe('the longest Why?', () => {
     assert.equal(why.match(/ two-card combinations/g)?.length, 1, 'the shared range is printed once');
     assert.match(
       why,
-      /^- .*CO Patient Technician 2.* each hold one of \d+ two-card combinations from the strongest 40%/m,
+      /^- .*CO Patient Technician 2.* each hold one of [\d,]+ two-card combinations from the strongest 40%/m,
     );
   });
 });

@@ -168,6 +168,7 @@ describe('/record from 1024px', () => {
     assert.equal(value(page, '.prl-record__data', 'display'), 'grid');
     assert.equal(value(wide, '.prl-record__data', 'grid-template-columns'), 'repeat(2, minmax(0, 1fr))');
     assert.equal(value(wide, '.prl-record__data > h2', 'grid-column'), '1 / -1');
+    assert.equal(value(wide, '.prl-record__reach', 'grid-column'), '1 / -1');
   });
 });
 

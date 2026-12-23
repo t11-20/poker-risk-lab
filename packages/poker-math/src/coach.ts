@@ -2505,7 +2505,7 @@ function rangeAssumptions(input: CoachInput): string[] {
     if (range.combos.length === 1)
       return `${who} ${several ? 'each hold' : 'holds'} exactly ${range.notation}.`;
     // Combinations, not hands: AK is 16 of them, the difference the lessons teach.
-    const combos = `one of ${range.combos.length} two-card combinations`;
+    const combos = `one of ${chips(range.combos.length)} two-card combinations`;
     // A seat labelled by its range's name is counted, not named, so the name is not said twice.
     if (name !== undefined && labels.every((label) => label === name)) {
       const subject = several

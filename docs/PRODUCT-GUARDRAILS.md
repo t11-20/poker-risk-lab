@@ -53,8 +53,11 @@ was consistent with the analysis, not whether it won.
 * Quizzes have **no score threshold, no pass/fail and no aggregate score column** in the
   database. `prl.quiz_attempts` records individual answers only. There is deliberately
   nowhere to store a streak.
-* Progress reporting counts lessons read, scenarios attempted and topics touched. It does
-  not rank, compare or reward.
+* Progress reporting counts lessons read, scenarios attempted, questions answered, hands
+  played and topics touched. It may also name the quiz questions and Lab spots the learner
+  has not matched yet, as links to try again. That list has no count, no percentage, no
+  order by times missed and no "all clear", and it stays on `/record`. See ADR 0016. None
+  of it ranks, compares or rewards.
 * Any celebratory feedback is attached to the quality of a decision, never to a win.
 
 ## 3. Never claim to be right
