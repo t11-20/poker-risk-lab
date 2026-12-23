@@ -1568,7 +1568,7 @@ function readBeyondTheCount(
     return { actions: ['fold', 'call'], reason: '' };
   }
   const actions = raw['actions'];
-  if (!Array.isArray(actions) || actions.join() !== 'fold,call') {
+  if (!Array.isArray(actions) || actions.length !== 2 || actions[0] !== 'fold' || actions[1] !== 'call') {
     problems.add(`${path}.actions`, 'must be ["fold", "call"]');
   }
   const reason = requireString(problems, `${path}.reason`, raw['reason'], { max: 120 });

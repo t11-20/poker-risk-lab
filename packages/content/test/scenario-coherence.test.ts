@@ -337,7 +337,15 @@ test('beyondTheCount names both sides of the choice and says what the fold rests
       'scenarios[0].beyondTheCount.reason: must be words with no space or full stop at either end',
     ]);
   }
-  for (const actions of [undefined, [], ['fold'], ['call', 'fold'], ['fold', 'call', 'raise'], 'fold,call']) {
+  for (const actions of [
+    undefined,
+    [],
+    ['fold'],
+    ['call', 'fold'],
+    ['fold', 'call', 'raise'],
+    ['fold,call'],
+    'fold,call',
+  ]) {
     assert.deepEqual(problems({ ...shipped, actions }), [
       'scenarios[0].beyondTheCount.actions: must be ["fold", "call"]',
     ]);

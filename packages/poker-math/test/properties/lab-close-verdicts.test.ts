@@ -1,6 +1,6 @@
 /**
  * What the Lab says about every action of every bundled scenario: which buttons pass, which rows pass
- * only as close, and which fold the chip count does not judge. Graded by the shipped rule on the
+ * only as close, and which choice the chip count does not judge. Graded by the shipped rule on the
  * reports the API serves.
  */
 
