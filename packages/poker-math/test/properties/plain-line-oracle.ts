@@ -31,11 +31,11 @@ const TEMPLATES: readonly (readonly [string, RegExp])[] = [
   ['guide', /^Starting guide: (fold|call|raise)\. Your hand is in the top [\d.]+%/u],
   [
     'weak hand',
-    /^Close\. The price is good, but a weak hand often folds to a later bet and wins less than your share suggests\.$/u,
+    /^Call\. The price is good, but a weak hand often folds to a later bet and wins less than your share suggests\.$/u,
   ],
   [
     'players behind',
-    /^Close\. Folding is ahead if you count only the pot now\. If the (?:player|(\d) players) yet to match the bet calls? too, calling pays\.$/u,
+    /^Folding is ahead if you count only the pot now\. If the (?:player|(\d) players) yet to match the bet calls? too, calling pays\.$/u,
   ],
   [
     'depends on callers',
@@ -60,6 +60,10 @@ const TEMPLATES: readonly (readonly [string, RegExp])[] = [
     new RegExp(`^(${OPENS})\\. The table offers no check or call to compare it with\\.$`, 'u'),
   ],
   ['fold, too rarely', /^Fold\. Calling costs (\d+) units? and you win too rarely to pay for it\.$/u],
+  [
+    'fold, unless others call',
+    /^Fold\. Calling costs (\d+) units?\. If nobody else calls, (?:you win too rarely to pay for it|it wins back less than that on average)\.$/u,
+  ],
   ['fold, on average', /^Fold\. Calling costs (\d+) units? and wins back less than that on average\.$/u],
   [
     'call, often enough',
@@ -132,12 +136,24 @@ function problemWith(template: string, m: RegExpExecArray, facts: PlainFacts): s
   const wins = report.equity.perPlayer[0]?.win ?? Number.NaN;
   const needed = call === undefined ? Number.NaN : call.cost / (ledger.winnablePot + call.cost);
   const gapTo = (row: Row) => facts.sameHandsGap?.(best, row) ?? null;
+  // The sampled share crosses the price of a call into one pot, so neither word about winning is settled.
+  const half = (report.equity.confidenceHalfWidthPoints ?? 0) / 100;
+  const share = report.equity.heroEquity;
+  const unsettled =
+    call?.potShareIfCalled !== undefined && half > 0 && Math.abs(share - needed) < half - NOISE;
 
   switch (template) {
     case 'guide':
       return report.suggestion.basis === 'starting-guide' && m[1] === action ? null : 'not the guide';
     case 'weak hand':
       if (action !== 'call' || confidence !== 'low' || report.street !== 'preflop') return 'not a weak call';
+      if (
+        !ledger.opponents.some(
+          (seat) => seat.behind > Math.max(0, ledger.heroCommitted + ledger.toCall - seat.committed),
+        )
+      ) {
+        return 'nobody can bet later';
+      }
       return best.ev >= 0 ? null : 'the price is not good';
     case 'players behind': {
       const level = ledger.heroCommitted + ledger.toCall;
@@ -169,34 +185,45 @@ function problemWith(template: string, m: RegExpExecArray, facts: PlainFacts): s
       return agrees ? null : `it says ${said} and the gap is ${gap}`;
     }
     case 'sampled': {
-      const half = report.equity.confidenceHalfWidthPoints ?? 0;
       if (!opensAs(m[1] ?? '', report)) return 'opens with another action';
-      if (confidence !== 'low' || half <= 0) return 'nothing is sampled, or it is not low confidence';
+      if (half <= 0) return 'nothing is sampled';
       const row = rowNamed(rows, m[2] ?? '');
       if (row === undefined) return 'names no such row';
       // One pot, and nothing whose value rests on who calls: each line is its share of that pot less its cost.
       if (isSized(row) || isSized(best) || (call !== undefined && call.potShareIfCalled === undefined)) {
         return null;
       }
-      const at = (line: Row, share: number) =>
-        line.action === 'fold' ? 0 : share * (ledger.winnablePot + line.cost) - line.cost;
-      const ends = [-half, half].map((by) => Math.min(1, Math.max(0, report.equity.heroEquity + by / 100)));
-      return ends.some((share) => at(row, share) > at(best, share)) ? null : 'it is ahead at neither end';
+      const at = (line: Row, of: number) =>
+        line.action === 'fold' ? 0 : of * (ledger.winnablePot + line.cost) - line.cost;
+      const ends = [-half, half].map((by) => Math.min(1, Math.max(0, share + by)));
+      return ends.some((end) => at(row, end) > at(best, end)) ? null : 'it is ahead at neither end';
     }
     case 'nothing to compare':
       if (!opensAs(m[1] ?? '', report)) return 'opens with another action';
       return check === undefined && call === undefined ? null : 'there is a check or a call';
     case 'fold, too rarely':
-    case 'fold, on average':
+    case 'fold, unless others call':
+    case 'fold, on average': {
       if (action !== 'fold' || call === undefined || call.ev >= 0) return 'a fold is not ahead of a call';
       if (Number(m[1]) !== call.cost) return `a call costs ${call.cost}`;
+      const level = ledger.heroCommitted + ledger.toCall;
+      const owing = ledger.opponents.filter((seat) => seat.behind > 0 && seat.committed < level);
+      if (template === 'fold, unless others call') return owing.length > 0 ? null : 'nobody else can call';
+      // One share cannot be set against a pot some of these seats could win only part of.
+      const oddPot = ledger.opponents.some(
+        (seat) => seat.behind < Math.max(0, level - seat.committed) || seat.behind === 0,
+      );
+      if (owing.length > 0 && oddPot) return 'another player can still call';
       if (template === 'fold, on average') return null;
+      if (unsettled) return 'the sampling error reaches the price';
       if (report.equity.heroEquity > 2 * wins) return 'splits, not wins, make up the share';
       return call.potShareIfCalled !== undefined && wins < needed ? null : 'wins are not what decides it';
+    }
     case 'call, often enough':
     case 'call, on average':
       if (!opensAs(m[1] ?? '', report) || best.ev <= 0) return 'a call is not ahead of a fold';
       if (Number(m[2]) !== best.cost) return `a call costs ${best.cost}`;
+      if (unsettled) return 'the sampling error reaches the price';
       if (template === 'call, on average') return null;
       return call?.potShareIfCalled !== undefined && wins >= needed ? null : 'wins alone do not pay for it';
     case 'check, nothing else offered':

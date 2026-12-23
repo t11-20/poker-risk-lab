@@ -13,7 +13,7 @@ import { call, cardsOf, fold, HANDS, raiseTo, spotOf, viewAfter } from './suppor
 
 const CAUTION = 'A weak hand often folds to a later bet, so it wins less than this share suggests.';
 const PLAIN =
-  'Close. The price is good, but a weak hand often folds to a later bet and wins less than your share suggests.';
+  'Call. The price is good, but a weak hand often folds to a later bet and wins less than your share suggests.';
 
 /** The button raises to 20 and the small blind folds, so the big blind closes the action. */
 const BUTTON_RAISES: readonly Action[] = [fold, fold, fold, raiseTo(20), fold];

@@ -138,7 +138,7 @@ function plainLine(guide: StartingGuide, action: CoachSuggestion['action']): str
   const opening = `Starting guide: ${action}. Your hand is in the top ${hand}%`;
   if (guide.strong === 0) {
     return (
-      `${opening} of starting hands. With ${playersWord(guide.others)} still in, the guide plays the ` +
+      `${opening} of starting hands. With ${playersWord(guide.others, 'other player')} still in, the guide plays the ` +
       `top ${played}%.`
     );
   }

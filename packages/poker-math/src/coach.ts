@@ -1897,6 +1897,10 @@ function buildSuggestion(
   // The call row is the least a call is worth if nobody raises, so a fold it loses only there is open.
   const openBehind = best.action === 'fold' && behind !== null && behind.ev > 0 ? behind : null;
   if (openBehind !== null) confidence = 'low';
+  const level = betLevelOf(input);
+  const othersMayCall =
+    behind === null &&
+    input.opponentStacks.some((seat) => seat.behind > 0 && seat.committedThisStreet < level);
 
   const sameActionSizes = defensibleSizes(ranked, eligible, best, input.bigBlind);
 
@@ -1939,7 +1943,8 @@ function buildSuggestion(
       bar,
       weakHand,
       openBehind,
-      overtaker: confidence === 'low' ? overtaker : undefined,
+      othersMayCall,
+      overtaker: intervalPoints > 0 ? overtaker : undefined,
     },
     ranked,
     input,
@@ -1960,7 +1965,7 @@ function buildSuggestion(
       const gap = `${actionWord} is ahead of ${rivalName} by ${onlyUnits(margin)}.`;
       return plainCase.kind === 'weak-hand' ? `${gap} ${nearTie(rival)}` : gap;
     }
-    if (confidence !== 'low' || overtaker === undefined) return ahead;
+    if (intervalPoints === 0 || overtaker === undefined) return ahead;
     return (
       `${ahead} At the ${overtaker.end} end of your share, ±${intervalPoints.toFixed(2)} points, ` +
       `${nameOfRival(overtaker)} is ahead by ${overtaker.ahead.toFixed(1)} units.`
@@ -1990,6 +1995,11 @@ function buildSuggestion(
  */
 function isWeakPreflopCall(action: CoachAction, input: CoachInput, bettingCanFollow: boolean): boolean {
   if (input.street !== 'preflop' || action !== 'call' || !bettingCanFollow) return false;
+  const level = betLevelOf(input);
+  // Without an opponent who has units left after the call, there is no later bet to fold to.
+  if (!input.opponentStacks.some((seat) => seat.behind > Math.max(0, level - seat.committedThisStreet))) {
+    return false;
+  }
   return startingHandPercent(input.heroCards) > guidePlaysPercent(0, 1);
 }
 
@@ -2025,7 +2035,9 @@ interface ChosenOn {
   readonly bar: { readonly name: string; readonly ev: number } | null;
   readonly weakHand: boolean;
   readonly openBehind: CallIfTheyCall | null;
-  /** Set only where sampling error is what makes the confidence low. */
+  /** A seat still owes the bet, and `callIfTheyCall` could not price a pot with its units in. */
+  readonly othersMayCall: boolean;
+  /** Set only where the sampling error is wide enough for another choice to pass the reading. */
   readonly overtaker: Overtaker | undefined;
 }
 
@@ -2078,7 +2090,12 @@ function plainCaseOf(
     const wins = equitySummary.perPlayer[0]?.win ?? 0;
     if (best.action === 'fold') {
       const mostlySplits = equitySummary.heroEquity > 2 * wins;
-      return { kind: 'fold', cost: priced.cost, onAverage: layered || mostlySplits };
+      return {
+        kind: 'fold',
+        cost: priced.cost,
+        onAverage: layered || mostlySplits,
+        othersMayCall: chosen.othersMayCall,
+      };
     }
     const needed = priced.cost / (input.contestablePot + priced.cost);
     return { kind: 'call', opens, cost: priced.cost, onAverage: layered || wins < needed };

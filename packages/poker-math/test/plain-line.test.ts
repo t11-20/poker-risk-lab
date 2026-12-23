@@ -252,21 +252,75 @@ describe('each template says its exact words where it holds', () => {
     const bettor = [FOURS, 40, 500] as const;
     assert.equal(
       river({ ...spot, villains: [bettor, ['5c 5d', 0, 500]] }),
-      'Close. Folding is ahead if you count only the pot now. ' +
+      'Folding is ahead if you count only the pot now. ' +
         'If the player yet to match the bet calls too, calling pays.',
     );
     assert.equal(
       river({ ...spot, villains: [bettor, ['5c 5d', 0, 500], ['6c 6d', 0, 500]] }),
-      'Close. Folding is ahead if you count only the pot now. ' +
+      'Folding is ahead if you count only the pot now. ' +
         'If the 2 players yet to match the bet call too, calling pays.',
     );
+  });
+
+  it('limits a fold to nobody else calling where a short stack behind leaves that pot unpriced', () => {
+    const spot = { hero: THREES, pot: 60, toCall: 40, stack: 500 } as const;
+    const short = ['5c 5d', 0, 20] as const;
+    assert.equal(
+      river({ ...spot, villains: [[FOURS, 40, 500], short] }),
+      'Fold. Calling costs 40 units. If nobody else calls, you win too rarely to pay for it.',
+    );
+    assert.equal(
+      river({ ...spot, villains: [[FOURS, 40, 500], short], board: '8h 9c Td Jd Qs' }),
+      'Fold. Calling costs 40 units. If nobody else calls, it wins back less than that on average.',
+    );
+    // The same seat all in for less has nothing left to call with.
+    assert.equal(
+      river({
+        ...spot,
+        villains: [
+          [FOURS, 40, 500],
+          ['5c 5d', 20, 0],
+        ],
+      }),
+      'Fold. Calling costs 40 units and wins back less than that on average.',
+    );
+  });
+
+  it('names a later bet for a weak hand only while an opponent has units left to make one', () => {
+    const spot = spotOf(viewAfter([call, call, call, raiseTo(20), fold]));
+    // The limpers have 5 behind and owe 10, so whoever calls is all in, as the raiser is.
+    const nobodyLeft = spot.opponentStacks.map((seat) => ({
+      ...seat,
+      behind: seat.committedThisStreet < 20 ? 5 : 0,
+    }));
+    let warned = 0;
+    for (const { cards, label } of HANDS) {
+      const input = coachInputFor({ ...spot, heroCards: cards, samples: 400 });
+      if (/a later bet/u.test(plainOf(input))) warned += 1;
+      assert.doesNotMatch(plainOf({ ...input, opponentStacks: nobodyLeft }), /a later bet/u, label);
+    }
+    assert.ok(warned > 0, 'no hand was warned with units behind');
+  });
+
+  it('says a call is not clear-cut wherever the sampling error reaches the price, at any confidence', () => {
+    const spot = spotOf(viewAfter([raiseTo(50), call, call, call, call]));
+    const input = coachInputFor({ ...spot, heroCards: cardsOf('J5s'), samples: 2_000 });
+    const { suggestion, equity, potOdds } = buildCoachReport(input);
+    const reach = (equity.confidenceHalfWidthPoints ?? 0) / 100;
+    assert.ok(Math.abs(equity.heroEquity - potOdds.breakEvenEquity) < reach, 'the price is inside the error');
+    assert.equal(suggestion.confidence, 'moderate');
+    assert.equal(
+      suggestion.plain,
+      'Call, but it is not clear-cut. Your share is an estimate, and folding could be ahead.',
+    );
+    assert.match(suggestion.reason, /At the low end of your share, .+ folding is ahead by/u);
   });
 
   it('says what the price leaves out for a weak hand before the flop', () => {
     const spot = spotOf(viewAfter([fold, fold, fold, raiseTo(20), fold]));
     assert.equal(
       plainOf(coachInputFor({ ...spot, heroCards: cardsOf('72o') })),
-      'Close. The price is good, but a weak hand often folds to a later bet and wins less than your ' +
+      'Call. The price is good, but a weak hand often folds to a later bet and wins less than your ' +
         'share suggests.',
     );
   });

@@ -1039,7 +1039,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           confidence: 'low',
           basis: 'starting-guide',
           plain:
-            'Starting guide: raise. Your hand is in the top 3% of starting hands. With 1 player still in, the guide plays the top 50%.',
+            'Starting guide: raise. Your hand is in the top 3% of starting hands. With 1 other player still in, the guide plays the top 50%.',
           reason:
             'This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the strongest among the players still in. The guide raises when it enters. A raise can win the pot at once, and a call cannot.',
           whatWouldChangeIt: [

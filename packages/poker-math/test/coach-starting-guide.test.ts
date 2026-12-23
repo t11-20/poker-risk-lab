@@ -108,7 +108,7 @@ describe('what a guide reading carries', () => {
       confidence: 'low',
       basis: 'starting-guide',
       plain:
-        'Starting guide: raise. Your hand is in the top 2% of starting hands. With 5 players still in, the ' +
+        'Starting guide: raise. Your hand is in the top 2% of starting hands. With 5 other players still in, the ' +
         'guide plays the top 13%.',
       reason:
         'This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the ' +
@@ -141,7 +141,7 @@ describe('what a guide reading carries', () => {
     const opening = (label: string, actions: readonly Action[]) => readHand(label, actions).suggestion.plain;
     assert.equal(
       opening('T9s', []),
-      'Starting guide: fold. Your hand is in the top 36% of starting hands. With 5 players still in, the ' +
+      'Starting guide: fold. Your hand is in the top 36% of starting hands. With 5 other players still in, the ' +
         'guide plays the top 13%.',
     );
     assert.equal(
@@ -156,7 +156,7 @@ describe('what a guide reading carries', () => {
     );
     assert.equal(
       opening('K8o', folds(4)),
-      'Starting guide: raise. Your hand is in the top 29% of starting hands. With 1 player still in, the ' +
+      'Starting guide: raise. Your hand is in the top 29% of starting hands. With 1 other player still in, the ' +
         'guide plays the top 50%.',
     );
   });

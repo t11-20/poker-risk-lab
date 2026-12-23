@@ -344,7 +344,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           confidence: 'low',
           basis: 'starting-guide',
           plain:
-            'Starting guide: fold. Your hand is in the top 49% of starting hands. With 2 players still in, the guide plays the top 29%.',
+            'Starting guide: fold. Your hand is in the top 49% of starting hands. With 2 other players still in, the guide plays the top 29%.',
           reason:
             'This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the strongest among the players still in.',
           whatWouldChangeIt: [
@@ -1213,7 +1213,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
           confidence: 'low',
           basis: 'starting-guide',
           plain:
-            'Starting guide: fold. Your hand is in the top 49% of starting hands. With 2 players still in, the guide plays the top 29%.',
+            'Starting guide: fold. Your hand is in the top 49% of starting hands. With 2 other players still in, the guide plays the top 29%.',
           reason:
             'This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the strongest among the players still in.',
           whatWouldChangeIt: [
