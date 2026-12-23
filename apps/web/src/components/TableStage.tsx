@@ -653,7 +653,15 @@ function DecisionControls({
             {handGlanceFor(view, turn, seatNames)}
           </>
         }
-        help={<HandRankings current={held?.category ?? null} />}
+        help={
+          <>
+            <HandRankings current={held?.category ?? null} />
+            {/* The same tab would leave the hand, and the clock runs on. */}
+            <a className="prl-play__glossary" href="/learn/glossary" target="_blank" rel="noopener">
+              Glossary (opens in a new tab)
+            </a>
+          </>
+        }
         idleText={
           status === 'complete'
             ? (tableStory(view, seatNames) ?? 'Hand over.')

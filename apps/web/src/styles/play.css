@@ -512,6 +512,14 @@
   font-size: var(--prl-type-body-sm);
 }
 
+/* Drawn as the rows above it, which are its neighbours in the band's note. */
+.prl-play__glossary {
+  display: flex;
+  align-items: center;
+  min-height: var(--prl-target-min);
+  border-block-start: var(--prl-hairline);
+}
+
 .prl-play__showdown {
   display: none;
   flex-wrap: wrap;

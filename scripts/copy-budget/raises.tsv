@@ -1,5 +1,7 @@
 # Deliberate raises: id, word ceiling, long-sentence ceiling, reason (20 characters or more).
 # A line must equal its unit's ceiling in budgets.tsv. `--lower` removes it once that ceiling falls.
+glossary/button	39	0	Says the button is marked D, the only name the table gives it
+glossary/calling-station	39	0	A bot at the table has this name, and nothing on the site said what it means
 glossary/clean-out	49	0	A clean out loses at most 1 time in 10, and its bar counts a split as half
 lesson/all-ins-and-side-pots	725	0	Says layers the same players can win are one pot, as the engine pays them
 lesson/betting-actions	626	0	All-in leaves the action list; its rule moves into the opening prose
@@ -10,6 +12,7 @@ page/apps/web/src/app/record/DeleteAccount.tsx	477	6	Says it cannot tell whether
 page/apps/web/src/app/record/GuestRecordReach.tsx	51	0	Says how often to come back, now that a visit really does keep the record
 page/apps/web/src/components/LessonRead.tsx	13	0	The button says that it marks the lesson before it goes on, and the plain link does not
 page/apps/web/src/components/SpotEditor.tsx	435	1	Says a copy counts raising where the Lab scenario leaves it out
+page/apps/web/src/components/TableStage.tsx	212	0	One link to the glossary, for the words the table uses and does not explain
 page/apps/web/src/lib/api.ts	63	0	Two plain failure sentences replace technical ones the count never saw
 page/apps/web/src/lib/compare-scenario.ts	195	0	Says where the comparison lets an opponent fold, or counts a raise, and the scenario does not
 page/apps/web/src/lib/deck-proof.ts	211	0	Names the button the shown hands are placed from, or says the review sent none

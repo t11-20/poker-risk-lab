@@ -154,7 +154,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'The button',
     short: "the dealer's seat, which acts last after the flop",
     definition:
-      "The dealer's seat, which acts last after the flop. It moves one seat left after each hand. Acting last, you see others act first.",
+      "The dealer's seat, which acts last after the flop. It is marked D and moves one seat left after each hand. Acting last, you see others act first.",
     topics: ['positions-and-blinds'],
     seeAlso: ['position', 'blinds', 'heads-up', 'cutoff'],
   },
@@ -166,6 +166,15 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
       'Matching the current bet to stay in the hand. You put in the difference you still owe. You can also fold or raise.',
     topics: ['rules-and-flow', 'pot-odds-and-ev'],
     seeAlso: ['pot-odds', 'break-even-equity', 'bet'],
+  },
+  {
+    id: 'calling-station',
+    term: 'Calling station',
+    short: 'a player who calls most bets and rarely raises',
+    definition:
+      'A player who calls most bets and rarely raises. This player often calls with a weak hand, so a bluff works less often. Bet your good hands instead.',
+    topics: ['fold-equity-and-bluffing'],
+    seeAlso: ['call', 'bluff', 'value-bet', 'fold-equity'],
   },
   {
     id: 'capped-range',

@@ -10,6 +10,7 @@ const { TableStage } = await importWithClientHooks<{
   TableStage: (props: TableStageProps) => ReactElement;
 }>('../src/components/TableStage.tsx', '../../../packages/ui/src/focus-rescue.ts');
 const { FLOP_DECISION_REPORT, FLOP_DECISION_VIEW } = await import('../src/fixtures/table.ts');
+const { GLOSSARY_PATH } = await import('../src/lib/learn-data.ts');
 const failed = {
   status: 'ready',
   view: FLOP_DECISION_VIEW,
@@ -58,6 +59,20 @@ it('names the size button for the Coach’s amount from the bar’s own buttons,
       'not your turn',
     );
   }
+});
+
+it('links the glossary beside the hand chart, in a new tab that the link’s own words announce', () => {
+  const table = markupTree(markup(createElement(TableStage, failed)));
+  const [band] = findAll(table, (element) => hasClass(element, 'prl-action-bar__note'));
+  assert.ok(band);
+  assert.match(band.inner, /What beats what/u);
+  const links = findAll(band, (element) => element.tag === 'a');
+  assert.equal(links.length, 1);
+  const [link] = links;
+  assert.equal(link?.attributes.get('href'), GLOSSARY_PATH);
+  assert.equal(link?.attributes.get('target'), '_blank', 'the same tab would leave the hand');
+  assert.equal(link?.attributes.get('aria-label'), undefined, 'the name is the text everybody reads');
+  assert.equal(link?.inner, 'Glossary (opens in a new tab)');
 });
 
 interface ElementProps {
