@@ -196,10 +196,10 @@ The hand-review response, `HandReviewResponse` (`packages/contracts/src/api-type
 part of the hashed data, so a verifier takes it on the server's word. `reveal` is a `DeckReveal`
 (`commitment.ts:61`) or `null`, and the contract types it as `unknown` (`reveal`,
 `packages/contracts/src/api-types.ts:444`).
-The server sends `null` (`checkReveal`, `apps/api/src/review/build-review.ts:370`) when the hand has
+The server sends `null` (`checkReveal`, `apps/api/src/review/build-review.ts:361`) when the hand has
 no stored reveal, and when the stored one fails its own checks: the wrong shape, another hand's root
 or context, a complete reveal, or a malformed proof (`revealFromJson`,
-`apps/api/src/review/build-review.ts:320`). A `null` reveal proves nothing either way, and
+`apps/api/src/review/build-review.ts:311`). A `null` reveal proves nothing either way, and
 `verification.reason` says why it is missing. It is not the same as a reveal whose `cards` list is
 empty, which is what a hand that ends before the flop with no showdown publishes. Each card in a
 `DeckReveal` gives its `index` (the deck position), its `card` id, its `saltHex` and its `proof`.

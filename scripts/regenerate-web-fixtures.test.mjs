@@ -59,8 +59,8 @@ describe('NEGATIVE CONTROL — Legends demo fixture drift', () => {
   for (const [name, before, after] of [
     [
       'a derived figure',
-      'confidenceHalfWidthPoints: 1.0092247310123241',
-      'confidenceHalfWidthPoints: 1.1092247310123241',
+      'confidenceHalfWidthPoints: 1.0024522057294534',
+      'confidenceHalfWidthPoints: 1.1024522057294534',
     ],
     ['a hole card', "holeCards: ['Ah', 'Kh'],", "holeCards: ['Ac', 'Kh'],"],
   ]) {
@@ -73,9 +73,10 @@ describe('NEGATIVE CONTROL — Legends demo fixture drift', () => {
   }
 });
 
-// Read both builders' import lines independently so a name the script missed shows up as a diff.
+// Read the import lines independently so a name the script missed shows up as a diff. The review reaches
+// `coach-task.ts` by a relative import.
 const REVIEW_IMPORTS = new Map();
-for (const entry of REVIEW_ENTRIES) {
+for (const entry of [...REVIEW_ENTRIES, join(REPO_ROOT, 'apps/api/src/workers/coach-task.ts')]) {
   for (const [, clause, pkg] of readFileSync(entry, 'utf8').matchAll(
     /^import \{([^}]*)\} from '@prl\/([a-z-]+)';/gmu,
   )) {
@@ -150,14 +151,17 @@ describe('fixtures:check and a workspace dist that disagrees with its src', () =
     assert.doesNotMatch(run.stdout, /stale computed figures/u);
   });
 
-  it('refuses a dist parseRange that has stopped removing blocked combinations', () => {
+  it('refuses a dist coachInputFor that has stopped removing blocked combinations', () => {
     const real = realOf('poker-math');
     const stale = `
       import * as real from ${real};
       export * from ${real};
-      export const parseRange = (notation) => real.parseRange(notation);`;
+      export const coachInputFor = (spot) => ({
+        ...real.coachInputFor({ ...spot, board: [] }),
+        board: spot.board,
+      });`;
     const run = checkWithDist('poker-math', stale);
     assert.equal(run.status, 78, `${run.stdout}\n${run.stderr}`);
-    assert.match(run.stderr, /dist disagrees with its src on parseRange\b/u);
+    assert.match(run.stderr, /dist disagrees with its src on coachInputFor\b/u);
   });
 });

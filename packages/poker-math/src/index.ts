@@ -46,6 +46,7 @@ export {
   type CoachRefusal,
   type CoachSpot,
   type CoachSpotReading,
+  type CoachView,
   coachInputFor,
   coachSpotForView,
   expandAssumedRange,

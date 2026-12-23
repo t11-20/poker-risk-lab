@@ -13,6 +13,7 @@ import type { Card } from '@prl/poker-engine';
 import {
   buildCoachReport,
   type CoachAction,
+  type CoachInput,
   EquityError,
   type EquityPlayer,
   type EquityResult,
@@ -20,7 +21,6 @@ import {
   exactEquity,
   exactRange,
   monteCarloEquity,
-  type OpponentStack,
   type ParsedRange,
   parseRange,
   topPercentRange,
@@ -59,32 +59,16 @@ export interface EquityTask {
   readonly seed: number;
 }
 
-export interface CoachTask {
+/** `CoachInput` with the cards and ranges as descriptors. `contestablePot` stays required, as there. */
+export interface CoachTask
+  extends Omit<CoachInput, 'heroCards' | 'board' | 'opponents' | 'legalActions' | 'samples' | 'seed'> {
   readonly kind: 'coach';
   readonly spec: WireSpec;
-  readonly street: 'preflop' | 'flop' | 'turn' | 'river';
-  readonly pot: number;
-  /**
-   * The part of `pot` hero can win. Required, so a missing value is a compile error. Against the
-   * whole pot, hero's 40 facing a 310 shove at 5/10 shows 8.6% needed instead of 37.5%. See
-   * `CoachInput.contestablePot`.
-   */
-  readonly contestablePot: number;
-  readonly toCall: number;
-  readonly heroCommittedThisStreet: number;
-  readonly heroStack: number;
-  readonly opponentStacks: readonly OpponentStack[];
-  readonly bigBlind: number;
-  readonly minimumRaiseTo?: number;
   /**
    * Required, because without it the Coach runs with its legality guard off. Callers without a
    * `HandState` pass `deriveLegalActions(...)`.
    */
   readonly legalActions: readonly CoachAction[];
-  /** See `CoachInput.wholeRangeContinues`. Set from a scenario that says the opponent does not fold. */
-  readonly wholeRangeContinues?: boolean;
-  /** See `CoachInput.assumedFoldEquity`. Set from a scenario whose assumptions state the rate. */
-  readonly assumedFoldEquity?: number;
   readonly samples: number;
   readonly seed: number;
 }
@@ -186,32 +170,24 @@ function runEquity(task: EquityTask): EquityResult {
 }
 
 function runCoach(task: CoachTask): CoachReport {
-  const spec = buildSpec(task.spec);
-  const opponents = spec.players.slice(1).map((player, index) => {
-    const wire = task.spec.opponents[index];
-    const named = wire !== undefined && wire.kind !== 'exact' ? wire.rangeName : undefined;
-    return { label: player.label, range: player.range, ...(named === undefined ? {} : { rangeName: named }) };
-  });
+  const { kind: _kind, spec: wireSpec, ...rest } = task;
+  const opponents = buildSpec(wireSpec)
+    .players.slice(1)
+    .map((player, index) => {
+      const wire = wireSpec.opponents[index];
+      const named = wire !== undefined && wire.kind !== 'exact' ? wire.rangeName : undefined;
+      return {
+        label: player.label,
+        range: player.range,
+        ...(named === undefined ? {} : { rangeName: named }),
+      };
+    });
+  // Spread, not listed, so no field of the task can be dropped on the way to the Coach.
   return buildCoachReport({
-    heroCards: task.spec.heroCards,
-    board: task.spec.board,
-    street: task.street,
+    ...rest,
+    heroCards: wireSpec.heroCards,
+    board: wireSpec.board,
     opponents,
-    pot: task.pot,
-    // Never defaulted here, or a caller that stopped sending it would keep compiling.
-    contestablePot: task.contestablePot,
-    toCall: task.toCall,
-    heroCommittedThisStreet: task.heroCommittedThisStreet,
-    heroStack: task.heroStack,
-    opponentStacks: task.opponentStacks,
-    bigBlind: task.bigBlind,
-    ...(task.minimumRaiseTo === undefined ? {} : { minimumRaiseTo: task.minimumRaiseTo }),
-    // Never defaulted here, for the same reason.
-    legalActions: task.legalActions,
-    ...(task.wholeRangeContinues === true ? { wholeRangeContinues: true } : {}),
-    ...(task.assumedFoldEquity === undefined ? {} : { assumedFoldEquity: task.assumedFoldEquity }),
-    samples: task.samples,
-    seed: task.seed,
   });
 }
 

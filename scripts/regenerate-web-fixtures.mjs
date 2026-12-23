@@ -25,14 +25,13 @@ const fromRepo = (rel) => import(pathToFileURL(join(REPO, rel)).href);
 
 // From `src/`, not `dist/`, so a stale build cannot make stale fixtures look current. An mtime
 // staleness check was rejected because `tsc` leaves an unchanged output's timestamp alone.
-const { buildCoachReport, deriveContestablePot, exactRange } = await fromRepo(
-  'packages/poker-math/src/index.ts',
-);
+const { buildCoachReport, coachSpotForView, deriveContestablePot, exactRange, LIVE_COACH_POLICY } =
+  await fromRepo('packages/poker-math/src/index.ts');
 const { parseCards } = await fromRepo('packages/poker-engine/src/index.ts');
 const { readSituation, SCENARIO_ANALYSIS_SAMPLES, SCENARIO_ANALYSIS_SEED } = await fromRepo(
   'packages/content/src/index.ts',
 );
-const { buildHandReview } = await fromRepo('apps/api/src/review/build-review.ts');
+const { buildHandReview, reviewAssumption } = await fromRepo('apps/api/src/review/build-review.ts');
 
 // The API builders resolve workspace imports to dist, so both fixture paths need stale-build probes.
 const REVIEW_ENTRIES = ['build-review.ts', 'build-comparison.ts'].map((file) =>
@@ -82,26 +81,64 @@ const PROBE = {
   opponentStacks: [{ behind: 300, committedThisStreet: 80 }],
   bigBlind: 10,
 };
-// Seat 2 is all in for less, so it has a `winnable` side; seat 3 folded and seat 1 can still act.
-const PROBE_SEATS = [
-  { seat: 0, committedTotal: 400, status: 'active', stack: 600, committedThisStreet: 300 },
-  { seat: 1, committedTotal: 400, status: 'active', stack: 100, committedThisStreet: 300 },
-  { seat: 2, committedTotal: 150, status: 'allIn', stack: 0, committedThisStreet: 50 },
-  { seat: 3, committedTotal: 40, status: 'folded', stack: 900, committedThisStreet: 0 },
+// The pinned live views, then one where seat 2 is all in for less, so it has a `winnable` side.
+const COACH_VIEWS = [
+  ...JSON.parse(readFileSync(join(REPO, 'packages/poker-math/test/fixtures/coach-views.json'), 'utf8')).map(
+    (pinned) => pinned.view,
+  ),
+  {
+    street: 'turn',
+    board: PROBE.board,
+    config: { bigBlind: PROBE.bigBlind },
+    toAct: 0,
+    potTotal: 690,
+    amountToCall: 300,
+    minimumRaiseTo: 600,
+    legalActions: [{ type: 'fold' }, { type: 'call' }, { type: 'raise' }],
+    seats: [
+      { seat: 0, committedTotal: 100, status: 'active', stack: 600, committedThisStreet: 0 },
+      { seat: 1, committedTotal: 400, status: 'active', stack: 100, committedThisStreet: 300 },
+      { seat: 2, committedTotal: 150, status: 'allIn', stack: 0, committedThisStreet: 50 },
+      { seat: 3, committedTotal: 40, status: 'folded', stack: 900, committedThisStreet: 0 },
+    ].map((seat) => ({
+      ...seat,
+      isSelf: seat.seat === 0,
+      holeCards: seat.seat === 0 ? PROBE.heroCards : null,
+    })),
+  },
 ];
-// [toCall, committed, stack, opponent behind]: both sides of each branch, and a stack that only reaches the bet.
-const PROBE_SPOTS = [
-  [0, 0, 500, 400],
-  [0, 0, 0, 400],
-  [50, 20, 500, 0],
-  [50, 20, 40, 9],
-  [50, 20, 50, 9],
-  [50, 20, 51, 9],
-].map(([toCall, heroCommittedThisStreet, heroStack, behind]) => ({
-  toCall,
-  heroCommittedThisStreet,
-  heroStack,
-  opponentStacks: [{ behind, committedThisStreet: heroCommittedThisStreet + toCall }],
+const COACH_SPOTS = COACH_VIEWS.map((view) => {
+  const reading = coachSpotForView(view, LIVE_COACH_POLICY);
+  if (reading.kind !== 'spot') throw new Error(`a probe view was refused: ${reading.refusal.kind}`);
+  return reading.spot;
+});
+// Seat 0 to act, as [bet level, its own chips in, its stack, its last level, last full raise, increment,
+// opponent's stack]: opening, facing a raise, reopened or not after a short all-in, short, and uncallable.
+const BETTING = [
+  [0, 0, 500, null, 0, 0, 400],
+  [30, 10, 500, null, 30, 20, 400],
+  [150, 100, 500, 100, 100, 90, 400],
+  [220, 100, 500, 100, 100, 90, 400],
+  [30, 10, 35, null, 30, 20, 400],
+  [30, 10, 15, null, 30, 20, 400],
+  [30, 10, 500, null, 30, 20, 0],
+  [30, 30, 500, 30, 30, 20, 0],
+].map(([betLevel, committed, stack, lastActedAtBetLevel, lastFullRaiseBetLevel, increment, behind]) => ({
+  config: { bigBlind: 10 },
+  toAct: 0,
+  betLevel,
+  lastFullRaiseBetLevel,
+  lastFullRaiseIncrement: increment,
+  seats: [
+    { seat: 0, status: 'active', stack, committedThisStreet: committed, lastActedAtBetLevel },
+    {
+      seat: 1,
+      status: behind === 0 ? 'allIn' : 'active',
+      stack: behind,
+      committedThisStreet: betLevel,
+      lastActedAtBetLevel: betLevel,
+    },
+  ],
 }));
 const CARD_NAMES = [...'23456789TJQKA'].flatMap((rank) => [...'cdhs'].map((suit) => `${rank}${suit}`));
 // A reveal built by src, then the same with one salt digit flipped and with a foreign version.
@@ -122,19 +159,6 @@ const REVEALS = [
   },
   { ...REVEAL, commitment: { ...REVEAL.commitment, version: 'prl-deck-v1' } },
 ];
-const CONTESTABLE = [
-  { heroSeat: 0, callAmount: 40, potTotal: 400 },
-  { heroSeat: 0, callAmount: 100, potTotal: 400 },
-  { heroSeat: 2, callAmount: 0, potTotal: 400 },
-].map((input) => ({
-  ...input,
-  seats: [
-    { seat: 0, committedThisStreet: 0, status: 'active' },
-    { seat: 1, committedThisStreet: 300, status: 'allIn' },
-    { seat: 2, committedThisStreet: 20, status: 'folded' },
-  ],
-}));
-
 /** A refusal as a value, since a build that starts or stops throwing on an input has changed. */
 const orThrown = (compute) => {
   try {
@@ -204,9 +228,10 @@ const DIST_PROBES = {
   },
   '@prl/poker-math': {
     buildCoachReport: (math) => math.buildCoachReport(PROBE),
-    deriveLegalActions: (math) => PROBE_SPOTS.map((spot) => math.deriveLegalActions(spot)),
-    opponentStackAt: (math) => [1, 2, 3].map((seat) => math.opponentStackAt(PROBE_SEATS, seat)),
-    parseRange: (math) => math.parseRange(REVIEW_OPPONENT_RANGE, parseCards('Ah Kd 7c')),
+    coachInputFor: (math) => COACH_SPOTS.map((spot) => math.coachInputFor(spot)),
+    coachSpotForView: (math) => COACH_VIEWS.map((view) => math.coachSpotForView(view, LIVE_COACH_POLICY)),
+    LIVE_COACH_POLICY: (math) => math.LIVE_COACH_POLICY,
+    rangeNameOf: (math) => COACH_SPOTS.map((spot) => math.rangeNameOf(spot.opponents[0].range)),
   },
   '@prl/poker-ai': {
     buildHandComparison: (ai) => ai.buildHandComparison(COMPARISON_PROBE),
@@ -224,8 +249,9 @@ const DIST_PROBES = {
   '@prl/poker-engine': {
     COMMITMENT_VERSION: (engine) => engine.COMMITMENT_VERSION,
     cardToString: (engine) => CARD_NAMES.map((_name, card) => engine.cardToString(card)),
-    contestablePotFor: (engine) =>
-      CONTESTABLE.map((input) => orThrown(() => engine.contestablePotFor(input))),
+    amountToCall: (engine) => BETTING.map((state) => engine.amountToCall(state, state.seats[0])),
+    legalActions: (engine) => BETTING.map((state) => engine.legalActions(state, 0)),
+    minimumRaiseTo: (engine) => BETTING.map((state) => engine.minimumRaiseTo(state)),
     DECK_SIZE: (engine) => engine.DECK_SIZE,
     orderFrom: (engine) =>
       [0, 3, 4, 5].map((from) => [
@@ -238,7 +264,6 @@ const DIST_PROBES = {
   },
 };
 
-const { REVIEW_OPPONENT_RANGE } = await fromRepo('apps/api/src/review/build-review.ts');
 {
   const reached = workspaceImportsReachedFrom(REVIEW_ENTRIES);
   const unprobed = [...reached].flatMap(([from, names]) =>
@@ -443,23 +468,15 @@ function spliceConstant(source, name, literal) {
 }
 
 function analyseDemoDecision(task) {
-  const heroCards = [...task.spec.heroCards];
-  const board = [...task.spec.board];
+  const { kind: _kind, spec, ...rest } = task;
+  const heroCards = [...spec.heroCards];
+  const board = [...spec.board];
   return buildCoachReport({
+    ...rest,
     heroCards,
     board,
-    street: task.street,
     opponents: [{ label: 'opponent 1', range: demoOpponentRange(task.street, heroCards, board) }],
-    pot: task.pot,
-    contestablePot: task.contestablePot,
-    toCall: task.toCall,
-    heroCommittedThisStreet: task.heroCommittedThisStreet,
-    heroStack: task.heroStack,
-    opponentStacks: task.opponentStacks,
-    bigBlind: task.bigBlind,
-    legalActions: task.legalActions,
     samples: task.street === 'preflop' ? 8_000 : 12_000,
-    seed: task.seed,
   });
 }
 
@@ -479,12 +496,12 @@ async function buildDemoComparison() {
   return outcome.comparison;
 }
 
-// The review route appends its fixed-range sentence after the callback. The demo's stated range is
+// The review route appends the live Coach's range after the callback. The demo's stated range is
 // street-specific instead, and the Coach report already names it in its own assumptions.
-function withoutFixedReviewRange(report) {
+function withoutReviewAssumption(report) {
   return {
     ...report,
-    assumptions: report.assumptions.filter((assumption) => !assumption.includes(REVIEW_OPPONENT_RANGE)),
+    assumptions: report.assumptions.filter((assumption) => assumption !== reviewAssumption()),
   };
 }
 
@@ -499,7 +516,7 @@ function mergeDemoAuthoredReasoning(generated, stored) {
     decisions: generated.decisions.map((decision) => ({
       ...decision,
       modelReasoning: decision.modelAction === null ? null : (reasoning.get(decision.sequence) ?? null),
-      analysis: decision.analysis === null ? null : withoutFixedReviewRange(decision.analysis),
+      analysis: decision.analysis === null ? null : withoutReviewAssumption(decision.analysis),
     })),
   };
 }

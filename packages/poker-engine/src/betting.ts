@@ -12,20 +12,39 @@
  * See `isBettingClosedForHand`.
  */
 
-import type { HandState, LegalAction, SeatIndex, SeatState } from './types.ts';
+import type { HandState, LegalAction, SeatIndex, SeatState, TableConfig } from './types.ts';
 
 export class BettingRuleError extends Error {
   override readonly name = 'BettingRuleError';
 }
 
+/** What the betting rules read of a seat. */
+export type BettingSeat = Pick<
+  SeatState,
+  'seat' | 'status' | 'stack' | 'committedThisStreet' | 'lastActedAtBetLevel'
+>;
+
+/** What `legalActions` reads, so a replay that holds no deck gets its answer from the same rules. */
+export interface BettingState
+  extends Pick<HandState, 'toAct' | 'betLevel' | 'lastFullRaiseBetLevel' | 'lastFullRaiseIncrement'> {
+  readonly config: Pick<TableConfig, 'bigBlind'>;
+  readonly seats: readonly BettingSeat[];
+}
+
 export function seatAt(state: HandState, seat: SeatIndex): SeatState {
-  const found = state.seats.find((candidate) => candidate.seat === seat);
+  return findSeat(state.seats, seat);
+}
+
+function findSeat<Seat extends BettingSeat>(seats: readonly Seat[], seat: SeatIndex): Seat {
+  const found = seats.find((candidate) => candidate.seat === seat);
   if (found === undefined) throw new BettingRuleError(`no seat ${seat} at this table`);
   return found;
 }
 
 /** Seats holding cards: they can still win, whether or not they can still act. */
-export function seatsInHand(state: HandState): readonly SeatState[] {
+export function seatsInHand<Seat extends BettingSeat>(state: {
+  readonly seats: readonly Seat[];
+}): readonly Seat[] {
   return state.seats.filter((seat) => seat.status === 'active' || seat.status === 'allIn');
 }
 
@@ -40,7 +59,7 @@ export function totalPot(state: HandState): number {
 }
 
 /** What this seat must add to match the current bet. Never negative. */
-export function amountToCall(state: HandState, seat: SeatState): number {
+export function amountToCall(state: BettingState, seat: BettingSeat): number {
   return Math.max(0, Math.min(state.betLevel - seat.committedThisStreet, seat.stack));
 }
 
@@ -58,7 +77,7 @@ export function owesAction(state: HandState, seat: SeatState): boolean {
  * increment of 90 and may re-raise. Missing that clause, a 30,000-hand fuzz found 44 wrongly denied
  * raises. The full-raise bar matches `minimumRaiseTo`.
  */
-export function mayRaise(state: HandState, seat: SeatState): boolean {
+export function mayRaise(state: BettingState, seat: BettingSeat): boolean {
   if (seat.lastActedAtBetLevel === null) return true;
   if (seat.lastActedAtBetLevel < state.lastFullRaiseBetLevel) return true;
   const fullRaise = Math.max(state.lastFullRaiseIncrement, state.config.bigBlind);
@@ -69,13 +88,13 @@ export function mayRaise(state: HandState, seat: SeatState): boolean {
  * The minimum total a raise must reach. The increment is at least the last complete aggression and
  * at least one big blind (the postflop opening bet, where the increment so far is zero).
  */
-export function minimumRaiseTo(state: HandState): number {
+export function minimumRaiseTo(state: BettingState): number {
   const increment = Math.max(state.lastFullRaiseIncrement, state.config.bigBlind);
   return state.betLevel + increment;
 }
 
 /** The most this seat can put out: its whole stack plus what it already committed. */
-export function maximumBetTo(seat: SeatState): number {
+export function maximumBetTo(seat: BettingSeat): number {
   return seat.committedThisStreet + seat.stack;
 }
 
@@ -92,7 +111,7 @@ export function maximumBetTo(seat: SeatState): number {
  * Independent of `owesAction`, because `advanceStreets` runs after `closeStreet` resets
  * `lastActedAtBetLevel` to null, and case 3 would then be unreachable.
  */
-export function isBettingClosedForHand(state: HandState): boolean {
+export function isBettingClosedForHand(state: BettingState): boolean {
   const contenders = seatsInHand(state);
   if (contenders.length <= 1) return true; // case 1
   const withChips = contenders.filter((seat) => seat.status === 'active');
@@ -119,9 +138,9 @@ export function isBettingRoundComplete(state: HandState): boolean {
  * Every legal action for this seat now, with exact bounds. The single definition of "legal". The
  * server re-derives and re-validates it, so a tampered client cannot invent an action.
  */
-export function legalActions(state: HandState, seat: SeatIndex): LegalAction[] {
+export function legalActions(state: BettingState, seat: SeatIndex): LegalAction[] {
   if (state.toAct !== seat) return [];
-  const actor = seatAt(state, seat);
+  const actor = findSeat(state.seats, seat);
   if (actor.status !== 'active') return [];
   // Nothing can be wagered and this seat owes nothing, so no action, not even a fold.
   // `advanceStreets` never sets `toAct` here. This guards a hand-built or tampered state.
