@@ -8,7 +8,7 @@ page/apps/web/src/app/play/LiveTable.tsx	550	0	Says why no hand is dealt once no
 page/apps/web/src/app/record/DeleteAccount.tsx	477	6	Says it cannot tell whether the account went when no answer came back
 page/apps/web/src/app/record/GuestRecordReach.tsx	51	0	Says how often to come back, now that a visit really does keep the record
 page/apps/web/src/lib/api.ts	63	0	Two plain failure sentences replace technical ones the count never saw
-page/apps/web/src/lib/compare-scenario.ts	180	0	Says the comparison lets an opponent fold where the scenario says they never do
+page/apps/web/src/lib/compare-scenario.ts	195	0	Says where the comparison lets an opponent fold, or counts a raise, and the scenario does not
 page/apps/web/src/lib/deck-proof.ts	211	0	Names the button the shown hands are placed from, or says the review sent none
 page/apps/web/src/lib/hand-story.ts	108	0	Says whose hand was better when the reader's units came from a fold or a side pot
 page/apps/web/src/lib/learn-calculations.ts	838	6	A clean card wins at least 9 in 10, not every time
@@ -20,4 +20,7 @@ profile/patient-technician	181	0	Later-card advice now says when a bet works, wi
 profile/range-narrator	183	0	The bet size quoted is the one the profile page prints
 profile/vocal-aggressor	199	0	Says what its narrow sizes reveal instead of claiming steadiness reads easier
 quiz/quiz-all-ins-and-side-pots	737	0	The unmatched 80 is a pot only the bettor can win, as pots.ts forms it
+scenario/eq-equity-against-one-known-hand	365	0	Says raising is left out, as the question asks only about a call or a fold
+scenario/eq-equity-against-the-whole-range	407	0	Leaves raising out as its face-up twin does, so only the range differs
+scenario/fl-small-straight-beats-trips	334	0	Says raising is left out, as the question asks only whether to call
 scenario/rk-when-survival-outweighs-chip-ev	493	0	Names what the fold rests on that the app does not count

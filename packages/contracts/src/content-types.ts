@@ -285,8 +285,8 @@ export interface Scenario {
    */
   readonly assumedFoldEquity?: number;
   /**
-   * Actions an assumption says are not being evaluated. The verdict leaves them out, so it never
-   * supports an action the learner was told is out of scope. `validate.ts` holds the two together.
+   * Actions an assumption says are not being evaluated. The Coach and the verdict leave them out, so
+   * neither supports an action the learner was told is out of scope.
    */
   readonly actionsSetAside?: readonly ('call' | 'bet' | 'raise')[];
   /**

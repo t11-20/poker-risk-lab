@@ -73,16 +73,9 @@ for (const scenario of LAB_SCENARIOS) {
 const setAside = scenarioById('fl-board-plays-itself-river');
 assert.ok(setAside !== null, 'premise: the shipped set-aside scenario exists');
 const setAsideReport = buildCoachReport(coachInputFor(setAside));
-const raise = setAsideReport.candidates.find((row) => row.action === 'raise' && row.to !== undefined);
 judgements.push({
   label: `${setAside.id}/raise (set aside)`,
-  judgement: judgeConsistency(
-    setAsideReport,
-    'raise',
-    raise?.to,
-    setAside.bigBlind,
-    setAside.actionsSetAside,
-  ),
+  judgement: judgeConsistency(setAsideReport, 'raise', 40, setAside.bigBlind, setAside.actionsSetAside),
   action: 'raise',
   report: setAsideReport,
 });

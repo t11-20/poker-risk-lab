@@ -16,7 +16,9 @@ import { coachInputFor } from './lab-coach-input.ts';
 
 const SWEPT = scenarios().flatMap((scenario) => {
   const report = buildCoachReport(coachInputFor(scenario));
-  return report.candidates.map((row) => ({
+  // A set-aside action has no row, but its button can still be pressed.
+  const pressed = (scenario.actionsSetAside ?? []).map((action) => ({ action, to: undefined }));
+  return [...report.candidates, ...pressed].map((row) => ({
     id: `${scenario.id}/${row.action}${row.to === undefined ? '' : ` to ${row.to}`}`,
     scenario,
     report,

@@ -1,6 +1,7 @@
 /**
  * The Lab editor's copy of a built-in scenario prices to the report this API serves for it, byte for
- * byte, so "Edit a copy" opens on the numbers the reader just saw. The web modules are loaded by URL,
+ * byte, so "Edit a copy" opens on the numbers the reader just saw. Where the scenario sets an action aside
+ * the copy prices that too, because the editor has no such setting. The web modules are loaded by URL,
  * as `web-fixture-figures.test.ts` loads the fixtures, because `apps/web` is not a dependency here.
  */
 
@@ -8,7 +9,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { scenarios } from '@prl/content';
 import type { CoachReport, Scenario } from '@prl/contracts';
-import { coachTaskFor } from '../src/routes/content.ts';
+import { coachTaskFor, servedTaskFor } from '../src/routes/content.ts';
 import { WorkerPool } from '../src/workers/pool.ts';
 
 const WEB_LIB = new URL('../../web/src/lib/', import.meta.url);
@@ -39,6 +40,7 @@ after(async () => {
 test('every built-in scenario, copied into the editor, prices to the report the API serves', async () => {
   const all = scenarios();
   assert.ok(all.length > 30, 'a sweep of nothing is not a pass');
+  const wider: string[] = [];
   for (const scenario of all) {
     const draft = draftFromScenario(scenario);
     assert.ok(draft !== null, `${scenario.id} did not convert`);
@@ -49,9 +51,12 @@ test('every built-in scenario, copied into the editor, prices to the report the 
     );
     const priced = reportForSpot(checked.spot);
     assert.ok(priced.ok, `${scenario.id} was refused: ${priced.ok ? '' : priced.message}`);
-    const served = await pool.runCoach(coachTaskFor(scenario));
+    const setsAside = scenario.actionsSetAside !== undefined;
+    if (setsAside) wider.push(scenario.id);
+    const served = await pool.runCoach(setsAside ? coachTaskFor(scenario) : servedTaskFor(scenario));
     assert.equal(JSON.stringify(priced.report), JSON.stringify(served), scenario.id);
   }
+  assert.equal(wider.length, 4, `copies that price more than the Lab shows: ${wider.join(', ')}`);
 });
 
 test('a stated fold rate survives the copy', async () => {

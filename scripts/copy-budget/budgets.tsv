@@ -197,7 +197,7 @@ page/apps/web/src/lib/api.ts	63	0
 page/apps/web/src/lib/busy-signup.ts	51	0
 page/apps/web/src/lib/checks.ts	238	0
 page/apps/web/src/lib/coach-body.ts	119	0
-page/apps/web/src/lib/compare-scenario.ts	180	0
+page/apps/web/src/lib/compare-scenario.ts	195	0
 page/apps/web/src/lib/consistency.ts	151	0
 page/apps/web/src/lib/csp.ts	35	0
 page/apps/web/src/lib/decision-pot-note.ts	38	0
@@ -321,8 +321,8 @@ scenario-bundled/river-bluff-catch-range	481	0
 scenario-bundled/turn-gutshot-price	347	0
 scenario/eq-break-even-equity-and-bet-size	405	0
 scenario/eq-dominated-flush-draw-turn	413	0
-scenario/eq-equity-against-one-known-hand	359	0
-scenario/eq-equity-against-the-whole-range	401	0
+scenario/eq-equity-against-one-known-hand	365	0
+scenario/eq-equity-against-the-whole-range	407	0
 scenario/eq-flush-draw-turn-overbet	350	0
 scenario/eq-flush-draw-turn-small-bet	493	0
 scenario/eq-implied-odds-deep-stacks-turn	429	0
@@ -341,7 +341,7 @@ scenario/fl-open-ended-straight-draw-outs	336	0
 scenario/fl-overcards-dirty-outs	391	0
 scenario/fl-same-cards-on-the-button	409	0
 scenario/fl-same-cards-under-the-gun	351	0
-scenario/fl-small-straight-beats-trips	328	0
+scenario/fl-small-straight-beats-trips	334	0
 scenario/fl-top-pair-weak-kicker-river	314	0
 scenario/rk-a-right-call-that-usually-loses	425	0
 scenario/rk-an-all-in-that-is-nearly-even	437	0

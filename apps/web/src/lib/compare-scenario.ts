@@ -124,5 +124,8 @@ export function scenarioCaveats(scenario: Scenario): readonly string[] {
         "figures here can differ from the Lab's.",
     );
   }
+  if (scenario.actionsSetAside?.includes('raise') === true) {
+    caveats.push('This scenario leaves raising out. The maths below counts it, so it can suggest a raise.');
+  }
   return caveats;
 }

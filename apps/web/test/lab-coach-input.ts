@@ -1,11 +1,11 @@
 /**
- * The Coach input the API builds for a Lab scenario, mirroring `coachTaskFor` in
+ * The Coach input the API builds for a Lab scenario, mirroring `servedTaskFor` in
  * `apps/api/src/routes/content.ts` field for field, because `apps/web` cannot import the API.
  * Sampling defaults to 2,000, which moves equity by noise only; a caller comparing equity-dependent
  * figures passes the content seed and sample count.
  */
 
-import { readSituation } from '@prl/content';
+import { evaluatedActions, readSituation } from '@prl/content';
 import type { Scenario } from '@prl/contracts';
 import { type CoachInput, deriveContestablePot, deriveLegalActions } from '@prl/poker-math';
 
@@ -28,7 +28,7 @@ export function coachInputFor(scenario: Scenario, sampling = { samples: 2_000, s
     ...spot,
     contestablePot: deriveContestablePot(spot),
     bigBlind: scenario.bigBlind,
-    legalActions: deriveLegalActions(spot),
+    legalActions: evaluatedActions(scenario, deriveLegalActions(spot)),
     ...(scenario.wholeRangeContinues === true ? { wholeRangeContinues: true } : {}),
     ...(scenario.assumedFoldEquity === undefined ? {} : { assumedFoldEquity: scenario.assumedFoldEquity }),
     ...sampling,

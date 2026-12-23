@@ -12,6 +12,7 @@
 import { createHash } from 'node:crypto';
 import {
   content,
+  evaluatedActions,
   glossary,
   glossaryEntriesFor,
   lessonById,
@@ -259,6 +260,12 @@ export function coachTaskFor(scenario: Scenario): CoachTask {
   };
 }
 
+/** `coachTaskFor` describes the spot. This is what the Lab is served, less any action set aside. */
+export function servedTaskFor(scenario: Scenario): CoachTask {
+  const task = coachTaskFor(scenario);
+  return { ...task, legalActions: evaluatedActions(scenario, task.legalActions) };
+}
+
 /**
  * Memoised. A fixed seed and sample count make it deterministic, so the memo changes only timing.
  * `analyseScenario` is not used because it recomputes figures already in this report.
@@ -269,7 +276,7 @@ async function reportFor(pool: WorkerPool, scenario: Scenario): Promise<CoachRep
   const cached = reports.get(scenario.id);
   if (cached !== undefined) return cached;
   // Only the uncached call is timed, so the histogram counts scenarios computed, not memo hits.
-  const report = await observeAnalysis('coach', () => pool.runCoach(coachTaskFor(scenario)));
+  const report = await observeAnalysis('coach', () => pool.runCoach(servedTaskFor(scenario)));
   if (report.assumptions.length === 0) {
     throw new AppError('internal_error', {
       logDetail: `scenario ${scenario.id} produced a report with no assumptions; refusing to serve it`,

@@ -26,13 +26,13 @@ function judged(id: string, action: ScenarioAction, to?: number) {
 }
 
 describe('the Verdict panel names the reading, not a row the reading set aside', () => {
-  it('above pot: fl-small-straight-beats-trips reads raise 285, so the panel names 285 (REGRESSION)', () => {
-    const { report, judgement } = judged('fl-small-straight-beats-trips', 'call');
-    assert.deepEqual(report.suggestion.sizeRange, { min: 285, max: 285 });
+  it('above pot: fl-combo-draw-already-ahead reads raise 175, so the panel names 175 (REGRESSION)', () => {
+    const { report, judgement } = judged('fl-combo-draw-already-ahead', 'call');
+    assert.deepEqual(report.suggestion.sizeRange, { min: 175, max: 175 });
     const top = Math.max(...report.candidates.map((candidate) => candidate.ev));
     assert.ok(top > (suggestedCandidate(report)?.ev ?? top), 'the premise: a set-aside row reads higher');
-    assert.equal(judgement.reading?.name, 'Raise to 285 units');
-    assert.equal(judgement.reading?.ev.toFixed(1), '390.0');
+    assert.equal(judgement.reading?.name, 'Raise to 175 units');
+    assert.equal(judgement.reading?.ev.toFixed(1), '187.7');
     assert.equal(judgement.consistent, true, 'the verdict still judges a call against folding');
     assert.equal(judgement.benchmarkEv, 0);
   });
@@ -76,7 +76,7 @@ describe('the Verdict panel names the sizes the reading spans, as the Coach does
   });
 
   it('a reading of one size names no range', () => {
-    const { judgement } = judged('fl-small-straight-beats-trips', 'call');
+    const { judgement } = judged('fl-combo-draw-already-ahead', 'call');
     assert.equal(judgement.reading?.span, null);
     assert.equal(
       readingSpanWords(null, (value) => `${value} units`),

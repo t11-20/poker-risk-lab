@@ -537,10 +537,12 @@
       "kind": "exact",
       "cards": "QhTs"
     },
+    "actionsSetAside": ["raise"],
     "assumptions": [
       "You can see the opponent's cards here. At the table you cannot. Knowing the hand exactly is the least realistic assumption in this batch, and it is why the number looks comfortable.",
       "This assumes no more betting after the river card.",
-      "All four suits are on the board, so no flush is possible. Neither of these two hands can make a straight. The river matters only if it pairs a card in play."
+      "All four suits are on the board, so no flush is possible. Neither of these two hands can make a straight. The river matters only if it pairs a card in play.",
+      "Raising is not being evaluated here."
     ],
     "reasoning": "The board is queen high and unpaired, and it shows all four suits. No flush is possible for anybody. Neither hand can make a straight, so the river matters only if it pairs a card already in play.\n\nBoth of you hold a queen, so both have top pair, a pair with the highest board card. The whole matchup is the second card, and yours is bigger.\n\nThat second card is the kicker, the side card that breaks a pair tie. Against this one hand you are a large favourite, because they need a ten on the river. Your equity, your share of the pot on average, makes calling straightforward at this price.\n\nThe number is not the lesson. Where it came from is the lesson. It answers how you do against exactly this hand, which you can rarely see at the table.\n\nThe other version puts the identical hand at the identical price against the whole range. The answer there is much less comfortable. When you see a large equity figure, check which question it answered.",
     "expectedInsight": [
@@ -596,11 +598,13 @@
       "notation": "AQ, KQ, QQ, QTs, Q9s, 99, 55, 33, JTs, T8s, 76s, 65s, A5s, KJs",
       "label": "a turn betting range: better kickers, two pair and sets, and a share of hands with nothing"
     },
+    "actionsSetAside": ["raise"],
     "assumptions": [
       "The button bets the turn with the range stated: the hands they could hold here. Widen it toward hands with nothing and your equity rises. Trim it toward the better queens and your equity falls.",
       "This assumes no more betting after the river card.",
       "All four suits are on the board, so no flush is possible. A couple of hands in this range can still complete a straight on the right river. That is part of why this figure is lower than the face-up version.",
-      "The cards, the pot and the bet are identical to the face-up scenario, and only the knowledge of the opponent's hand has been removed."
+      "The cards, the pot and the bet are identical to the face-up scenario, and only the knowledge of the opponent's hand has been removed.",
+      "Raising is not being evaluated here."
     ],
     "reasoning": "The cards are identical, and the price is identical. One change: you no longer see their hand. Your top pair now faces better queens, two pair, sets made with a pocket pair, and hands with nothing.\n\nYour equity, your share of the pot on average, is now taken across the range you assumed. Averaged, you are still ahead often enough to beat the price, so calling still follows.\n\nThe roomy margin from the face-up version is gone. The figure moves when the assumption moves.\n\nThe hands that beat you are the ones most likely to keep betting the river. The hands you beat are the ones most likely to give up.\n\nAn average in your favour is not the same as being comfortable for the rest of the hand. Use the range figure for the decision. Keep the hand-versus-hand figure for understanding one matchup, and never the other way round.",
     "expectedInsight": [
