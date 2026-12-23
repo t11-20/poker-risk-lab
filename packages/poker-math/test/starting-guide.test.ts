@@ -122,7 +122,7 @@ describe('the rule', () => {
 });
 
 describe('the words', () => {
-  const SPOT = { callTo: 90, raiseSizes: { min: 100, max: 200 } };
+  const SPOT = { callTo: 90, raiseSizes: { min: 100, max: 200 }, canWinAtOnce: true };
   const EVERY = BETS.flatMap((bet) => TABLES.map((table) => ({ ...table, bet })));
 
   it('never prints 0%, or figures that disagree with the action', () => {
@@ -149,8 +149,11 @@ describe('the words', () => {
       for (const { cards } of HANDS) {
         const guide = guideAt(cards, strong, others, bet);
         assert.ok(guide !== null);
-        const { reason, whatWouldChangeIt } = guideSuggestion(guide, SPOT);
-        for (const text of [reason, ...whatWouldChangeIt, ...guideAssumptions(guide), GUIDE_PRICE_NOTE]) {
+        const reasons = [true, false].map((canWinAtOnce) =>
+          guideSuggestion(guide, { ...SPOT, canWinAtOnce }),
+        );
+        const said = reasons.flatMap(({ reason, whatWouldChangeIt }) => [reason, ...whatWouldChangeIt]);
+        for (const text of [...said, ...guideAssumptions(guide), GUIDE_PRICE_NOTE]) {
           assert.doesNotMatch(text, banned);
           for (const sentence of text.split(/(?<=\.)\s/u))
             assert.ok(sentence.split(/\s+/u).length <= 25, sentence);
