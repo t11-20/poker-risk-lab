@@ -155,16 +155,10 @@ describe('a finished or abandoned match is never reopened', () => {
     ['the bot is bust', { botStack: 0 }],
     ['the bot was not seated again after a restart', { botSeat: null, botStack: 0 }],
   ] as const) {
-    it(`asks before closing it, as before, when ${why}`, async () => {
+    it(`starts a new match without a question when ${why}`, async () => {
       const { opened, calls } = await press([match('room-over', shape)]);
-      assert.equal(opened.kind, 'confirm');
-      assert.deepEqual(opened.kind === 'confirm' ? opened.other : null, {
-        roomId: 'room-over',
-        kind: 'legendMatch',
-        stack: shape.readerStack ?? 1_240,
-        match: null,
-      });
-      assert.deepEqual(calls, ['listRooms']);
+      assert.equal(opened.kind === 'opened' ? opened.room.id : opened.kind, 'room-new');
+      assert.deepEqual(calls, ['listRooms', 'createLegendMatch', 'listRooms']);
     });
   }
 
@@ -288,6 +282,17 @@ describe('a room listed by an API that predates botDifficulty', () => {
 
   it("is no running match, so the page falls back to today's warning", () => {
     assert.equal(runningLegendMatchOf(old(match('room-old')), READER), null);
+  });
+
+  it('is asked about before it is closed, with no match named', async () => {
+    const { opened, calls } = await press([old(match('room-old'))]);
+    assert.deepEqual(opened.kind === 'confirm' ? opened.other : opened.kind, {
+      roomId: 'room-old',
+      kind: 'legendMatch',
+      stack: 1_240,
+      match: null,
+    });
+    assert.deepEqual(calls, ['listRooms']);
   });
 
   it('NEGATIVE CONTROL: the same room from a current API is the running match', () => {

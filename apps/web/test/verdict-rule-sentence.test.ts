@@ -1,92 +1,180 @@
 /**
- * The Scenario Lab's verdict says, in one place and in words, what it judged, which is whether the action
- * beats folding. Every figure was right before and the rule was only a row label, so a consistent
- * call sat beside a much better best row. Driven over every action the shipped fixture prices.
+ * The sentence under the Lab's figures says what the verdict rests on, in one of six fixed forms.
+ * Swept over every row of every shipped scenario, with the reports the API builds.
  */
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { formatUnits } from '@prl/ui/format';
-import { LAB_SCENARIO_ANALYSIS, LAB_SCENARIOS } from '../src/fixtures/scenarios.ts';
-import { judgeConsistency, type ScenarioAction } from '../src/lib/consistency.ts';
-import { fallsShort, verdictRuleSentence } from '../src/lib/verdict-rule.ts';
+import { SCENARIO_ANALYSIS_SAMPLES, SCENARIO_ANALYSIS_SEED, scenarios } from '@prl/content';
+import { buildCoachReport } from '@prl/poker-math';
+import {
+  type Consistency,
+  foldAssumingActions,
+  judgeConsistency,
+  type ScenarioAction,
+} from '../src/lib/consistency.ts';
+import { allowanceUnits, beyondTheCountNote, verdictRuleSentence } from '../src/lib/verdict-rule.ts';
+import { coachInputFor } from './lab-coach-input.ts';
 
-const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
-const ACTIONS: readonly ScenarioAction[] = ['fold', 'check', 'call', 'bet', 'raise'];
-
-const JUDGED = LAB_SCENARIOS.flatMap((scenario) => {
-  const report = LAB_SCENARIO_ANALYSIS[scenario.id];
-  if (report === undefined) return [];
-  return ACTIONS.map((action) => ({
-    id: `${scenario.id}/${action}`,
-    action,
-    judgement: judgeConsistency(report, action, undefined, scenario.bigBlind),
-  })).filter((one) => one.judgement.pricing === 'priced');
+const SAMPLING = { samples: SCENARIO_ANALYSIS_SAMPLES, seed: SCENARIO_ANALYSIS_SEED };
+const SWEPT = scenarios().flatMap((scenario) => {
+  const report = buildCoachReport(coachInputFor(scenario, SAMPLING));
+  return report.candidates.map((row) => {
+    const { action, to } = row;
+    const judgement = judgeConsistency(
+      report,
+      action,
+      to,
+      scenario.bigBlind,
+      scenario.actionsSetAside,
+      scenario.beyondTheCount?.actions,
+    );
+    return {
+      id: `${scenario.id}/${action}${action === 'raise' ? ` ${to}` : ''}`,
+      scenario,
+      report,
+      action,
+      judgement,
+      sentence: verdictRuleSentence(judgement, action, report),
+    };
+  });
 });
 
-describe('the verdict says what it judged', () => {
-  it('reads a non-empty set of judged actions', () => {
-    assert.ok(JUDGED.length >= 15, `only ${JUDGED.length} judged; a sweep of nothing is not a pass`);
-  });
+function said(id: string) {
+  const found = SWEPT.find((one) => one.id === id);
+  assert.ok(found !== undefined, `no row ${id}`);
+  return found;
+}
 
-  it('names folding as the benchmark, and the allowance where it applies, in short sentences', () => {
-    for (const { id, action, judgement } of JUDGED) {
-      const sentence = verdictRuleSentence(judgement, action);
-      assert.ok(sentence !== null, `${id}: a priced action has no sentence`);
-      assert.match(sentence, /fold/u, `${id}: the sentence does not say it is measured against folding`);
-      // Phrased, because a reading such as "Raise to 20 units" can print the allowance's figure too.
-      const allowance = formatUnits(judgement.toleranceUnits);
-      assert.equal(
-        sentence.includes(`up to ${allowance} short`) || sentence.includes(`by more than ${allowance}`),
-        fallsShort(judgement),
-        `${id}: the allowance is named exactly when the action falls short, in "${sentence}"`,
-      );
-      for (const part of sentence.split(/(?<=[.?]) /u)) {
-        const words = part.split(/\s+/u).length;
-        assert.ok(words <= 20, `${id}: a sentence of ${words} words: "${part}"`);
-      }
-      if (action === 'fold') assert.match(sentence, /other way round/u, `${id}: ${sentence}`);
+const VERB = '(?:Checking|Calling|Raising)';
+const UNITS = '[\\d,]+\\.\\d units?';
+// The panel shows the reading's figure, so a higher one under it says where to look.
+const POINTER = ' The full analysis below says why its reading is lower.';
+const LOWER_READING = `(?:${POINTER.replaceAll('.', '\\.')})?`;
+const FORMS = {
+  ahead: new RegExp(`^${VERB} is worth ${UNITS} more than folding\\.${LOWER_READING}$`, 'u'),
+  close: new RegExp(
+    `^${VERB} and folding are within [\\d,.]+ units of each other\\. That is too close to separate\\.${LOWER_READING}$`,
+    'u',
+  ),
+  behind: new RegExp(`^${VERB} is worth ${UNITS} less than folding\\.$`, 'u'),
+  fold: /^No other choice here is worth more than folding\.(?: Rows that count on the opponent folding are left out\.)?$/u,
+};
+
+describe('the verdict says what it judged', () => {
+  it('in each form, with its figure', () => {
+    for (const [id, sentence] of [
+      ['eq-flush-draw-turn-small-bet/call', 'Calling is worth 20.6 units more than folding.'],
+      ['fl-gutshot-facing-turn-bet/call', 'Calling is worth 40.5 units less than folding.'],
+      ['fl-same-cards-on-the-button/fold', 'Calling is worth 5.1 units more than folding.'],
+      [
+        'fl-same-cards-under-the-gun/raise 23',
+        'Raising and folding are within 2.5 units of each other. That is too close to separate.',
+      ],
+      [
+        'fl-same-cards-under-the-gun/fold',
+        'No other choice here is worth more than folding. Rows that count on the opponent folding are left out.',
+      ],
+      // No row there counts on a fold, so none is said to be left out.
+      ['fl-gutshot-facing-turn-bet/fold', 'No other choice here is worth more than folding.'],
+    ] as const) {
+      assert.equal(said(id).sentence, sentence, id);
     }
   });
 
-  it('explains the audit’s case: a consistent call beside a better reading', () => {
-    const found = JUDGED.find(
-      ({ action, judgement }) =>
-        action !== 'fold' &&
-        judgement.consistent &&
-        judgement.chosenEv !== null &&
-        (judgement.reading?.ev ?? 0) - judgement.chosenEv > judgement.toleranceUnits &&
-        (judgement.behindBenchmarkUnits ?? 0) < 0,
-    );
-    assert.ok(found !== undefined, 'no shipped spot reproduces the audit’s case; check before deleting this');
-    const sentence = verdictRuleSentence(found.judgement, found.action) ?? '';
-    // The allowance is for falling short, so an action ahead of folding is told the rule without it.
-    assert.match(sentence, /is \w+ worth at least as much as folding\? Folding is worth 0\./u, sentence);
-    assert.doesNotMatch(sentence, /falls up to/u, sentence);
-    // The reading is not the bar.
-    assert.match(
-      sentence,
-      /The Coach's reading, .+, is there for comparison and does not have to be matched\.$/u,
-      sentence,
+  it('and for a fold a little behind, which no shipped scenario has', () => {
+    const { judgement, report } = said('fl-same-cards-on-the-button/fold');
+    const close: Consistency = { ...judgement, close: true, benchmarkEv: 1.2, behindBenchmarkUnits: 1.2 };
+    assert.equal(
+      verdictRuleSentence(close, 'fold', report),
+      'The best other choice is only 1.2 units ahead of folding. That is too close to separate.',
     );
   });
 
-  it('says nothing about a decision the analysis did not price', () => {
-    const [first] = JUDGED;
-    assert.ok(first !== undefined);
-    const unpriced = { ...first.judgement, behindBenchmarkUnits: null, chosenEv: null };
-    assert.equal(verdictRuleSentence(unpriced, first.action), null);
+  it('in the form its verdict calls for, on every row, and never as a zero gap', () => {
+    const seen = { ahead: 0, close: 0, behind: 0, fold: 0, foldBehind: 0, notJudged: 0 };
+    for (const { id, action, judgement, sentence } of SWEPT) {
+      if (sentence === null) {
+        assert.notEqual(judgement.pricing, 'priced', `${id}: a judged action has no sentence`);
+        seen.notJudged += 1;
+        continue;
+      }
+      assert.doesNotMatch(sentence, /\b0\.0 units/u, id);
+      const { consistent, close } = judgement;
+      const form =
+        action === 'fold'
+          ? consistent
+            ? 'fold'
+            : 'ahead'
+          : close
+            ? 'close'
+            : consistent
+              ? 'ahead'
+              : 'behind';
+      assert.match(sentence, FORMS[form], id);
+      seen[action === 'fold' && !consistent ? 'foldBehind' : form] += 1;
+    }
+    for (const [kind, count] of Object.entries(seen)) assert.ok(count > 0, `no ${kind} row was swept`);
+  });
+
+  it('points to the reason wherever a figure it names is above the reading beside it', () => {
+    const seen = { above: 0, not: 0 };
+    for (const { id, action, judgement, sentence } of SWEPT) {
+      if (sentence === null || judgement.reading === null) continue;
+      const named = action === 'fold' ? judgement.benchmarkEv : (judgement.chosenEv ?? 0);
+      const above = named - judgement.reading.ev >= 0.05;
+      assert.equal(sentence.endsWith(POINTER), above, `${id}: ${sentence}`);
+      seen[above ? 'above' : 'not'] += 1;
+    }
+    assert.deepEqual(seen.above, 12, JSON.stringify(seen));
+  });
+
+  it('says rows are left out only where a row counts on a fold', () => {
+    const seen = { leftOut: 0, none: 0 };
+    for (const { id, action, report, sentence } of SWEPT) {
+      if (action !== 'fold' || sentence?.startsWith('No other choice') !== true) continue;
+      const leftOut = foldAssumingActions(report).length > 0;
+      assert.equal(sentence.includes('are left out'), leftOut, `${id}: ${sentence}`);
+      seen[leftOut ? 'leftOut' : 'none'] += 1;
+    }
+    assert.ok(seen.leftOut > 0 && seen.none > 0, JSON.stringify(seen));
+  });
+
+  it('prints an allowance that is not whole as it is', () => {
+    const { judgement } = said('fl-same-cards-under-the-gun/raise 23');
+    const words = (toleranceUnits: number) => allowanceUnits({ ...judgement, toleranceUnits });
+    assert.deepEqual([0.25, 0.5, 2.5, 5, 500].map(words), [
+      '0.25 units',
+      '0.5 units',
+      '2.5 units',
+      '5 units',
+      '500 units',
+    ]);
   });
 
   it('is the sentence the panel prints', () => {
-    const stage = readFileSync(join(SRC, 'components', 'ScenarioStage.tsx'), 'utf8');
-    assert.match(stage, /<VerdictRule judgement=\{judgement\} action=\{action\} \/>/u);
+    const stage = readFileSync(new URL('../src/components/ScenarioStage.tsx', import.meta.url), 'utf8');
+    assert.match(stage, /<VerdictRule judgement=\{judgement\} action=\{action\} report=\{report\} \/>/u);
     assert.match(
       stage,
       /rule === null \? null : <p className="prl-prose prl-stage__verdict-rule">\{rule\}<\/p>/u,
     );
+  });
+});
+
+describe('a choice the chip count cannot judge', () => {
+  it('has a note in place of the sentence', () => {
+    const { judgement, scenario, sentence } = said('rk-when-survival-outweighs-chip-ev/fold');
+    assert.equal(sentence, null);
+    assert.equal(
+      beyondTheCountNote(judgement, scenario.beyondTheCount?.reason ?? ''),
+      'In chips, calling is ahead by 4,092.8 units. This scenario folds for something the app does not count: ' +
+        'what a finishing place is worth.',
+    );
+    const actions: ScenarioAction[] = SWEPT.filter((one) => one.judgement.pricing === 'beyond-the-count').map(
+      (one) => one.action,
+    );
+    assert.deepEqual(actions, ['fold', 'call'], 'one scenario in the whole bundle');
   });
 });

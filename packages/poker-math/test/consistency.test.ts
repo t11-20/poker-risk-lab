@@ -77,17 +77,17 @@ function reportWith(candidates: readonly ActionCandidate[]): CoachReport {
 }
 
 describe('the indifference margin', () => {
-  it('is one big blind, in chips', () => {
-    assert.equal(CONSISTENCY_MARGIN_BIG_BLINDS, 1);
-    assert.equal(consistencyMarginUnits(1), 1);
-    assert.equal(consistencyMarginUnits(20), 20);
-    assert.equal(consistencyMarginUnits(2000), 2000);
+  it('is a quarter of a big blind, in chips', () => {
+    assert.equal(CONSISTENCY_MARGIN_BIG_BLINDS, 0.25);
+    assert.equal(consistencyMarginUnits(1), 0.25);
+    assert.equal(consistencyMarginUnits(20), 5);
+    assert.equal(consistencyMarginUnits(2000), 500);
   });
 
-  it('never falls below one chip, so a degenerate big blind cannot collapse it', () => {
+  it('never falls below a quarter of a chip, so a degenerate big blind cannot collapse it', () => {
     // Without the floor a `bigBlind` of 0 would make every rounding difference a verdict.
-    assert.equal(consistencyMarginUnits(0), 1);
-    assert.equal(consistencyMarginUnits(0.25), 1);
+    assert.equal(consistencyMarginUnits(0), 0.25);
+    assert.equal(consistencyMarginUnits(0.25), 0.25);
   });
 
   it('refuses a big blind that is not a number it can use', () => {
@@ -117,15 +117,15 @@ describe('what counts as consistent', () => {
     const report = reportWith([candidate({ action: 'fold', ev: 0 }), candidate({ action: 'call', ev: -15 })]);
     const verdict = judgeConsistency({ report, action: 'call', bigBlind: 10 });
     assert.equal(verdict.consistent, false);
-    assert.equal(verdict.marginUnits, 10);
+    assert.equal(verdict.marginUnits, 2.5);
     assert.equal(verdict.shortfallUnits, 15);
   });
 
   it('scales with the stakes: the same EV gap flips verdict between big blinds', () => {
     const report = reportWith([candidate({ action: 'fold', ev: 0 }), candidate({ action: 'call', ev: -7 })]);
     // The verdict differs only with the stakes.
-    assert.equal(judgeConsistency({ report, action: 'call', bigBlind: 2 }).consistent, false);
-    assert.equal(judgeConsistency({ report, action: 'call', bigBlind: 10 }).consistent, true);
+    assert.equal(judgeConsistency({ report, action: 'call', bigBlind: 10 }).consistent, false);
+    assert.equal(judgeConsistency({ report, action: 'call', bigBlind: 40 }).consistent, true);
   });
 
   it('treats folding as consistent only when nothing clearly beats it', () => {
@@ -152,7 +152,7 @@ describe('what counts as consistent', () => {
     assert.equal(verdict.shortfallUnits, 0);
     assert.equal(verdict.measuredBestEv, 0);
     assert.deepEqual([...verdict.supportedActions], ['fold', 'raise']);
-    // The call is still wrong, at -60 against a 20-chip margin.
+    // The call is still wrong, at -60 against a 5-chip margin.
     assert.equal(judgeConsistency({ report, action: 'call', bigBlind: 20 }).consistent, false);
   });
 
@@ -185,14 +185,15 @@ describe('what counts as consistent', () => {
 
   it('never calls a fold defensible while checking is free', () => {
     // Not an EV comparison. A free check dominates a fold outright, and here every EV is inside the
-    // 10-chip margin, so only the dominance rule catches the fold. `buildCoachReport` enforces the same.
+    // 40-chip margin, so only the dominance rule catches the fold. `buildCoachReport` enforces the same.
     const report = reportWith([
       candidate({ action: 'check', ev: 0.6 }),
       candidate({ action: 'fold', ev: 0 }),
       candidate({ action: 'bet', ev: 6, to: 28, foldEquityAssumed: 0.35 }),
     ]);
-    const verdict = judgeConsistency({ report, action: 'fold', bigBlind: 10 });
+    const verdict = judgeConsistency({ report, action: 'fold', bigBlind: 160 });
     assert.equal(verdict.consistent, false, 'giving up a hand that costs nothing to keep is never right');
+    assert.equal(verdict.close, false, 'nor close');
     assert.deepEqual([...verdict.supportedActions], ['check', 'bet']);
     assert.equal(judgeConsistency({ report, action: 'check', bigBlind: 10 }).consistent, true);
   });
@@ -289,20 +290,75 @@ describe('what counts as consistent', () => {
 });
 
 describe('the stakes the margin is denominated in', () => {
-  /** An explicit big blind sets the margin. Without one the margin is one chip, the strictest. */
+  /** An explicit big blind sets the margin. Without one the blind is one chip, the strictest margin. */
   it('uses the big blind it is given, and one chip when it is given none', () => {
     const report = reportWith([candidate({ action: 'fold', ev: 0 }), candidate({ action: 'call', ev: -7 })]);
-    assert.equal(judgeConsistency({ report, action: 'call', bigBlind: 10 }).marginUnits, 10);
-    assert.equal(judgeConsistency({ report, action: 'call', bigBlind: 2 }).marginUnits, 2);
-    assert.equal(judgeConsistency({ report, action: 'call' }).marginUnits, 1);
+    assert.equal(judgeConsistency({ report, action: 'call', bigBlind: 10 }).marginUnits, 2.5);
+    assert.equal(judgeConsistency({ report, action: 'call', bigBlind: 2 }).marginUnits, 0.5);
+    assert.equal(judgeConsistency({ report, action: 'call' }).marginUnits, 0.25);
   });
 
   it('cannot be widened by a stray bigBlind riding along on the report', () => {
-    // An unstated margin is one chip whatever else the object carries.
+    // An unstated blind is one chip whatever else the object carries.
     const report = reportWith([candidate({ action: 'fold', ev: 0 }), candidate({ action: 'call', ev: -7 })]);
     const smuggled = { ...report, bigBlind: 10 };
-    assert.equal(judgeConsistency({ report: smuggled, action: 'call' }).marginUnits, 1);
+    assert.equal(judgeConsistency({ report: smuggled, action: 'call' }).marginUnits, 0.25);
     assert.equal(judgeConsistency({ report: smuggled, action: 'call' }).consistent, false);
+  });
+});
+
+describe('a close verdict', () => {
+  const callWorth = (ev: number) =>
+    reportWith([candidate({ action: 'fold', ev: 0 }), candidate({ action: 'call', ev })]);
+  const read = (ev: number, action: string) => {
+    const { consistent, close } = judgeConsistency({ report: callWorth(ev), action, bigBlind: 10 });
+    return { consistent, close };
+  };
+  const consistent = { consistent: true, close: false };
+  const close = { consistent: true, close: true };
+  const notTheLine = { consistent: false, close: false };
+
+  it('is an action behind folding by no more than a quarter of a big blind, and stays consistent', () => {
+    assert.deepEqual(read(0, 'call'), consistent);
+    assert.deepEqual(read(-0.1, 'call'), close);
+    assert.deepEqual(read(-2.5, 'call'), close);
+    assert.deepEqual(read(-2.6, 'call'), notTheLine);
+  });
+
+  it('is a fold behind the best measured row by no more than that', () => {
+    assert.deepEqual(read(-5, 'fold'), consistent);
+    assert.deepEqual(read(0, 'fold'), consistent);
+    assert.deepEqual(read(0.1, 'fold'), close);
+    assert.deepEqual(read(2.5, 'fold'), close);
+    assert.deepEqual(read(2.6, 'fold'), notTheLine);
+  });
+});
+
+describe('an action the scenario decides on something chips do not count', () => {
+  // Shaped like `rk-when-survival-outweighs-chip-ev`: the call is far ahead and the scenario folds.
+  const report = reportWith([
+    candidate({ action: 'fold', ev: 0 }),
+    candidate({ action: 'call', ev: 4092.8 }),
+  ]);
+  const beyondTheCount = ['fold'];
+
+  it('is not judged, and keeps the figures its note prints', () => {
+    const verdict = judgeConsistency({ report, action: 'fold', bigBlind: 2000, beyondTheCount });
+    assert.equal(verdict.pricing, 'beyond-the-count');
+    assert.equal(verdict.consistent, false);
+    assert.equal(verdict.close, false);
+    assert.equal(verdict.shortfallUnits, 0);
+    assert.equal(verdict.measuredBest?.action, 'call');
+    assert.equal(verdict.measuredBestEv, 4092.8);
+    const control = judgeConsistency({ report, action: 'fold', bigBlind: 2000 });
+    assert.equal(control.pricing, 'priced', 'control: without the field the fold is judged');
+    assert.equal(control.shortfallUnits, 4092.8);
+  });
+
+  it('leaves the other actions judged by the count', () => {
+    const verdict = judgeConsistency({ report, action: 'call', bigBlind: 2000, beyondTheCount });
+    assert.equal(verdict.pricing, 'priced');
+    assert.equal(verdict.consistent, true);
   });
 });
 

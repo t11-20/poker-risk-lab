@@ -11,7 +11,7 @@ import type { CoachReport } from '@prl/contracts';
 import { buildCoachReport } from '@prl/poker-math';
 import { formatPercent, formatUnits } from '@prl/ui/format';
 import { foldAssumingActions, judgeConsistency, type ScenarioAction } from '../src/lib/consistency.ts';
-import { fallsShort, resultSentence, verdictRuleSentence } from '../src/lib/verdict-rule.ts';
+import { resultSentence } from '../src/lib/verdict-rule.ts';
 import { coachInputFor } from './lab-coach-input.ts';
 
 const SWEPT = scenarios().flatMap((scenario) => {
@@ -134,24 +134,5 @@ describe('the result sentence', () => {
     );
     const fold = { ...first.judgement, chosenEv: 0, benchmarkEv: 0.03, behindBenchmarkUnits: 0.03 };
     assert.doesNotMatch(resultSentence(fold, 'fold', first.report) ?? '', /\d units? less/u);
-  });
-});
-
-describe('the allowance, only where the choice falls short', () => {
-  it('drops the allowance from the rule when the choice is level with or ahead of its benchmark', () => {
-    const seen = { short: 0, notShort: 0 };
-    for (const { id, action, judgement } of SWEPT) {
-      const rule = verdictRuleSentence(judgement, action);
-      if (rule === null) continue;
-      const allowance = formatUnits(judgement.toleranceUnits);
-      if (fallsShort(judgement)) {
-        seen.short += 1;
-        assert.ok(rule.includes(allowance), `${id}: ${rule}`);
-      } else {
-        seen.notShort += 1;
-        assert.doesNotMatch(rule, /allowance|falls up to|by more than/u, `${id}: ${rule}`);
-      }
-    }
-    for (const [kind, count] of Object.entries(seen)) assert.ok(count > 0, `no ${kind} rule was swept`);
   });
 });

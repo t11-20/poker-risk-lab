@@ -1,6 +1,6 @@
 /**
- * The Lab verdict in words: the result sentence a reader sees first, and the rule under the figures.
- * Without the rule the correct figures read as contradictory, a call "consistent" beside a better raise.
+ * The Lab verdict in words: the result sentence a reader sees first, and the comparison with folding
+ * that the verdict rests on, under the figures.
  */
 
 import type { CoachReport } from '@prl/contracts';
@@ -22,10 +22,18 @@ const LEVEL = 0.05;
 const capitalised = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 const amount = (value: number): string => formatUnits(Math.abs(value), { decimals: 1 });
 
-/** The allowance only matters to a choice behind its benchmark at the panel's precision. */
-export function fallsShort(judgement: Consistency): boolean {
-  const behind = judgement.behindBenchmarkUnits;
-  return behind !== null && behind >= LEVEL;
+/** The allowance as printed, unrounded, because a quarter of a blind is often a fraction. */
+export function allowanceUnits(judgement: Consistency): string {
+  const { toleranceUnits: units } = judgement;
+  return formatUnits(units, { decimals: Number.isInteger(units) ? 0 : Number.isInteger(units * 10) ? 1 : 2 });
+}
+
+/** What the reader is told in place of a verdict when the scenario folds for something chips do not count. */
+export function beyondTheCountNote(judgement: Consistency, reason: string): string {
+  return (
+    `In chips, ${ACTION_NAME[judgement.benchmarkAction]} is ahead by ${amount(judgement.benchmarkEv)}. ` +
+    `This scenario folds for something the app does not count: ${reason}.`
+  );
 }
 
 /**
@@ -42,7 +50,7 @@ function shareSentence(report: CoachReport): string {
   return ` On average your hand wins ${formatPercent(heroEquity)} of the pot. A call needs ${formatPercent(breakEvenEquity)}.`;
 }
 
-/** `null` for an unpriced or set-aside action, which has no figure to put in words. */
+/** `null` for an action the verdict did not judge, which has its own words. */
 export function resultSentence(
   judgement: Consistency,
   action: ScenarioAction,
@@ -69,35 +77,40 @@ export function resultSentence(
   return `${name} was worth about ${amount(chosenEv)} ${direction} than folding.${share}`;
 }
 
-/** `null` for an unpriced action. States the rule and the reading, never the outcome the chip says. */
-export function verdictRuleSentence(judgement: Consistency, action: ScenarioAction): string | null {
-  if (judgement.behindBenchmarkUnits === null || judgement.chosenEv === null) return null;
-  const allowance = formatUnits(judgement.toleranceUnits);
-  const short = fallsShort(judgement);
+/** For a figure higher than the reading beside it, which would otherwise look like a mistake. */
+function aboveReading(judgement: Consistency, figure: number): string {
+  const { reading } = judgement;
+  return reading !== null && figure - reading.ev >= LEVEL
+    ? ' The full analysis below says why its reading is lower.'
+    : '';
+}
 
-  // The benchmark's figure is the "Judged against" row's, so it is not repeated here.
+/** `null` for an action the verdict did not judge. States the comparison the verdict rests on. */
+export function verdictRuleSentence(
+  judgement: Consistency,
+  action: ScenarioAction,
+  report: CoachReport,
+): string | null {
+  const { behindBenchmarkUnits: behind, chosenEv, close } = judgement;
+  if (behind === null || chosenEv === null) return null;
+  const tie = 'That is too close to separate.';
+
   if (action === 'fold') {
-    const rule = 'A fold is judged the other way round, against the best row that assumes no folds.';
-    return short
-      ? `${rule} It counts as consistent unless that row beats it by more than ${allowance}.`
-      : rule;
+    if (behind <= 0) {
+      const leftOut =
+        foldAssumingActions(report).length > 0
+          ? ' Rows that count on the opponent folding are left out.'
+          : '';
+      return `No other choice here is worth more than folding.${leftOut}`;
+    }
+    const why = aboveReading(judgement, judgement.benchmarkEv);
+    return close
+      ? `The best other choice is only ${amount(behind)} ahead of folding. ${tie}${why}`
+      : `${capitalised(ACTION_NAME[judgement.benchmarkAction])} is worth ${amount(behind)} more than folding.${why}`;
   }
 
-  // Named only when its figure differs, or the action would be "beaten" by itself. Only a row the
-  // reading set aside can read higher than it, so that case points at the Coach's reason.
-  const { reading } = judgement;
-  const gap = reading === null ? 0 : reading.ev - judgement.chosenEv;
-  const name = ACTION_NAME[action];
-  const capital = capitalised(name);
-  const named =
-    reading === null || Math.abs(gap) < LEVEL
-      ? ''
-      : gap > 0
-        ? ` The Coach's reading, ${reading.name}, is there for comparison and does not have to be matched.`
-        : ` ${capital} shows a higher figure than the Coach's reading, ${reading.name}. The Coach's reading sets aside the rows that read higher, and says why.`;
-  return (
-    `The verdict asks one thing: is ${name} worth at least as much as folding? Folding is worth 0.` +
-    (short ? ` ${capital} counts as consistent if it falls up to ${allowance} short.` : '') +
-    named
-  );
+  const name = capitalised(ACTION_NAME[action]);
+  const why = aboveReading(judgement, chosenEv);
+  if (close) return `${name} and folding are within ${allowanceUnits(judgement)} of each other. ${tie}${why}`;
+  return `${name} is worth ${amount(chosenEv)} ${chosenEv >= 0 ? 'more' : 'less'} than folding.${why}`;
 }

@@ -12,12 +12,12 @@ export class ConsistencyError extends Error {
 }
 
 /**
- * How far from folding an action may sit and still count as indifferent, in big blinds. It matches
- * the one big blind at which `buildCoachReport` calls a gap close to indifferent.
+ * How far behind its benchmark an action may sit and still be too close to call, in big blinds. It
+ * matches the gap `buildCoachReport` calls a near tie.
  */
-export const CONSISTENCY_MARGIN_BIG_BLINDS = 1;
+export const CONSISTENCY_MARGIN_BIG_BLINDS = 0.25;
 
-/** The margin in chips, floored at one chip so a `bigBlind` of 0 cannot reduce it to nothing. */
+/** The margin in chips. The blind is floored at one chip, so a `bigBlind` of 0 cannot erase the margin. */
 export function consistencyMarginUnits(bigBlind: number): number {
   if (!Number.isFinite(bigBlind)) throw new ConsistencyError('bigBlind must be a finite number');
   return CONSISTENCY_MARGIN_BIG_BLINDS * Math.max(1, bigBlind);
@@ -122,6 +122,11 @@ export function isDefensible(report: CoachReport, candidate: ActionCandidate, ma
   return candidate.ev >= -marginUnits;
 }
 
+/** Chips behind the benchmark, which is the best measured row for a fold and folding for the rest. */
+function behindUnits(report: CoachReport, candidate: ActionCandidate): number {
+  return candidate.action === 'fold' ? (bestMeasuredCandidate(report)?.ev ?? 0) : -candidate.ev;
+}
+
 /** Every action the analysis supports, in the order the report priced them. Usually more than one. */
 export function defensibleActions(report: CoachReport, marginUnits: number): readonly string[] {
   const actions = [...new Set(report.candidates.map((candidate) => candidate.action))];
@@ -137,16 +142,20 @@ export function defensibleActions(report: CoachReport, marginUnits: number): rea
  * - `'priced'` means a row exists for this exact decision.
  * - `'action-not-priced'` means no row exists for this action name, or the scenario set it aside.
  * - `'sizing-not-priced'` means the action was priced, but at other sizes.
+ * - `'beyond-the-count'` means a row exists, but the scenario decides this action on something chips
+ *   do not count.
  *
- * In the last two `consistent` is `false` as "not established", never as "wrong". A caller writing a
- * nullable match column must write NULL for both.
+ * In every case but the first `consistent` is `false` as "not established", never as "wrong". A caller
+ * writing a nullable match column must write NULL for them.
  */
-export type ConsistencyPricing = 'priced' | 'action-not-priced' | 'sizing-not-priced';
+export type ConsistencyPricing = 'priced' | 'action-not-priced' | 'sizing-not-priced' | 'beyond-the-count';
 
 /** The verdict, and every figure it rests on. Both callers render from these; neither recomputes. */
 export interface ConsistencyVerdict {
   readonly consistent: boolean;
-  /** Whether the analysis priced this exact decision, and if not, in which of the two ways. */
+  /** Behind its benchmark but inside the margin. `consistent` stays true, as the stored column expects. */
+  readonly close: boolean;
+  /** Whether the verdict judged this exact decision, and if not, why. */
   readonly pricing: ConsistencyPricing;
   /** The row the chosen action was judged on. Null when it was not priced, or was set aside. */
   readonly chosen: ActionCandidate | null;
@@ -169,7 +178,7 @@ export interface ConsistencyVerdict {
    * when it holds, NULL otherwise. Never shown as a score.
    */
   readonly claimsOneAction: boolean;
-  /** Chips behind the indifference point. Zero when consistent and when the action was not priced. */
+  /** Chips behind the indifference point. Zero when consistent and when the action was not judged. */
   readonly shortfallUnits: number;
 }
 
@@ -179,8 +188,8 @@ export interface ConsistencyInput {
   readonly action: string;
   readonly to?: number;
   /**
-   * The stakes the margin is in. Defaults to one chip, the strictest margin, so an unstated big blind
-   * cannot widen the threshold. Every caller passes it.
+   * The stakes the margin is in. Defaults to one chip, which gives the strictest margin, so an unstated
+   * big blind cannot widen the threshold. Every caller passes it.
    */
   readonly bigBlind?: number;
   /**
@@ -188,6 +197,11 @@ export interface ConsistencyInput {
    * left out of the verdict, so they are neither supported nor the benchmark a fold is judged against.
    */
   readonly setAside?: readonly string[];
+  /**
+   * Actions the scenario decides on something chips do not count (`Scenario.beyondTheCount`). Their
+   * figures are still returned, and choosing one is not judged.
+   */
+  readonly beyondTheCount?: readonly string[];
 }
 
 /**
@@ -223,6 +237,7 @@ export function judgeConsistency(input: ConsistencyInput): ConsistencyVerdict {
       : 'action-not-priced';
     return {
       consistent: false,
+      close: false,
       pricing,
       chosen: null,
       pricedSizes,
@@ -236,12 +251,13 @@ export function judgeConsistency(input: ConsistencyInput): ConsistencyVerdict {
     };
   }
 
-  const consistent = isDefensible(report, chosen, marginUnits);
-  // A fold is behind by the best measured row. Anything else is behind by how far below zero it sits.
-  const shortfall = chosen.action === 'fold' ? measuredBestEv : -chosen.ev;
+  const judged = input.beyondTheCount?.includes(action) !== true;
+  const consistent = judged && isDefensible(report, chosen, marginUnits);
+  const behind = behindUnits(report, chosen);
   return {
     consistent,
-    pricing: 'priced',
+    close: consistent && behind > 0,
+    pricing: judged ? 'priced' : 'beyond-the-count',
     chosen,
     pricedSizes,
     measuredBestEv,
@@ -250,6 +266,6 @@ export function judgeConsistency(input: ConsistencyInput): ConsistencyVerdict {
     supportedActions,
     availableActions,
     claimsOneAction,
-    shortfallUnits: consistent ? 0 : Math.max(0, shortfall),
+    shortfallUnits: consistent || !judged ? 0 : Math.max(0, behind),
   };
 }
