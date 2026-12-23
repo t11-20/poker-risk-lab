@@ -144,10 +144,10 @@ export function sizeButtonsLine(
       return to >= range.min && to <= range.max;
     })
     .map((preset) => preset.label);
-  const last = names.pop();
-  if (last === undefined) return null;
-  if (names.length > 0) return `The ${names.join(', ')} and ${last} buttons set sizes in this range.`;
-  return `The ${last} button sets ${range.min === range.max ? 'this size' : 'a size in this range'}.`;
+  if (names.length === 0) return null;
+  // Buttons never share an amount, so one figure has one button. "Range" is poker's word for hands.
+  if (range.min === range.max) return `The ${names.join('')} button sets this size.`;
+  return `Size ${names.length === 1 ? 'button that fits' : 'buttons that fit'}: ${names.join(', ')}.`;
 }
 
 /**

@@ -251,7 +251,7 @@ page/apps/web/src/lib/turn-warning.ts	8	0
 page/apps/web/src/lib/use-live-table.ts	408	1
 page/apps/web/src/lib/verdict-rule.ts	135	0
 page/apps/web/src/lib/worth-a-look.ts	13	0
-page/packages/ui/src/bet-sizing.ts	28	0
+page/packages/ui/src/bet-sizing.ts	22	0
 page/packages/ui/src/card-picker.ts	29	0
 page/packages/ui/src/cards.ts	10	0
 page/packages/ui/src/components/ActionBar.tsx	186	0

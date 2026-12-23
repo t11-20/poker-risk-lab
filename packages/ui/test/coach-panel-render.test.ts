@@ -756,14 +756,15 @@ test('the reading names the size button that gives its amount, and only where on
   const said = async (suggestion: Partial<CoachReport['suggestion']>, context?: SizingContext) => {
     const report = { ...NINE_OUT_DRAW, suggestion: { ...NINE_OUT_DRAW.suggestion, ...suggestion } };
     const markup = await render(report, context === undefined ? {} : { sizing: context });
-    return /The [^<]* buttons? sets? [^<]*\./u.exec(markup)?.[0] ?? null;
+    return /The [^<]* button sets this size\.|Size buttons? that fits?: [^<]*\./u.exec(markup)?.[0] ?? null;
   };
   const bet = (min: number, max: number) => ({ action: 'bet' as const, sizeRange: { min, max } });
   assert.equal(await said(bet(80, 80), sizing), 'The Pot button sets this size.');
   assert.equal(await said(bet(119, 119), sizing), 'The All in button sets this size.');
-  assert.equal(await said(bet(38, 45), sizing), 'The ½ pot button sets a size in this range.');
-  assert.equal(await said(bet(40, 80), sizing), 'The ½ pot, ⅔ pot and Pot buttons set sizes in this range.');
+  assert.equal(await said(bet(38, 45), sizing), 'Size button that fits: ½ pot.');
+  assert.equal(await said(bet(40, 80), sizing), 'Size buttons that fit: ½ pot, ⅔ pot, Pot.');
   assert.equal(await said(bet(10, 10), sizing), null, 'no button gives the minimum');
+  assert.equal(await said(bet(41, 52), sizing), null, 'no button falls between these');
   assert.equal(await said(bet(80, 80)), null, 'no bar on the page');
   assert.equal(await said({ action: 'call', sizeRange: { min: 80, max: 80 } }, sizing), null, 'a call');
   // A short stack: every pot size is the whole stack, and the bar keeps one button for it.
