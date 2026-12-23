@@ -160,31 +160,32 @@ describe('a press on "Permanently delete my account"', () => {
   }
 
   const committed = refusal(500, 'internal_error');
+  const blocked = refusal(409, 'account_deletion_blocked');
   for (const [name, unsure, session, post, kind] of [
     ['the answer is lost', false, signedIn, outage, 'unsure'],
     ['a proxy answers for the API', false, signedIn, () => html(502), 'unsure'],
+    ['a proxy refuses for the API', false, signedIn, () => html(403), 'unsure'],
     ['the API fails, which it can do after the erasure', false, signedIn, committed, 'unsure'],
-    ['the API refuses', false, signedIn, refusal(409, 'account_deletion_blocked'), 'refused'],
+    ['the API refuses', false, signedIn, blocked, 'refused'],
+    ['the API refuses a stale page', false, signedIn, refusal(403, 'csrf_failed'), 'refused'],
     ['the first press finds no session', false, signedOut, refusal(401, 'not_authenticated'), 'refused'],
     ['nothing could be sent', false, null, outage, 'refused'],
     ['nothing could be sent after a lost answer', true, null, outage, 'unsure'],
     ['a lost answer is followed by a dead session', true, signedOut, outage, 'gone'],
     ['the session dies between the two calls', true, signedIn, refusal(401, 'session_expired'), 'gone'],
     ['a lost answer is followed by a rate limit', true, signedIn, refusal(429, 'rate_limited'), 'unsure'],
-    [
-      'a lost answer is followed by a hand',
-      true,
-      signedIn,
-      refusal(409, 'account_deletion_blocked'),
-      'refused',
-    ],
+    ['a lost answer is followed by a refusal that found the account', true, signedIn, blocked, 'refused'],
     ['the second press does the deleting', true, signedIn, () => json(200, { deleted: {} }), 'deleted'],
   ] as const) {
     it(`is ${kind} when ${name}`, async (t) => {
       serverLog(t);
       const answer = await press(unsure, session, post);
       assert.equal(answer.kind, kind);
-      if (answer.kind === 'refused') assert.match(answer.message, /nothing was deleted/iu);
+      if (answer.kind !== 'refused') return;
+      // After a reload this page no longer knows of an earlier press, so it may not speak for one.
+      assert.doesNotMatch(answer.message, /nothing was deleted|exactly as it was/iu);
+      if (post === blocked) assert.equal(answer.message, 'The API’s own words.');
+      else assert.match(answer.message, /this press deleted nothing/iu);
     });
   }
 
@@ -196,6 +197,16 @@ describe('a press on "Permanently delete my account"', () => {
     );
     assert.match(source, /answer\.kind === 'refused' \? answer\.message : UNSURE/u);
     assert.match(source, /cannot tell whether your account was deleted/u);
+    // "Keep my account" closes the form, and must not forget the press that went unanswered.
+    assert.equal(source.match(/unsure\.current = /gu)?.length, 1);
+  });
+
+  it('says an earlier press did it, where the counts were lost', () => {
+    const source = readFileSync(new URL('../src/app/record/DeleteAccount.tsx', import.meta.url), 'utf8');
+    assert.match(
+      source,
+      /deletion\.outcome === null \? \(\s*<p className="prl-prose">\s*An earlier press went through, but its answer was lost/u,
+    );
   });
 });
 

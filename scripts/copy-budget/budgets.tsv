@@ -145,7 +145,7 @@ page/apps/web/src/app/page.tsx	130	1
 page/apps/web/src/app/play/EnrolmentRefusal.tsx	42	0
 page/apps/web/src/app/play/LiveTable.tsx	550	0
 page/apps/web/src/app/play/page.tsx	321	0
-page/apps/web/src/app/record/DeleteAccount.tsx	478	6
+page/apps/web/src/app/record/DeleteAccount.tsx	477	6
 page/apps/web/src/app/record/GuestRecordReach.tsx	51	0
 page/apps/web/src/app/record/page.tsx	285	1
 page/apps/web/src/app/record/WorthAnotherLook.tsx	44	0
@@ -192,12 +192,12 @@ page/apps/web/src/components/ThemeToggle.tsx	2	0
 page/apps/web/src/components/TourButton.tsx	3	0
 page/apps/web/src/components/TraitBars.tsx	33	0
 page/apps/web/src/components/UnitsReset.tsx	53	0
-page/apps/web/src/lib/account-deletion.ts	28	0
+page/apps/web/src/lib/account-deletion.ts	22	0
 page/apps/web/src/lib/api.ts	63	0
 page/apps/web/src/lib/busy-signup.ts	51	0
 page/apps/web/src/lib/checks.ts	238	0
 page/apps/web/src/lib/coach-body.ts	119	0
-page/apps/web/src/lib/compare-scenario.ts	154	0
+page/apps/web/src/lib/compare-scenario.ts	180	0
 page/apps/web/src/lib/consistency.ts	151	0
 page/apps/web/src/lib/csp.ts	35	0
 page/apps/web/src/lib/decision-pot-note.ts	38	0

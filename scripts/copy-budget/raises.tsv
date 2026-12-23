@@ -5,10 +5,10 @@ lesson/all-ins-and-side-pots	725	0	Says layers the same players can win are one 
 lesson/betting-actions	626	0	All-in leaves the action list; its rule moves into the opening prose
 page/apps/web/src/app/legends/[profileId]/page.tsx	738	0	The bet-size note says it covers bets and raises after the flop, as measured
 page/apps/web/src/app/play/LiveTable.tsx	550	0	Says why no hand is dealt once nobody else at the table has units
-page/apps/web/src/app/record/DeleteAccount.tsx	478	6	Says it cannot tell whether the account went when no answer came back
+page/apps/web/src/app/record/DeleteAccount.tsx	477	6	Says it cannot tell whether the account went when no answer came back
 page/apps/web/src/app/record/GuestRecordReach.tsx	51	0	Says how often to come back, now that a visit really does keep the record
-page/apps/web/src/lib/account-deletion.ts	28	0	The refusal before anything is sent moves here from DeleteAccount.tsx, unchanged
 page/apps/web/src/lib/api.ts	63	0	Two plain failure sentences replace technical ones the count never saw
+page/apps/web/src/lib/compare-scenario.ts	180	0	Says the comparison lets an opponent fold where the scenario says they never do
 page/apps/web/src/lib/deck-proof.ts	211	0	Names the button the shown hands are placed from, or says the review sent none
 page/apps/web/src/lib/hand-story.ts	108	0	Says whose hand was better when the reader's units came from a fold or a side pot
 page/apps/web/src/lib/learn-calculations.ts	838	6	A clean card wins at least 9 in 10, not every time

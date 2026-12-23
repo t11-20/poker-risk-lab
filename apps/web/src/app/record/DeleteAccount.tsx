@@ -44,7 +44,7 @@ type DeleteState =
 
 const UNSURE =
   'Something went wrong, and this page cannot tell whether your account was deleted. Press the button ' +
-  'again in a moment to find out.';
+  'again to find out. If you see this again, wait a while first.';
 
 function spotsNote(spots: SpotRemoval): string {
   return spots === 'removed'
@@ -158,7 +158,7 @@ export function AccountDeletion({ deletable }: AccountDeletionProps): ReactEleme
             )}
             <p className="prl-prose">
               You are signed out. Nothing on this page refers to you any more, and opening a table again
-              starts a brand-new account with no connection to the old one.
+              starts a brand-new account.
             </p>
           </Callout>
         </div>
