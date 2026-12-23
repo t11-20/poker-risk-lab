@@ -132,7 +132,7 @@ page/apps/web/src/app/lab/page.tsx	129	0
 page/apps/web/src/app/lab/spots/edit/page.tsx	55	0
 page/apps/web/src/app/lab/spots/page.tsx	55	0
 page/apps/web/src/app/layout.tsx	43	0
-page/apps/web/src/app/learn/[lessonId]/page.tsx	110	0
+page/apps/web/src/app/learn/[lessonId]/page.tsx	109	0
 page/apps/web/src/app/learn/glossary/page.tsx	46	0
 page/apps/web/src/app/learn/page.tsx	147	0
 page/apps/web/src/app/legends/[profileId]/page.tsx	738	0
@@ -170,7 +170,7 @@ page/apps/web/src/components/LegendDifficultyScope.tsx	1	0
 page/apps/web/src/components/LegendQuickStart.tsx	18	0
 page/apps/web/src/components/LessonBlockRenderer.tsx	9	0
 page/apps/web/src/components/LessonContents.tsx	3	0
-page/apps/web/src/components/LessonRead.tsx	7	0
+page/apps/web/src/components/LessonRead.tsx	13	0
 page/apps/web/src/components/LiveCalculation.tsx	107	1
 page/apps/web/src/components/MobileNav.tsx	8	0
 page/apps/web/src/components/NumbersGlance.tsx	2	0
@@ -218,7 +218,7 @@ page/apps/web/src/lib/learn-data.ts	100	0
 page/apps/web/src/lib/legend-links.ts	93	0
 page/apps/web/src/lib/legend-match-copy.ts	86	0
 page/apps/web/src/lib/legends-data.ts	265	0
-page/apps/web/src/lib/lesson-reads.ts	45	0
+page/apps/web/src/lib/lesson-reads.ts	37	0
 page/apps/web/src/lib/nav.ts	92	0
 page/apps/web/src/lib/navigation-pending.ts	29	0
 page/apps/web/src/lib/post-hand-labels.ts	34	0

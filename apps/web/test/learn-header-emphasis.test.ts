@@ -101,10 +101,10 @@ it('lets the focus ring on the neutral fills keep --prl-focus-color', () => {
   assert.equal(declarationsOf(nav, `${current}:focus-visible`).size, 0);
 });
 
-it('makes the finish button secondary, so "Next" is the one primary', async () => {
+it('makes "Mark as read and continue" the one primary of an unread lesson', async () => {
   const html = await renderLesson('pot-odds');
   const end = html.slice(html.indexOf('class="prl-learn-lesson__end"'));
-  assert.match(end, /class="prl-btn prl-btn--secondary[^"]*"[^>]*>Mark as read/u);
+  assert.match(end, /class="prl-btn prl-btn--primary[^"]*"[^>]*>Mark as read and continue/u);
   assert.equal(end.match(/prl-btn--primary/gu)?.length, 1);
 });
 

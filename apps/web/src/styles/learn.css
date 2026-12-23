@@ -282,6 +282,7 @@
 
 .prl-learn-lesson__prereq a,
 .prl-learn-lesson__back,
+.prl-learn-read__skip,
 .prl-learn-words a {
   display: inline-flex;
   align-items: center;

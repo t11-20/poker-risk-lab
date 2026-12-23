@@ -199,16 +199,12 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
               </p>
             )}
             {/* After the quiz on purpose. Marking a lesson read is the learner's statement (PROD-028). */}
-            <LessonRead lessonId={lesson.id} lessonTitle={lesson.title} completed={completed}>
-              {nextStep === null ? null : (
-                <Link
-                  className="prl-btn prl-btn--primary prl-btn--md prl-learn-titled-btn"
-                  href={nextStep.href}
-                >
-                  {`Next: ${nextStep.title}`}
-                </Link>
-              )}
-            </LessonRead>
+            <LessonRead
+              lessonId={lesson.id}
+              lessonTitle={lesson.title}
+              completed={completed}
+              next={nextStep}
+            />
             {glossary.length === 0 ? null : (
               <p className="prl-learn-words">
                 Words used:{' '}

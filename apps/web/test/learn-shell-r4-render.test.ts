@@ -52,6 +52,7 @@ it('shows a read lesson on both screens from the same per-reader list', async ()
     assert.match(detail, /role="status"[^>]*>Read\. </u);
     assert.match(detail, /href="\/record">See your record<\/a>/u);
     assert.doesNotMatch(detail, /Mark as read/u, 'no repeat button');
+    assert.match(detail, /<a class="prl-btn prl-btn--primary[^"]*" href="[^"]+">Next: /u);
     const listReads = calls.filter((call) => new URL(call.url).pathname === API_PATHS.lessons());
     assert.deepEqual(
       listReads.map((call) => call.cookie),
@@ -144,7 +145,8 @@ it('keeps the quiz review actions local and the onward link at the lesson’s en
 
   const page = source('../src/app/learn/[lessonId]/page.tsx');
   const footer = page.split('className="prl-learn-lesson__end"')[1] ?? '';
-  assert.match(footer, /Next:/u);
+  assert.match(footer, /<LessonRead[^>]*next=\{nextStep\}/u);
+  assert.match(source('../src/components/LessonRead.tsx'), /Next:/u);
 });
 
 it('announces the verdict and recording note together while giving them separate blocks', async () => {
