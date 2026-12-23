@@ -385,7 +385,7 @@ export function LiveCalculation(props: LiveCalculationProps): ReactElement {
             items={result.assumptions}
             headingLevel={NESTED_LEVEL[headingLevel]}
             title="What this figure assumes"
-            intro="Change any of these and the number above changes with it. They are listed rather than summarised because a figure whose assumptions you cannot read is a figure you cannot check."
+            intro="Change any of these and the number above can change."
           />
         )}
       </>

@@ -354,14 +354,12 @@ function holdsClause(label: string): string {
 const SAMPLING_NOTE = 'Estimated by sampling ';
 
 export function samplingAssumption(samples: number): string {
-  return `${SAMPLING_NOTE}${samples.toLocaleString('en-US')} random run-outs, not by exhaustive enumeration.`;
+  return `${SAMPLING_NOTE}${samples.toLocaleString('en-US')} random deals, not by counting every one.`;
 }
 
 function assumptionsFor(spec: EquitySpec, method: EquityResult['method'], samples: number): string[] {
   const notes: string[] = [];
-  notes.push(
-    'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',
-  );
+  notes.push('Nobody bets or folds from here. Real betting can change what you win.');
   for (const player of spec.players) {
     const combos = player.range.combos.length;
     const holds = holdsClause(player.label);
@@ -380,7 +378,7 @@ function assumptionsFor(spec: EquitySpec, method: EquityResult['method'], sample
   if (method === 'monte-carlo') {
     notes.push(samplingAssumption(samples));
   } else {
-    notes.push('Computed by enumerating every showdown the ranges allow — there is no sampling error.');
+    notes.push('Every showdown these hands can reach was counted, so this is not an estimate.');
   }
   if (spec.board.length === 0) {
     notes.push('No community cards are known yet, so five more cards are still to come.');
@@ -736,7 +734,7 @@ export function combineMonteCarlo(shards: readonly EquityResult[]): EquityResult
     ...(contestShares === undefined ? {} : { contestShares }),
     assumptions: [
       ...first.assumptions.filter((note) => !note.startsWith(SAMPLING_NOTE)),
-      `${SAMPLING_NOTE}${totalTrials.toLocaleString('en-US')} random run-outs across ${shards.length} independent shards.`,
+      `${SAMPLING_NOTE}${totalTrials.toLocaleString('en-US')} random deals, in ${shards.length} separate runs.`,
     ],
   };
 }

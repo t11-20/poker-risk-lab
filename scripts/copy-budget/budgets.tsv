@@ -171,7 +171,7 @@ page/apps/web/src/components/LegendQuickStart.tsx	18	0
 page/apps/web/src/components/LessonBlockRenderer.tsx	9	0
 page/apps/web/src/components/LessonContents.tsx	3	0
 page/apps/web/src/components/LessonRead.tsx	7	0
-page/apps/web/src/components/LiveCalculation.tsx	128	1
+page/apps/web/src/components/LiveCalculation.tsx	107	1
 page/apps/web/src/components/MobileNav.tsx	8	0
 page/apps/web/src/components/NumbersGlance.tsx	2	0
 page/apps/web/src/components/Onboarding.tsx	225	1
@@ -212,7 +212,7 @@ page/apps/web/src/lib/hole-card-entitlement.ts	49	1
 page/apps/web/src/lib/home-spot.ts	7	0
 page/apps/web/src/lib/lab-labels.ts	1	0
 page/apps/web/src/lib/lab-scenario-titles.ts	3	0
-page/apps/web/src/lib/learn-calculations.ts	838	6
+page/apps/web/src/lib/learn-calculations.ts	832	6
 page/apps/web/src/lib/learn-curriculum.ts	124	0
 page/apps/web/src/lib/learn-data.ts	100	0
 page/apps/web/src/lib/legend-links.ts	93	0
