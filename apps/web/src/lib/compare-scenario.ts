@@ -118,5 +118,11 @@ export function scenarioCaveats(scenario: Scenario): readonly string[] {
       : `The maths below assumes its own range for the opponent, not this scenario's (${range.label}), ` +
           `so its figures can differ from the Lab's.`,
   );
+  if (scenario.wholeRangeContinues === true) {
+    caveats.push(
+      'In this scenario the opponent never folds. In the maths below they can, so a bet or raise may look ' +
+        'better here than in the Lab.',
+    );
+  }
   return caveats;
 }

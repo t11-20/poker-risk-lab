@@ -1094,3 +1094,25 @@ test('a per-seat profile override drives the reasoning for that seat', () => {
   }
   assert.ok(differed, 'the override should quote values the default profile would not have produced');
 });
+
+test('a decision for thousands of units groups every amount it prints', () => {
+  const analysis = coachReport({
+    candidates: [candidate('fold', 0), candidate('call', 1234.5), candidate('raise', 15_678.9, 24_000)],
+    pot: 30_000,
+    toCall: 6_000,
+  });
+  const behind = scoreDecisionQuality({ analysis, chosenAction: { type: 'call' }, bigBlind: 1_000 });
+  assert.match(
+    behind.note,
+    /^Calling was priced 14,444\.4 units \(14\.44 big blinds\) behind raising to 24,000,/,
+  );
+
+  const offTheButton = scoreDecisionQuality({
+    analysis,
+    chosenAction: { type: 'raise', to: 22_500 },
+    bigBlind: 1_000,
+  });
+  assert.match(offTheButton.note, /^Raising to 22,500 was priced level with raising to 24,000,/);
+  assert.match(offTheButton.note, /the figure for 24,000, the nearest to the 22,500 taken/);
+  for (const { note } of [behind, offTheButton]) assert.doesNotMatch(note, /\d{4}/, note);
+});

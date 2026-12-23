@@ -270,6 +270,19 @@ describe('what the comparison changes about a scenario', () => {
     }
     assert.ok(exact >= 1, 'no known-hand scenario was reached');
   });
+
+  it('says the comparison lets the opponent fold, and only where the scenario says they never do', () => {
+    let never = 0;
+    let may = 0;
+    for (const scenario of scenarios()) {
+      const said = scenarioCaveats(scenario).filter((caveat) => /never folds/u.test(caveat));
+      const neverFolds = scenario.wholeRangeContinues === true;
+      assert.equal(said.length, neverFolds ? 1 : 0, scenario.id);
+      if (neverFolds) never += 1;
+      else may += 1;
+    }
+    assert.ok(never >= 1 && may >= 1, `never ${never}, may ${may}: both must be reached`);
+  });
 });
 
 type CompareProps = { searchParams: Promise<Record<string, string>> };

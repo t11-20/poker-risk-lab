@@ -381,6 +381,32 @@ test('the bot counts chips already bet this street in its effective stack, as th
   assert.match(depthAt(state, 0), /^Stack depth: at 299 big blinds effective/);
 });
 
+test('the reasons for a deep pot group every amount', () => {
+  let state = dealHand({
+    stacks: [90_000, 90_000],
+    buttonSeat: 0,
+    seed: 11,
+    config: { maxSeats: 2, smallBlind: 500, bigBlind: 1_000 },
+  });
+  state = applyAction(state, 0, { type: 'call' }).state;
+  state = applyAction(state, 1, { type: 'check' }).state;
+  state = applyAction(state, 1, { type: 'bet', to: 12_000 }).state;
+  const decision = decide(
+    inputFor({
+      state,
+      seat: 0,
+      traits: traitsFor('mixed-game-generalist'),
+      difficulty: fastSettings('realistic'),
+      seed: 3,
+    }),
+  );
+  const said = [...decision.whatChangedIt, ...decision.distribution.map((entry) => entry.rationale)].join(
+    ' ',
+  );
+  assert.match(said, /\d,\d{3}/, 'no amount above 999 was printed');
+  assert.doesNotMatch(said, /\d{4}/, said);
+});
+
 test('the same input with the same seed produces an identical decision', () => {
   const { state, seat } = fixedFlopSpot();
   const traits = traitsFor('adaptive-exploiter');

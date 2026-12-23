@@ -965,6 +965,18 @@ test('a flat hand and a middling band produce no note', () => {
   assert.equal(outcomeVersusQualityNote({ chipResult: 42, quality: quality('slightly-off', -2) }), null);
 });
 
+test('the note groups thousands, as the table does', () => {
+  const lost = outcomeVersusQualityNote({
+    chipResult: -12_345,
+    quality: quality('consistent-with-analysis', -1_234.5),
+  });
+  assert.ok(lost !== null);
+  assert.match(
+    lost,
+    /^This hand lost 12,345 units, though no scored decision landed more than 1,234\.5 units/,
+  );
+});
+
 test('the note rejects figures it cannot describe', () => {
   assert.throws(
     () =>

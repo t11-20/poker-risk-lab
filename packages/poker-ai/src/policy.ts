@@ -53,6 +53,7 @@ import {
   requiredFoldEquity,
   stackToPotRatio,
 } from '@prl/poker-math';
+import { grouped } from './format.ts';
 import {
   assessPostflop,
   assessPreflop,
@@ -1364,7 +1365,7 @@ function pct(fraction: number): string {
 
 /** A plain number, without inventing precision that was never supplied. */
 function num(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(2);
+  return grouped(Number.isInteger(value) ? String(value) : value.toFixed(2));
 }
 
 function signed(value: number): string {
