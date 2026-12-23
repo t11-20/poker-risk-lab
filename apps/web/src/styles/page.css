@@ -206,6 +206,19 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--prl-target-min);
+  /* Inside the target height on one line. A wrapped title would otherwise touch the next one. */
+  padding-block: var(--prl-space-2);
+}
+
+/* Under a panel title, which a default h3 is larger than. */
+.prl-record__look h3 {
+  margin-block: 0 var(--prl-space-2);
+  font-size: var(--prl-type-body);
+}
+
+/* The links' own target height is the gap below it. */
+.prl-record__why {
+  margin-block-end: var(--prl-space-2);
 }
 
 /** Reset and delete, unboxed under one heading. Side by side from 1024px, so they start level. */
@@ -217,7 +230,8 @@
 }
 
 /* The grid gap spaces the headings; their own margins would double it. */
-.prl-record__data :is(h2, h3) {
+.prl-record__data :is(h2, h3),
+.prl-record__reach {
   margin: 0;
 }
 
@@ -228,6 +242,11 @@
   }
 
   .prl-record__data > h2 {
+    grid-column: 1 / -1;
+  }
+
+  /* Both columns, or Reset starts beside this line and Delete a row lower. */
+  .prl-record__reach {
     grid-column: 1 / -1;
   }
 }
@@ -249,5 +268,10 @@
 @media (width < 10em) {
   .prl-source-note {
     padding-inline: 12px;
+  }
+
+  /* `anywhere`, because an inline-flex link is never narrower than its longest word under `break-word`. */
+  .prl-record__next a {
+    overflow-wrap: anywhere;
   }
 }

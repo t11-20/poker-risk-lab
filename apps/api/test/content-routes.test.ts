@@ -1007,6 +1007,49 @@ describe('the signed-in paths', () => {
     }
   });
 
+  it('names a missed answer to its own learner until one matches, uncached', databaseTest, async () => {
+    database();
+    const sql = getSql();
+    const userId = newUserId();
+    const otherId = newUserId();
+    for (const id of [userId, otherId]) {
+      await sql`insert into prl.users (id, kind, display_name) values (${id}, 'guest', 'Test Learner')`;
+    }
+    const app = await contentApp({ userId });
+    const otherApp = await contentApp({ userId: otherId });
+    try {
+      const csrf = await csrfPair(app);
+      const questionId = numericQuestion('quiz-pot-odds', 'pot-odds-q2').id;
+      const judged = 'fl-gutshot-facing-turn-bet';
+      const answer = async (value: number): Promise<void> => {
+        const body = { questionId, answer: { kind: 'number', value } };
+        const response = await post(app, '/api/v1/content/quizzes/quiz-pot-odds/attempt', body, csrf);
+        assert.equal(response.body['recorded'], true);
+      };
+      const look = async (caller: typeof app): Promise<unknown> => {
+        const response = await get(caller, '/api/v1/me/progress');
+        assert.equal(response.status, 200);
+        assert.equal(response.headers['cache-control'], 'no-store');
+        return response.body['worthAnotherLook'];
+      };
+
+      await answer(12);
+      const choice = `/api/v1/content/scenarios/${judged}/attempt`;
+      assert.equal((await post(app, choice, { action: 'call' }, csrf)).body['recorded'], true);
+      const missed = { quizQuestions: [{ quizId: 'quiz-pot-odds', questionId }], scenarios: [judged] };
+      assert.deepEqual(await look(app), missed);
+      assert.deepEqual(await look(otherApp), { quizQuestions: [], scenarios: [] });
+
+      await answer(33.3);
+      await answer(12);
+      assert.deepEqual(await look(app), { quizQuestions: [], scenarios: [judged] });
+    } finally {
+      await app.close();
+      await otherApp.close();
+      await sql`delete from prl.users where id in ${sql([userId, otherId])}`;
+    }
+  });
+
   it('records an attempt, reflects it in the lists, and counts it in progress', databaseTest, async () => {
     database();
     const sql = getSql();
@@ -1092,6 +1135,7 @@ describe('the signed-in paths', () => {
         'scenariosAttempted',
         'topicsTouched',
         'unitsNetLifetime',
+        'worthAnotherLook',
       ]);
     } finally {
       await app.close();

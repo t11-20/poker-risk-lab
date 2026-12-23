@@ -518,6 +518,17 @@ export interface ProgressResponse {
   readonly handsPlayed: number;
   readonly unitsNetLifetime: number;
   readonly topicsTouched: readonly string[];
+  /** Absent from an API older than ADR 0016, which reads as nothing to show. */
+  readonly worthAnotherLook?: WorthAnotherLook;
+}
+
+/**
+ * What the caller has answered and never matched, in id order. A later match removes an item for good
+ * (ADR 0016), and ids the content bundle has since retired are still in it.
+ */
+export interface WorthAnotherLook {
+  readonly quizQuestions: readonly { readonly quizId: ContentId; readonly questionId: ContentId }[];
+  readonly scenarios: readonly ContentId[];
 }
 
 export interface ResetUnitsResponse {

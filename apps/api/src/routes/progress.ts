@@ -1,8 +1,8 @@
 /**
- * `GET /me/progress`. Counts of what a learner has looked at, never a score.
- *
+ * `GET /me/progress`. What a learner has looked at, and what is worth another look. Never a score.
  * No rank, streak, level or percentage, by design (`docs/PRODUCT-GUARDRAILS.md`). The response type
  * has no field for one. `quizQuestionsAnswered` counts distinct questions and ignores correctness.
+ * `worthAnotherLook` names unmatched items and never says how many tries they took (ADR 0016).
  * `handsPlayed` and `unitsNetLifetime` count finished hands only. There is no balance column.
  * The SQL lives in `repositories/progress.ts`. Only `topicsTouched` is derived here, from the bundle.
  */
@@ -62,6 +62,7 @@ const progressRoutes: FastifyPluginAsync = (app) => {
       unitsNetLifetime: snapshot.unitsNetLifetime,
       // Completed lessons only, so no topic is claimed for a lesson merely opened.
       topicsTouched: topicsTouched(snapshot.lessonsCompleted, scenariosAttempted),
+      worthAnotherLook: snapshot.worthAnotherLook,
     };
   });
 
