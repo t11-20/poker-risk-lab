@@ -10,6 +10,7 @@ import { lessonsInReadingOrder, quizForLesson, scenarios } from '@prl/content';
 import { API_PATHS, type ProgressResponse, type WorthAnotherLook } from '@prl/contracts';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime.js';
 import { createElement, type ReactElement } from 'react';
+import { firstShowing } from '../src/lib/first-showing.ts';
 import { parseQuizPlace } from '../src/lib/quiz-place.ts';
 import { recordAnotherLook } from '../src/lib/record-links.ts';
 import { importPage, json, markup, outage, withAnonymousRequest, withStubbedFetch } from './page-render.ts';
@@ -145,6 +146,13 @@ describe('what is worth another look', () => {
     assert.equal(look.more, false, 'a dropped item was counted as one more to come');
   });
 
+  it('drops a scenario chips cannot judge, whose old miss no answer can clear', () => {
+    const beyond = SCENARIOS.filter((scenario) => scenario.beyondTheCount !== undefined);
+    assert.ok(beyond.length > 0, 'no scenario to drop');
+    const look = recordAnotherLook(progressOf({ scenarios: beyond.map((scenario) => scenario.id) }));
+    assert.deepEqual(look, { quizQuestions: [], scenarios: [], more: false });
+  });
+
   it('holds each list to three and says only that there are more', () => {
     const quizQuestions = ANSWERABLE.slice(0, 4).map((question) => question.ids);
     const four = SCENARIOS.slice(0, 4).map((scenario) => scenario.id);
@@ -180,7 +188,7 @@ describe('the panel', () => {
     assert.equal(
       textOf(panelOf(html) ?? ''),
       `Worth another look Quiz questions Your answer did not match the lesson’s. ${first?.label} ` +
-        `${second?.label} Lab spots Your choice was not the one the analysis leaned towards. That is one ` +
+        `${second?.label} Lab scenarios Your choice was not the one the analysis leaned towards. That is one ` +
         `reading, not the only answer. ${spot?.label} Each leaves this list once your answer matches.`,
     );
     assert.match(panelOf(html) ?? '', /<a[^>]*href="\/learn\/[a-z0-9-]+\?question=2#lesson-quiz"/u);
@@ -189,9 +197,9 @@ describe('the panel', () => {
   it('leaves out the half with nothing in it', async () => {
     const quiz = panelOf(await renderRecord(json(200, progressOf({ quizQuestions }))));
     assert.match(quiz ?? '', /Quiz questions/u);
-    assert.doesNotMatch(quiz ?? '', /Lab spots|analysis/u);
+    assert.doesNotMatch(quiz ?? '', /Lab scenarios|analysis/u);
     const lab = panelOf(await renderRecord(json(200, progressOf({ scenarios: four }))));
-    assert.match(lab ?? '', /Lab spots/u);
+    assert.match(lab ?? '', /Lab scenarios/u);
     assert.doesNotMatch(lab ?? '', /Quiz questions/u);
   });
 
@@ -228,6 +236,18 @@ describe('the panel', () => {
   });
 });
 
+describe('coming back to the page', () => {
+  it('reads the record again only when the same render is shown a second time', () => {
+    assert.equal(firstShowing('one'), true);
+    assert.equal(firstShowing('two'), true);
+    assert.equal(firstShowing('one'), false);
+    const source = readFileSync(new URL('../src/app/record/FreshOnReturn.tsx', import.meta.url), 'utf8');
+    assert.match(source, /if \(!firstShowing\(renderId\)\) router\.refresh\(\);/u);
+    const page = readFileSync(new URL('../src/app/record/page.tsx', import.meta.url), 'utf8');
+    assert.match(page, /<FreshOnReturn renderId=\{crypto\.randomUUID\(\)\} \/>/u);
+  });
+});
+
 const api = (path: string): string => readFileSync(new URL(`../../api/src/${path}`, import.meta.url), 'utf8');
 
 /** Read as text, because an import would pull the API's module graph into a web test. */
@@ -241,9 +261,8 @@ describe('how long a guest record can be reached', () => {
   const longest = days(api('auth/session.ts'), 'SESSION_ABSOLUTE_TTL_SECONDS');
   const shortest = days(api('repositories/sessions.ts'), 'SESSION_TTL_SECONDS');
   const line =
-    `A guest record is tied to this browser. You can come back to it for up to ${longest} days after it ` +
-    `starts. That can end sooner: after ${shortest} days at the earliest, or at once if this site’s cookies ` +
-    'are cleared. How long things are kept';
+    `A guest record is tied to this browser. It can end ${shortest} days after it starts, and it always ` +
+    `ends by day ${longest}. Clearing this site’s cookies ends it at once. How long things are kept`;
 
   it('is the first thing under "Your data", in every state, with the code’s own figures', async () => {
     assert.ok(longest > shortest && shortest > 0);

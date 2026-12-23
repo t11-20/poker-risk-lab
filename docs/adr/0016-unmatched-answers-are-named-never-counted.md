@@ -18,7 +18,7 @@ in `ProgressResponse.worthAnotherLook`, derived at read time from the attempt ro
 * An item is listed while no judged attempt at it has ever matched. One match removes it for good.
 * Quiz: multiple-choice and numeric questions. A decision question has no answer to match.
 * Lab: only a choice stored as `matched_expected = false`. NULL means nobody judged it, so it neither
-  lists a spot nor clears one.
+  lists a spot nor clears one. A scenario chips cannot judge is never listed, whatever was stored before.
 * At most three of each, quiz questions in reading order and Lab spots in level order. If there are more,
   the page says so without a number.
 * With nothing to list there is no panel. An id with no page in this build is left out.

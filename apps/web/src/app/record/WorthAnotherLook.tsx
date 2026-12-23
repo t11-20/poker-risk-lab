@@ -9,7 +9,7 @@ import type { ReactElement } from 'react';
 import type { RecordAnotherLook, RecordEntry } from '@/lib/record-links.ts';
 
 const LAB_WHY =
-  'Your choice was not the one the analysis leaned towards. ' + 'That is one reading, not the only answer.';
+  'Your choice was not the one the analysis leaned towards. That is one reading, not the only answer.';
 
 function LookGroup({
   heading,
@@ -43,7 +43,7 @@ export function WorthAnotherLook({ look }: { readonly look: RecordAnotherLook })
         why="Your answer did not match the lesson’s."
         entries={look.quizQuestions}
       />
-      <LookGroup heading="Lab spots" why={LAB_WHY} entries={look.scenarios} />
+      <LookGroup heading="Lab scenarios" why={LAB_WHY} entries={look.scenarios} />
       <p className="prl-note">
         Each leaves this list once your answer matches.{look.more ? ' More appear as these leave.' : null}
       </p>

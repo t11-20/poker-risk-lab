@@ -65,7 +65,8 @@ export function recordUpNext(progress: ProgressResponse): RecordUpNext {
 
 /**
  * Walks the bundle, not the ids, so the order is the reader's own and an id with no page drops out: it
- * could never be answered again, so it would never leave. A decision question has no answer to match.
+ * could never be answered again, so it would never leave. A decision question has no answer to match, and
+ * neither has a scenario chips cannot judge, which may still hold a miss from before it said so.
  */
 export function recordAnotherLook(progress: ProgressResponse): RecordAnotherLook {
   const unmatched = progress.worthAnotherLook ?? { quizQuestions: [], scenarios: [] };
@@ -85,7 +86,9 @@ export function recordAnotherLook(progress: ProgressResponse): RecordAnotherLook
       ];
     });
   });
-  const spots = inLevelOrder(scenarios()).filter((scenario) => unmatched.scenarios.includes(scenario.id));
+  const spots = inLevelOrder(scenarios()).filter(
+    ({ id, beyondTheCount }) => beyondTheCount === undefined && unmatched.scenarios.includes(id),
+  );
   return {
     quizQuestions: questions.slice(0, LOOK_AGAIN_SHOWN),
     scenarios: spots.slice(0, LOOK_AGAIN_SHOWN).map(scenarioEntry),

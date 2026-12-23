@@ -28,6 +28,7 @@ import {
 } from '@/lib/record-links.ts';
 import { readerCallOptions } from '@/lib/server-session.ts';
 import { AccountDeletion } from './DeleteAccount.tsx';
+import { FreshOnReturn } from './FreshOnReturn.tsx';
 import { GuestRecordReach } from './GuestRecordReach.tsx';
 import { WorthAnotherLook } from './WorthAnotherLook.tsx';
 import '../../styles/page.css';
@@ -126,6 +127,7 @@ export default async function RecordPage(): Promise<ReactElement> {
 
   return (
     <div className="prl-container prl-record">
+      <FreshOnReturn renderId={crypto.randomUUID()} />
       <header className="prl-page-head">
         <p className="prl-label">Your record</p>
         <h1 className="prl-page-head__title prl-display-2">What you have actually done</h1>

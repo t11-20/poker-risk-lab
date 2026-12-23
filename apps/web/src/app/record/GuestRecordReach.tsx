@@ -9,9 +9,8 @@ import type { ReactElement } from 'react';
 export function GuestRecordReach(): ReactElement {
   return (
     <p className="prl-record__reach">
-      A guest record is tied to this browser. You can come back to it for up to 60 days after it starts. That
-      can end sooner: after 14 days at the earliest, or at once if this site’s cookies are cleared.{' '}
-      <Link href="/privacy">How long things are kept</Link>
+      A guest record is tied to this browser. It can end 14 days after it starts, and it always ends by day
+      60. Clearing this site’s cookies ends it at once. <Link href="/privacy">How long things are kept</Link>
     </p>
   );
 }
