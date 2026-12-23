@@ -1962,7 +1962,7 @@ function buildSuggestion(
     }
     if (confidence !== 'low' || overtaker === undefined) return ahead;
     return (
-      `${ahead} At the ${overtaker.end} end of ±${intervalPoints.toFixed(2)} points, ` +
+      `${ahead} At the ${overtaker.end} end of your share, ±${intervalPoints.toFixed(2)} points, ` +
       `${nameOfRival(overtaker)} is ahead by ${overtaker.ahead.toFixed(1)} units.`
     );
   };

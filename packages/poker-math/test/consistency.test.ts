@@ -61,6 +61,7 @@ function reportWith(candidates: readonly ActionCandidate[]): CoachReport {
     suggestion: {
       action: 'call',
       confidence: 'moderate',
+      plain: 'fixed for this test',
       reason: 'fixed for this test',
       whatWouldChangeIt: ['nothing: this report is a fixture'],
     },

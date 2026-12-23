@@ -63,6 +63,6 @@ test('a call measured against a raise set aside on the fold rate says the raise 
   assert.equal(report.suggestion.action, 'call');
   assert.match(
     report.suggestion.reason,
-    /^Calling is ahead by 11\.6 units over raising to 50 \(if always called\)\. Raising to 50 looks better only on a guess/u,
+    /^Calling is ahead by 11\.6 units over raising to 50 \(if always called\)\. Raising to 50 beats calling only if they fold more than 8\.5% of the time\. The table guesses 35%\.$/u,
   );
 });

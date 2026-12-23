@@ -27,7 +27,8 @@ interface Budget {
 
 const BUDGETS: readonly Budget[] = [
   { field: 'potOdds.summary', text: (report) => [report.potOdds.summary ?? ''], total: 51 },
-  { field: 'suggestion.reason', text: (report) => [report.suggestion.reason], total: 78, perSentence: 19 },
+  { field: 'suggestion.plain', text: (report) => [report.suggestion.plain], total: 26, perSentence: 25 },
+  { field: 'suggestion.reason', text: (report) => [report.suggestion.reason], total: 52, perSentence: 19 },
   { field: 'assumptions', text: (report) => report.assumptions, total: 86, perItem: 29 },
   {
     field: 'uncertainty.summary and limitations',
@@ -106,6 +107,7 @@ test('each field padded past its ceiling fails (control)', () => {
     },
     suggestion: {
       ...report.suggestion,
+      plain: `${report.suggestion.plain} ${padding}`,
       reason: `${report.suggestion.reason} ${padding}`,
       whatWouldChangeIt: last(report.suggestion.whatWouldChangeIt),
     },

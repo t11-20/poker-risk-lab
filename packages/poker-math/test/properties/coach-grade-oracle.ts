@@ -173,6 +173,22 @@ export interface Row {
   readonly allIn?: true;
 }
 
+/** Heads-up, one pot: a check or call against the share the callers leave, less the row they call. */
+export function sameHandsGapOf(ledger: Ledger, equity: number, reading: Row, row: Row): number | null {
+  const share = row.potShareIfCalled;
+  if (share === undefined) return null;
+  const final = ledger.winnablePot + ledger.toCall + 2 * (row.cost - ledger.toCall);
+  const byCallers = share * final - row.cost;
+  if (byCallers > equity * final - row.cost) return null;
+  const readingThere =
+    reading.action === 'fold'
+      ? 0
+      : reading.action === 'check'
+        ? share * ledger.winnablePot
+        : share * (ledger.winnablePot + reading.cost) - reading.cost;
+  return readingThere - byCallers;
+}
+
 export interface ExpectedVerdict {
   readonly pricing: 'priced' | 'action-not-priced' | 'sizing-not-priced';
   readonly chosen: Row | null;

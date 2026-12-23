@@ -24,7 +24,7 @@ function read(spot: CoachSpot, label: string): CoachSuggestion {
 /** Which reading it is and what it says: "guide raise", "price call (low, cautioned)". */
 function said(suggestion: CoachSuggestion): string {
   if (suggestion.basis === 'starting-guide') return `guide ${suggestion.action}`;
-  const cautioned = suggestion.reason.includes(CAUTION);
+  const cautioned = suggestion.whatWouldChangeIt.includes(CAUTION);
   return `price ${suggestion.action}${cautioned ? ` (${suggestion.confidence}, cautioned)` : ''}`;
 }
 

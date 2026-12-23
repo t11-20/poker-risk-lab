@@ -172,7 +172,16 @@ function problemWith(template: string, m: RegExpExecArray, facts: PlainFacts): s
       const half = report.equity.confidenceHalfWidthPoints ?? 0;
       if (!opensAs(m[1] ?? '', report)) return 'opens with another action';
       if (confidence !== 'low' || half <= 0) return 'nothing is sampled, or it is not low confidence';
-      return rowNamed(rows, m[2] ?? '') === undefined ? 'names no such row' : null;
+      const row = rowNamed(rows, m[2] ?? '');
+      if (row === undefined) return 'names no such row';
+      // One pot, and nothing whose value rests on who calls: each line is its share of that pot less its cost.
+      if (isSized(row) || isSized(best) || (call !== undefined && call.potShareIfCalled === undefined)) {
+        return null;
+      }
+      const at = (line: Row, share: number) =>
+        line.action === 'fold' ? 0 : share * (ledger.winnablePot + line.cost) - line.cost;
+      const ends = [-half, half].map((by) => Math.min(1, Math.max(0, report.equity.heroEquity + by / 100)));
+      return ends.some((share) => at(row, share) > at(best, share)) ? null : 'it is ahead at neither end';
     }
     case 'nothing to compare':
       if (!opensAs(m[1] ?? '', report)) return 'opens with another action';

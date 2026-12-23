@@ -42,6 +42,7 @@ import {
   rangedSpot,
   riverSpot,
   type ScenarioData,
+  sameHandsGapOf,
   seatsBehindSpot,
   seatZeroCollects,
   seeded,
@@ -238,22 +239,6 @@ const SPOTS: readonly SpotCase[] = [...FACING, ...CHECKED];
 const SPOT_LABEL = `seeds ${SPOT_SEED}..${SPOT_SEED + FACING_CASES - 1} and ${SPOT_SEED + 100_000}..${
   SPOT_SEED + 100_000 + CHECKED_CASES - 1
 }`;
-
-/** Heads-up, one pot: a check or call against the share the callers leave, less the row they call. */
-function sameHandsGapOf(ledger: Ledger, equity: number, reading: Row, row: Row): number | null {
-  const share = row.potShareIfCalled;
-  if (share === undefined) return null;
-  const final = ledger.winnablePot + ledger.toCall + 2 * (row.cost - ledger.toCall);
-  const byCallers = share * final - row.cost;
-  if (byCallers > equity * final - row.cost) return null;
-  const readingThere =
-    reading.action === 'fold'
-      ? 0
-      : reading.action === 'check'
-        ? share * ledger.winnablePot
-        : share * (ledger.winnablePot + reading.cost) - reading.cost;
-  return readingThere - byCallers;
-}
 
 function rangedCase(spot: RangedSpot, label: string): Priced {
   const ledger: Ledger = {
@@ -536,6 +521,7 @@ test(`P09: an EV tie names the smaller size in any row order — proved (exhaust
       action,
       sizeRange: { min, max },
       confidence: 'low' as const,
+      plain: '',
       reason: '',
       whatWouldChangeIt: [],
     };
@@ -1023,7 +1009,11 @@ test(`P09: no row is an action the engine did not offer — property-tested (${L
 function plainCases(): readonly Priced[] {
   const neverFolds = SPOTS.slice(0, 600).map(({ spot, label }) => {
     const { assumedFoldEquity: _rate, ...input } = spotInput(spot);
-    return spotCase(spot, `${label}, nobody folds`, buildCoachReport({ ...input, wholeRangeContinues: true }));
+    return spotCase(
+      spot,
+      `${label}, nobody folds`,
+      buildCoachReport({ ...input, wholeRangeContinues: true }),
+    );
   });
   const draws = Array.from({ length: DRAW_CASES }, (_, n) => {
     const spot = drawSpot(seeded(SPOT_SEED + 500_000 + n));

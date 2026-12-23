@@ -122,7 +122,7 @@ describe('the rule', () => {
 });
 
 describe('the words', () => {
-  const SPOT = { callTo: 90, raiseSizes: { min: 100, max: 200 } };
+  const SPOT = { callTo: 90, raiseSizes: { min: 100, max: 200 }, canWinAtOnce: true };
   const EVERY = BETS.flatMap((bet) => TABLES.map((table) => ({ ...table, bet })));
 
   it('never prints 0%, or figures that disagree with the action', () => {
@@ -131,13 +131,13 @@ describe('the words', () => {
       for (const { cards, label } of HANDS) {
         const guide = guideAt(cards, strong, others, bet);
         assert.ok(guide !== null);
-        const { action, reason } = guideSuggestion(guide, SPOT);
-        const [hand, played] = [...reason.matchAll(/the top ([\d.]+)%/gu)].map((match) => match[1] ?? '');
-        assert.ok(hand !== undefined && played !== undefined, reason);
-        assert.ok(Number(hand) >= 1, reason);
-        assert.equal(action === 'fold', Number(hand) > Number(played), `${label}: ${reason}`);
+        const { action, plain } = guideSuggestion(guide, SPOT);
+        const [hand, played] = [...plain.matchAll(/the top ([\d.]+)%/gu)].map((match) => match[1] ?? '');
+        assert.ok(hand !== undefined && played !== undefined, plain);
+        assert.ok(Number(hand) >= 1, plain);
+        assert.equal(action === 'fold', Number(hand) > Number(played), `${label}: ${plain}`);
         if (hand.includes('.')) decimals += 1;
-        assert.equal(hand.split('.')[1]?.length, played.split('.')[1]?.length, reason);
+        assert.equal(hand.split('.')[1]?.length, played.split('.')[1]?.length, plain);
       }
     }
     assert.ok(decimals > 0, 'some hand sits close enough to need decimals');
@@ -149,8 +149,14 @@ describe('the words', () => {
       for (const { cards } of HANDS) {
         const guide = guideAt(cards, strong, others, bet);
         assert.ok(guide !== null);
-        const { reason, whatWouldChangeIt } = guideSuggestion(guide, SPOT);
-        for (const text of [reason, ...whatWouldChangeIt, ...guideAssumptions(guide), GUIDE_PRICE_NOTE]) {
+        const { plain, reason, whatWouldChangeIt } = guideSuggestion(guide, SPOT);
+        for (const text of [
+          plain,
+          reason,
+          ...whatWouldChangeIt,
+          ...guideAssumptions(guide),
+          GUIDE_PRICE_NOTE,
+        ]) {
           assert.doesNotMatch(text, banned);
           for (const sentence of text.split(/(?<=\.)\s/u))
             assert.ok(sentence.split(/\s+/u).length <= 25, sentence);

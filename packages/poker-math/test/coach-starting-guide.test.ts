@@ -107,11 +107,13 @@ describe('what a guide reading carries', () => {
       sizeRange: { min: 23, max: 35 },
       confidence: 'low',
       basis: 'starting-guide',
-      reason:
+      plain:
         'Starting guide: raise. Your hand is in the top 2% of starting hands. With 5 players still in, the ' +
-        'guide plays the top 13%. This is a rule of thumb, not a calculation. It plays a hand that is more ' +
-        'likely than not the strongest among the players still in. The guide raises when it enters. A ' +
-        'raise can win the pot at once, and a call cannot.',
+        'guide plays the top 13%.',
+      reason:
+        'This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the ' +
+        'strongest among the players still in. The guide raises when it enters. A raise can win the pot at ' +
+        'once, and a call cannot.',
       whatWouldChangeIt: [
         'Fewer players still in means the guide plays more hands.',
         'The ranking is all-in strength against a random hand. It undervalues small pairs and suited ' +
@@ -136,8 +138,7 @@ describe('what a guide reading carries', () => {
   });
 
   it('says a fold, a call against a raise and a call among several raisers', () => {
-    const opening = (label: string, actions: readonly Action[]) =>
-      readHand(label, actions).suggestion.reason.split(' This is a rule of thumb')[0];
+    const opening = (label: string, actions: readonly Action[]) => readHand(label, actions).suggestion.plain;
     assert.equal(
       opening('T9s', []),
       'Starting guide: fold. Your hand is in the top 36% of starting hands. With 5 players still in, the ' +
@@ -226,9 +227,12 @@ describe('what a guide reading carries', () => {
     it('says why it calls, in the accepted words', () => {
       const { suggestion } = readHand('QJo', reraised(50));
       assert.equal(
+        suggestion.plain,
+        'Starting guide: call. Your hand is in the top 19%. Against a raise, the guide plays the top 32%.',
+      );
+      assert.equal(
         suggestion.reason,
-        'Starting guide: call. Your hand is in the top 19%. Against a raise, the guide plays the top 32%. ' +
-          'This is a rule of thumb, not a calculation. It assumes the player who raised holds one of the ' +
+        'This is a rule of thumb, not a calculation. It assumes the player who raised holds one of the ' +
           `strongest 32% of hands. That is few, because the bet is big. ${ENDS}`,
       );
       assert.deepEqual(suggestion.whatWouldChangeIt, [
@@ -254,9 +258,9 @@ describe('what a guide reading carries', () => {
     it('keeps every hand to short sentences, and calls with a wide range', () => {
       let calls = 0;
       for (const { label } of HANDS) {
-        const { action, reason } = readHand(label, reraised(50)).suggestion;
+        const { action, plain, reason } = readHand(label, reraised(50)).suggestion;
         calls += action === 'call' ? 1 : 0;
-        for (const sentence of reason.split(/(?<=[.!?])\s+/u)) {
+        for (const sentence of `${plain} ${reason}`.split(/(?<=[.!?])\s+/u)) {
           assert.ok(sentence.split(' ').length <= 19, `${label}: ${sentence}`);
         }
         assert.doesNotMatch(reason, /aces and kings against any bet/u, label);
