@@ -155,7 +155,7 @@ describe('selectionNotices', () => {
     assert.match(page, /selectionNotices\(selection, profileIds, nameOf, shown\.live\)/u);
     // Only a live answer from the API counts as live; the sample and an uncompared scenario are not.
     assert.match(page, /live: comparison\.source === 'api',/u);
-    assert.match(page, /unavailable: \{ text: SCENARIO_UNAVAILABLE_SENTENCES/u);
+    assert.match(page, /unavailable: SCENARIO_UNAVAILABLE_SENTENCES\[decided\.cause\]/u);
     assert.doesNotMatch(page, /\? selectionNotices\([^)]*\) : \[\]/u);
   });
 });

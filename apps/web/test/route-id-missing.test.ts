@@ -130,7 +130,7 @@ describe('a lesson id the content route would refuse is missing, with no fetch',
       assert.ok(loaded !== null);
       assert.equal(loaded.source, 'fixture');
       assert.equal(loaded.data.lesson.id, 'pot-odds');
-      assert.match(loaded.fallbackReason?.text ?? '', /not reachable/u);
+      assert.match(loaded.fallbackReason ?? '', /not reachable/u);
     });
     assert.equal(unavailable, 1);
   });
@@ -169,7 +169,7 @@ describe('a profile id the profile route would refuse is missing, with no fetch'
       assert.ok(loaded !== null);
       assert.equal(loaded.source, 'fixture');
       assert.equal(loaded.data.profileId, 'calling-station');
-      assert.match(loaded.fallbackReason?.text ?? '', /could not be reached/u);
+      assert.match(loaded.fallbackReason ?? '', /could not be reached/u);
     });
     assert.equal(unavailable, 1);
   });
@@ -215,12 +215,12 @@ describe('which screen a hand id gets', () => {
       {
         id: 'hand-0042',
         result: { ok: false as const, error: failure(401, 'session_expired') },
-        want: { state: 'sampled', review: FIXTURE, cause: 'signedOut', detail: '401 session_expired' },
+        want: { state: 'sampled', review: FIXTURE, cause: 'signedOut' },
       },
       {
         id: 'hand-0043',
         result: { ok: false as const, error: failure(503, 'service_unavailable') },
-        want: { state: 'unavailable', cause: 'unreachable', detail: '503 service_unavailable' },
+        want: { state: 'unavailable', cause: 'unreachable' },
       },
     ];
     for (const row of rows) {
@@ -243,9 +243,9 @@ describe('which screen a hand id gets', () => {
     const rows = [
       {
         id: 'hand-0042',
-        want: { state: 'sampled', review: FIXTURE, cause: 'busy', detail: '429 rate_limited' },
+        want: { state: 'sampled', review: FIXTURE, cause: 'busy' },
       },
-      { id: 'hand-0043', want: { state: 'unavailable', cause: 'busy', detail: '429 rate_limited' } },
+      { id: 'hand-0043', want: { state: 'unavailable', cause: 'busy' } },
     ];
     for (const row of rows) {
       const state = await decideReview(

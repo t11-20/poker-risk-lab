@@ -1,6 +1,6 @@
 /**
- * The "most likely" marker is matched with `===`, and `@prl/poker-ai` writes "raise to 1200" where
- * `@prl/ui`'s `formatChips` writes "1,200". So the marker must be taken from the distribution itself.
+ * The "most likely" marker is matched with `===`, and `@prl/poker-ai` and `@prl/ui` each format sizes. So the
+ * marker must be taken from the distribution itself, or a change to either marks no row.
  */
 
 import assert from 'node:assert/strict';
@@ -14,9 +14,9 @@ const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const COMPARISON = readFileSync(join(SRC, 'components', 'PostHandComparison.tsx'), 'utf8');
 const DISTRIBUTION = readFileSync(join(SRC, 'components', 'ActionDistribution.tsx'), 'utf8');
 
-/** Measured output. `@prl/ui` re-exports `.tsx`, and `@prl/poker-ai` is not a dependency of this app. */
-const FROM_POKER_AI = 'raise to 1200';
-const REBUILT_WITH_GROUPING = 'raise to 1,200';
+/** `@prl/ui` re-exports `.tsx`, and `@prl/poker-ai` is not a dependency of this app. */
+const FROM_POKER_AI = 'raise to 1,200';
+const REBUILT_ANOTHER_WAY = 'raise to 1200';
 
 describe('the marker is taken out of the distribution, never described a second time', () => {
   it('returns the highest-weighted entry’s own string', () => {
@@ -72,14 +72,12 @@ describe('the marker is taken out of the distribution, never described a second 
       { action: FROM_POKER_AI, probability: 0.62 },
       { action: 'call', probability: 0.38 },
     ];
-    assert.notEqual(REBUILT_WITH_GROUPING, FROM_POKER_AI);
+    assert.notEqual(REBUILT_ANOTHER_WAY, FROM_POKER_AI);
     assert.equal(
-      entries.filter((entry) => entry.action === REBUILT_WITH_GROUPING).length,
+      entries.filter((entry) => entry.action === REBUILT_ANOTHER_WAY).length,
       0,
-      'the two formatters agree on 1,200, so this defect was never real and this file proves nothing',
+      'the two spellings match, so this file proves nothing',
     );
-    // They agree below a thousand, which is why it went unnoticed.
-    assert.equal('raise to 520', 'raise to 520');
     assert.equal(
       entries.filter((entry) => entry.action === mostLikelyAction(entries)).length,
       1,

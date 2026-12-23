@@ -41,7 +41,6 @@ export type ScenarioComparisonState =
   | {
       readonly state: 'unavailable';
       readonly cause: ScenarioComparisonCause;
-      readonly detail: string;
     };
 
 /**
@@ -59,13 +58,12 @@ export async function decideScenarioComparison(
       return {
         state: 'unavailable',
         cause: 'unechoed',
-        detail: 'the comparison did not say which spot it priced',
       };
     }
     return { state: 'live', comparison: outcome.data, spot };
   }
   if (outcome.kind === 'busy' || outcome.kind === 'unreachable') {
-    return { state: 'unavailable', cause: outcome.kind, detail: outcome.detail };
+    return { state: 'unavailable', cause: outcome.kind };
   }
   if (isMissingResource(outcome.error)) return { state: 'missing' };
   throw outcome.error;
@@ -120,5 +118,11 @@ export function scenarioCaveats(scenario: Scenario): readonly string[] {
       : `The maths below assumes its own range for the opponent, not this scenario's (${range.label}), ` +
           `so its figures can differ from the Lab's.`,
   );
+  if (scenario.wholeRangeContinues === true) {
+    caveats.push(
+      'In this scenario the opponent never folds. In the maths below they can, so the bet and raise ' +
+        "figures here can differ from the Lab's.",
+    );
+  }
   return caveats;
 }

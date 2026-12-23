@@ -28,7 +28,7 @@ export interface ActionDistributionProps {
   readonly entries: readonly ActionShare[];
   /**
    * Must be one of `entries[].action`, taken from the list and never rebuilt, because it is matched
-   * with `===`. A rebuilt `raise to 1,200` never matched the entry's `raise to 1200`.
+   * with `===`, so a size formatted another way would mark no row.
    * Use `mostLikelyAction`.
    */
   readonly modalAction?: string;

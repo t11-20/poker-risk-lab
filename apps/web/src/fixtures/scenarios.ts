@@ -583,7 +583,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       whatWouldChangeIt: [
         'A wider opponent range would raise your equity and can flip a fold into a call.',
         'A narrower, stronger range does the opposite.',
-        'The gap to raising to 130 is only 15.0 units. That is under a big blind, so this is close to a tie.',
+        'The gap to raising to 130 is only 15.0 units. That is under a big blind, so the lead is small.',
       ],
     },
     stackContext: {
@@ -908,7 +908,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         'A wider opponent range would raise your equity and can flip a fold into a call.',
         'A narrower, stronger range does the opposite.',
         'The equity figure is sampled, ±0.48 points at 95% confidence. A close decision could sit either side of that.',
-        'The gap to calling is only 3.0 units. That is under a big blind, so this is close to a tie.',
+        'The gap to calling is only 3.0 units. That is close to a tie.',
       ],
     },
     stackContext: {
@@ -1382,7 +1382,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         'A wider opponent range would raise your equity and can flip a fold into a call.',
         'A narrower, stronger range does the opposite.',
         'The equity figure is sampled, ±0.47 points at 95% confidence. A close decision could sit either side of that.',
-        'The gap to raising to 100 (if always called) is only 4.3 units. That is under a big blind, so this is close to a tie.',
+        'The gap to raising to 100 (if always called) is only 4.3 units. That is close to a tie.',
       ],
     },
     stackContext: {

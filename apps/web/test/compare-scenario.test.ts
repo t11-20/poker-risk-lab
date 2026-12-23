@@ -116,8 +116,8 @@ describe('what the page shows for a named scenario', () => {
   });
 
   for (const [cause, outcome] of [
-    ['busy', { kind: 'busy', detail: 'slow down' }],
-    ['unreachable', { kind: 'unreachable', detail: 'connect ECONNREFUSED' }],
+    ['busy', { kind: 'busy' }],
+    ['unreachable', { kind: 'unreachable' }],
   ] as const) {
     it(`says the scenario could not be compared when the service is ${cause}, and shows no sample`, async () => {
       const decided = await decideScenarioComparison(REAL_ID, () =>
@@ -269,6 +269,23 @@ describe('what the comparison changes about a scenario', () => {
       if (range.kind === 'exact') exact += 1;
     }
     assert.ok(exact >= 1, 'no known-hand scenario was reached');
+  });
+
+  it('says the comparison lets the opponent fold, and only where the scenario says they never do', () => {
+    let never = 0;
+    let may = 0;
+    for (const scenario of scenarios()) {
+      const said = scenarioCaveats(scenario).filter((caveat) => /never folds/u.test(caveat));
+      const neverFolds = scenario.wholeRangeContinues === true;
+      // It names no direction: a hand that is ahead gains from being called, so folds cost it units.
+      const expected =
+        'In this scenario the opponent never folds. In the maths below they can, so the bet and raise ' +
+        "figures here can differ from the Lab's.";
+      assert.deepEqual(said, neverFolds ? [expected] : [], scenario.id);
+      if (neverFolds) never += 1;
+      else may += 1;
+    }
+    assert.ok(never >= 1 && may >= 1, `never ${never}, may ${may}: both must be reached`);
   });
 });
 

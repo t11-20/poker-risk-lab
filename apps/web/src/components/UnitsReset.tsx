@@ -43,7 +43,7 @@ export function UnitsReset({ table }: { readonly table?: TableReset }): ReactEle
         setReset({
           state: 'failed',
           // The CSRF token could not be fetched. The learner can act on "reload", not on "token".
-          message: 'Nothing changed. Reload the page and try again.',
+          message: 'Something went wrong. Reload the page and try again.',
         });
         return;
       }
@@ -54,7 +54,7 @@ export function UnitsReset({ table }: { readonly table?: TableReset }): ReactEle
       setReset(
         result.ok
           ? { state: 'done', units: result.data.units }
-          : { state: 'failed', message: `${result.error.message} Nothing was changed.` },
+          : { state: 'failed', message: result.error.message },
       );
     })();
   };

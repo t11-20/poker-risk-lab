@@ -155,9 +155,7 @@ export default async function RecordPage(): Promise<ReactElement> {
 
       {record.state === 'unavailable' ? (
         <Callout tone="warning" title="Your record could not be fetched">
-          {/* Its own paragraph, because a transport or status reason ends without a full stop. */}
-          <p>{record.reason}</p>
-          <p>Your counts are hidden until the record loads, because zeroes would be wrong.</p>
+          <p>Your counts are hidden, because zeroes would be wrong. Reload in a moment.</p>
         </Callout>
       ) : null}
 

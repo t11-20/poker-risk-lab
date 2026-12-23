@@ -116,7 +116,7 @@
     "assumptions": [
       "You can see the opponent's cards here. At the table you cannot. They are shown so you can check which five cards win.",
       "The board is complete, so no further card can change either hand.",
-      "You choose between calling and folding.",
+      "The question compares calling with folding.",
       "Rank the best five cards out of seven. Unused cards are simply discarded."
     ],
     "reasoning": "Name your hand before you judge it. The board shows an eight, a seven and a six. Your five and four extend that run downwards, so your best five cards are eight-seven-six-five-four, a straight.\n\nIt is easy to miss. The deuce and the ace came last and are no part of it. Both of your cards are small.\n\nThe opponent's aces pair the board ace, so they have three of a kind. That looks stronger than two low cards. A straight beats three of a kind outright, not just in part.\n\nThe order of those hands does not bend. You win the whole pot. The river is the last card, so nothing can change who wins.\n\nThe bet size does not change the winner. It only changes how much you collect. Calling follows, and folding throws away a pot you already own.\n\nThen carry the order with you. Read the board first. Then read your seven cards together, and only then compare.",
@@ -184,7 +184,7 @@
     "assumptions": [
       "You can see the opponent's cards here. At the table you cannot. They are shown so you can check the five-card comparison.",
       "The board is complete, so neither hand can change.",
-      "You choose between calling and folding.",
+      "The question compares calling with folding.",
       "Each player uses the best five cards from their two plus the board. Cards you do not use are discarded."
     ],
     "reasoning": "Both of you hold an ace, so both have a pair of aces. It is tempting to stop there and call. A poker hand is exactly five cards, and no more.\n\nYour five are the aces, the king, your nine, and the board's seven. They hold the same aces and king, with a jack where you hold a nine. That side card, the kicker, breaks the tie, and a jack beats a nine.\n\nYou hold no share of this pot at all. The hand feels strong, which is why a weak kicker costs so many chips. A losing hand cannot improve on a finished board.\n\nNo price makes this call profitable, so you fold. A different range can change that conclusion. Against worse aces, or missed draws, a call can be correct even though you lose to this holding.",

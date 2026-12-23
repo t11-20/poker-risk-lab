@@ -97,12 +97,7 @@ describe('/review/[handId] distinguishes missing hands from unavailable replays'
 
   it('has a screen that names what happened instead of denying the hand', () => {
     assert.match(page, /not the same\s*'?\s*\+?\s*'?\s*as the hand not existing/u);
-    assert.match(
-      page,
-      /What happened/u,
-      'The transport failure is shown. "Could not reach the API at …: the operation was aborted due to ' +
-        'timeout" is the difference between a reader retrying and a reader concluding their history is gone.',
-    );
+    assert.match(page, /It is safe to try again\./u);
   });
 
   it('tells a signed-out reader that, rather than that the hand is missing', () => {

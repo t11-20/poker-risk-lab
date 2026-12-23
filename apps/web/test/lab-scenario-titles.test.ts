@@ -22,15 +22,13 @@ describe('a scenario page is titled after its scenario', () => {
       // The service could not be asked. The page keeps the catalogue's own name and question.
       const page = await scenarioPageFor(scenario.id, () => ({
         state: 'unavailable',
-        detail: 'down',
         cause: 'unreachable',
       }));
       named += 1;
       const titled =
         page.body === 'unavailable' &&
         page.metadata.title === scenario.title &&
-        page.metadata.description === scenario.question &&
-        page.detail === 'down';
+        page.metadata.description === scenario.question;
       if (!titled) untitled.push(`${scenario.id}: "${page.metadata.title}"`);
     }
     assert.ok(named >= 36, `only ${named} scenario(s) reached the rule; a sweep of nothing is not a pass`);

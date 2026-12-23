@@ -230,16 +230,14 @@ describe('scenarioPageFor', () => {
       if (named !== null) assert.notEqual(shown.title, named.title, scenario.id);
       for (const state of STATES) {
         const response = { scenario: { title: shown.title, question: shown.question } };
-        const detail = `down:${scenario.id}`;
         let calls = 0;
         const result = await scenarioPageFor(scenario.id, (asked) => {
           calls += 1;
           assert.equal(asked, scenario.id, `${kind} ${state}`);
           if (state === 'live') return { state: 'live' as const, response };
-          if (state === 'sampled')
-            return { state: 'sampled' as const, response, detail, cause: 'busy' as const };
+          if (state === 'sampled') return { state: 'sampled' as const, response, cause: 'busy' as const };
           if (state === 'missing') return { state: 'missing' as const };
-          return { state: 'unavailable' as const, detail, cause: 'busy' as const };
+          return { state: 'unavailable' as const, cause: 'busy' as const };
         });
         const expected = learnerDecision(CELL[kind][state], shown, named);
         const label = `${kind} ${state} ${JSON.stringify(scenario.id)}`;
@@ -259,7 +257,6 @@ describe('scenarioPageFor', () => {
         if (expected.body === 'unavailable') {
           assert.equal(result.body, 'unavailable', label);
           if (result.body !== 'unavailable') throw new Error(label);
-          assert.equal(result.detail, detail, label);
           assert.equal(result.cause, 'busy', `${label}: the cause reaches the screen`);
         }
         cells += 1;
@@ -273,10 +270,10 @@ describe('scenarioPageFor', () => {
         calls += 1;
         if (state === 'live') return { state: 'live' as const, response };
         if (state === 'sampled') {
-          return { state: 'sampled' as const, response, detail: 'offline', cause: 'unreachable' as const };
+          return { state: 'sampled' as const, response, cause: 'unreachable' as const };
         }
         if (state === 'missing') return { state: 'missing' as const };
-        return { state: 'unavailable' as const, detail: 'offline', cause: 'unreachable' as const };
+        return { state: 'unavailable' as const, cause: 'unreachable' as const };
       });
       const label = `unknown ${state}`;
       assert.equal(calls, 0, `${label}: an id this build cannot name is not fetched`);

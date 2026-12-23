@@ -18,11 +18,10 @@ export type ReviewState<R> =
       readonly state: 'sampled';
       readonly review: R;
       readonly cause: ReviewFallbackCause;
-      readonly detail: string;
     }
   /** A 404, or an id the hand route will not look up. The only route to the not-found body. */
   | { readonly state: 'missing' }
-  | { readonly state: 'unavailable'; readonly cause: ReviewFallbackCause; readonly detail: string };
+  | { readonly state: 'unavailable'; readonly cause: ReviewFallbackCause };
 
 /**
  * Skip fetching ids the API refuses before looking up the hand. The router sends a 404 past the
@@ -41,23 +40,22 @@ export async function decideReview<R>(
   // The API also answers 404 for somebody else's hand. To this reader it does not exist.
   if (isMissingResource(error)) return { state: 'missing' };
   // The per-session limit on this expensive read said to wait, which a reload shortly will do.
-  if (isRateLimited(error)) return fallback(handId, 'busy', error, fixtureFor);
+  if (isRateLimited(error)) return fallback(handId, 'busy', fixtureFor);
   // Anything else is a defect, for the error boundary with its request id.
   if (!isSignedOut(error) && !isApiUnavailable(error)) throw error;
 
   const cause: ReviewFallbackCause = isSignedOut(error) ? 'signedOut' : 'unreachable';
-  return fallback(handId, cause, error, fixtureFor);
+  return fallback(handId, cause, fixtureFor);
 }
 
 function fallback<R>(
   handId: string,
   cause: ReviewFallbackCause,
-  error: ApiRequestError,
   fixtureFor: (id: string) => R | null,
 ): ReviewState<R> {
   const fixture = fixtureFor(handId);
-  if (fixture !== null) return { state: 'sampled', review: fixture, cause, detail: error.message };
-  return { state: 'unavailable', cause, detail: error.message };
+  if (fixture !== null) return { state: 'sampled', review: fixture, cause };
+  return { state: 'unavailable', cause };
 }
 
 /** Why the hand list shows its sample hands, or null when the failure is not one they stand in for. */

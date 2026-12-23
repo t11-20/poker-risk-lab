@@ -38,7 +38,6 @@ import {
   safeFetch,
   serverCsrfHandshake,
 } from './api.ts';
-import type { FallbackReason } from './fallback.ts';
 
 export type LegendDataSource = 'api' | 'fixture';
 
@@ -46,15 +45,15 @@ export type LegendDataSource = 'api' | 'fixture';
 export interface LegendData<T> {
   readonly data: T;
   readonly source: LegendDataSource;
-  readonly fallbackReason: FallbackReason | null;
+  readonly fallbackReason: string | null;
 }
 
 function live<T>(data: T): LegendData<T> {
   return { data, source: 'api', fallbackReason: null };
 }
 
-function sampled<T>(data: T, text: string, cause: string): LegendData<T> {
-  return { data, source: 'fixture', fallbackReason: { text, cause } };
+function sampled<T>(data: T, fallbackReason: string): LegendData<T> {
+  return { data, source: 'fixture', fallbackReason };
 }
 
 const PROFILES_FALLBACK =
@@ -77,7 +76,7 @@ export async function loadLegendProfiles(): Promise<LegendData<LegendProfilesRes
   if (result.ok) return live(result.data);
   const text = sampleText(result.error, PROFILES_FALLBACK, PROFILES_BUSY);
   if (text === null) throw result.error;
-  return sampled(LEGEND_PROFILES_FIXTURE, text, result.error.message);
+  return sampled(LEGEND_PROFILES_FIXTURE, text);
 }
 
 /** Null turns into a 404. */
@@ -115,7 +114,7 @@ export async function loadLearnFromProfile(
   // A busy service may have the profile, so it is not a not-found.
   if (fixture === null && isRateLimited(result.error)) throw result.error;
   if (fixture === null) return null;
-  return sampled(fixture, text, result.error.message);
+  return sampled(fixture, text);
 }
 
 const COMPARE_FALLBACK =
@@ -142,8 +141,8 @@ const COMPARE_TRIALS = MAX_COMPARE_TRIALS;
  */
 export type ComparisonOutcome =
   | { readonly kind: 'ok'; readonly data: CompareProfilesResponse }
-  | { readonly kind: 'busy'; readonly detail: string }
-  | { readonly kind: 'unreachable'; readonly detail: string }
+  | { readonly kind: 'busy' }
+  | { readonly kind: 'unreachable' }
   | { readonly kind: 'error'; readonly error: ApiRequestError };
 
 /**
@@ -159,11 +158,10 @@ export async function requestComparison(
   const request: CompareProfilesRequest = { ...spot, profileIds, difficulty, trials: COMPARE_TRIALS };
   const handshake = await serverCsrfHandshake();
   // A 429 on the handshake or the POST is the service being busy, not unreachable.
-  if (handshake.outcome === 'rate_limited') return { kind: 'busy', detail: handshake.error.message };
+  if (handshake.outcome === 'rate_limited') return { kind: 'busy' };
   if (handshake.outcome !== 'ready') {
     return {
       kind: 'unreachable',
-      detail: 'the API did not issue a CSRF token, so the comparison could not be requested',
     };
   }
   const result = await safeFetch<CompareProfilesResponse>(() =>
@@ -174,9 +172,9 @@ export async function requestComparison(
   );
   if (result.ok) return { kind: 'ok', data: result.data };
   if (isRateLimited(result.error) || isShedding(result.error)) {
-    return { kind: 'busy', detail: result.error.message };
+    return { kind: 'busy' };
   }
-  if (isApiUnavailable(result.error)) return { kind: 'unreachable', detail: result.error.message };
+  if (isApiUnavailable(result.error)) return { kind: 'unreachable' };
   return { kind: 'error', error: result.error };
 }
 
@@ -196,8 +194,8 @@ export async function loadProfileComparison(input: {
 }): Promise<LegendData<CompareProfilesResponse>> {
   const outcome = await requestComparison({ situation: input.situation }, input.profileIds, input.difficulty);
   if (outcome.kind === 'ok') return live(outcome.data);
-  if (outcome.kind === 'busy') return sampled(COMPARE_FIXTURE, COMPARE_BUSY, outcome.detail);
-  if (outcome.kind === 'unreachable') return sampled(COMPARE_FIXTURE, COMPARE_FALLBACK, outcome.detail);
+  if (outcome.kind === 'busy') return sampled(COMPARE_FIXTURE, COMPARE_BUSY);
+  if (outcome.kind === 'unreachable') return sampled(COMPARE_FIXTURE, COMPARE_FALLBACK);
   throw outcome.error;
 }
 
@@ -213,7 +211,7 @@ const STATS_BUSY =
  */
 export type ProfileStatsData =
   | { readonly stats: ProfileStatsResponse; readonly unavailableReason: null }
-  | { readonly stats: null; readonly unavailableReason: FallbackReason };
+  | { readonly stats: null; readonly unavailableReason: string };
 
 export async function loadProfileStats(profileId: string): Promise<ProfileStatsData> {
   const result = await safeFetch<ProfileStatsResponse>(() =>
@@ -225,7 +223,7 @@ export async function loadProfileStats(profileId: string): Promise<ProfileStatsD
     ? STATS_FALLBACK
     : sampleText(result.error, STATS_FALLBACK, STATS_BUSY);
   if (text === null) throw result.error;
-  return { stats: null, unavailableReason: { text, cause: result.error.message } };
+  return { stats: null, unavailableReason: text };
 }
 
 /**
@@ -237,7 +235,7 @@ export type HandComparisonProblem =
   | { readonly kind: 'not-found' }
   | { readonly kind: 'not-comparable'; readonly reason: string }
   | { readonly kind: 'busy' }
-  | { readonly kind: 'unavailable'; readonly detail: string };
+  | { readonly kind: 'unavailable' };
 
 export type HandComparisonResult =
   | { readonly ok: true; readonly comparison: HandComparison }
@@ -289,7 +287,7 @@ export async function loadHandComparison(
     return { ok: false, problem: { kind: 'not-comparable', reason } };
   }
   if (isRateLimited(error)) return { ok: false, problem: { kind: 'busy' } };
-  return { ok: false, problem: { kind: 'unavailable', detail: error.message } };
+  return { ok: false, problem: { kind: 'unavailable' } };
 }
 
 /** Only for `/legends/hand-review/demo`. Never a fallback, because a reader could not tell. */

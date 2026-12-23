@@ -35,7 +35,7 @@ describe('a body that fails while it is being read', () => {
       if (result.ok) return;
       assert.equal(result.error.code, 'transport');
       assert.equal(isApiUnavailable(result.error), true);
-      assert.match(result.error.message, new RegExp(error.message));
+      assert.ok(!result.error.message.includes(error.message), 'the technical text reached the reader');
     });
   }
 });

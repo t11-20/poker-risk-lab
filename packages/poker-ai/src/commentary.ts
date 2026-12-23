@@ -36,6 +36,7 @@ import {
   type SeatView,
 } from '@prl/poker-engine';
 import { effectiveStackOf, readsFromStartingGuide } from '@prl/poker-math';
+import { grouped } from './format.ts';
 import { assertNoImpersonation, type ProfileDisclosure } from './labelling.ts';
 import {
   DIFFICULTY_SETTINGS,
@@ -212,7 +213,7 @@ export function publishCommentary(text: string, where: string, context: VoiceCon
 }
 
 function formatChips(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+  return grouped(Number.isInteger(value) ? String(value) : value.toFixed(1));
 }
 
 function formatTraitValue(value: number): string {
@@ -225,7 +226,7 @@ function formatPercent(fraction: number): string {
 
 function formatSignedUnits(value: number): string {
   const rounded = Math.abs(value) < 0.05 ? 0 : value;
-  return `${rounded >= 0 ? '+' : '-'}${Math.abs(rounded).toFixed(1)} units`;
+  return `${rounded >= 0 ? '+' : '-'}${grouped(Math.abs(rounded).toFixed(1))} units`;
 }
 
 function formatMultiplier(value: number): string {
@@ -987,7 +988,7 @@ export function outcomeVersusQualityNote(input: {
       `outcomeVersusQualityNote: evGivenUp must be finite, received ${quality.evGivenUp}`,
     );
   }
-  const shortfall = Math.abs(quality.evGivenUp).toFixed(1);
+  const shortfall = grouped(Math.abs(quality.evGivenUp).toFixed(1));
   const size = formatChips(Math.abs(chipResult));
 
   if (chipResult < 0 && quality.band === 'consistent-with-analysis') {

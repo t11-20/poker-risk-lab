@@ -13,7 +13,7 @@ import { ACCOUNT_DELETE_CONFIRMATION } from '@prl/contracts';
 import { Button, Callout, pluralise } from '@prl/ui';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactElement, useEffect, useId, useRef, useState } from 'react';
-import { deleteAccount, fetchSession } from '@/lib/api.ts';
+import { pressDelete } from '@/lib/account-deletion.ts';
 import { browserSpotStore, removeLibrary, type SpotRemoval } from '@/lib/spot-storage.ts';
 
 /**
@@ -32,15 +32,26 @@ interface Outcome {
   readonly roomMemberships: number;
   readonly handSeats: number;
   readonly roomsCreated: number;
-  readonly spots: SpotRemoval;
 }
 
 type DeleteState =
   | { readonly state: 'closed' }
   | { readonly state: 'confirming' }
   | { readonly state: 'working' }
-  | { readonly state: 'done'; readonly outcome: Outcome }
+  /** `outcome` is null when the press that deleted it lost its answer, and the counts with it. */
+  | { readonly state: 'done'; readonly outcome: Outcome | null; readonly spots: SpotRemoval }
   | { readonly state: 'failed'; readonly message: string };
+
+const UNSURE =
+  'Something went wrong, and this page cannot tell whether your account was deleted. Press the button ' +
+  'again to find out. If you see this again, wait a while first.';
+
+function spotsNote(spots: SpotRemoval): string {
+  return spots === 'removed'
+    ? 'The spots you saved in the Lab are gone from this browser too.'
+    : 'This browser would not let the page remove the spots you saved in the Lab, so any that ' +
+        'were here are still here, and you can delete them in the Lab.';
+}
 
 export interface AccountDeletionProps {
   /**
@@ -60,6 +71,7 @@ export function AccountDeletion({ deletable }: AccountDeletionProps): ReactEleme
   const fieldRef = useRef<HTMLInputElement>(null);
   const receiptRef = useRef<HTMLDivElement>(null);
   const shown = useRef(deletion.state);
+  const unsure = useRef(false);
 
   // Each step unmounts the control that was pressed, so focus is placed or it falls to the body and the
   // warning, the way back and the receipt are never announced.
@@ -80,36 +92,29 @@ export function AccountDeletion({ deletable }: AccountDeletionProps): ReactEleme
     if (!confirmed) return;
     setDeletion({ state: 'working' });
     void (async () => {
-      const session = await fetchSession();
-      const token = session.ok ? session.data.csrfToken : null;
-      if (token === null) {
-        setDeletion({
-          state: 'failed',
-          message:
-            'Something went wrong before anything was sent, so nothing was deleted and your account is ' +
-            'exactly as it was. Reload the page and try again.',
-        });
-        return;
-      }
-      const result = await deleteAccount(token);
-      if (!result.ok) {
-        setDeletion({ state: 'failed', message: `${result.error.message} Nothing was deleted.` });
+      const answer = await pressDelete(unsure.current);
+      unsure.current = answer.kind === 'unsure';
+      if (answer.kind === 'refused' || answer.kind === 'unsure') {
+        setDeletion({ state: 'failed', message: answer.kind === 'refused' ? answer.message : UNSURE });
         return;
       }
       // Only once the server has confirmed, so a refused deletion leaves the spots where they were.
       const spots = removeLibrary(browserSpotStore());
       setDeletion({
         state: 'done',
-        outcome: {
-          sessions: result.data.deleted.sessions,
-          lessonsCompleted: result.data.deleted.lessonsCompleted,
-          quizAttempts: result.data.deleted.quizAttempts,
-          scenarioAttempts: result.data.deleted.scenarioAttempts,
-          roomMemberships: result.data.deleted.roomMemberships,
-          handSeats: result.data.anonymised.handSeats,
-          roomsCreated: result.data.anonymised.roomsCreated,
-          spots,
-        },
+        outcome:
+          answer.kind === 'gone'
+            ? null
+            : {
+                sessions: answer.receipt.deleted.sessions,
+                lessonsCompleted: answer.receipt.deleted.lessonsCompleted,
+                quizAttempts: answer.receipt.deleted.quizAttempts,
+                scenarioAttempts: answer.receipt.deleted.scenarioAttempts,
+                roomMemberships: answer.receipt.deleted.roomMemberships,
+                handSeats: answer.receipt.anonymised.handSeats,
+                roomsCreated: answer.receipt.anonymised.roomsCreated,
+              },
+        spots,
       });
       /*
         Clears the deleted record from the server render. After the state is set, so the receipt is
@@ -128,28 +133,32 @@ export function AccountDeletion({ deletable }: AccountDeletionProps): ReactEleme
         /* The only place these counts can be read, since the account they describe is gone. */
         <div ref={receiptRef} tabIndex={-1}>
           <Callout tone="note" title="Your account has been deleted">
-            <p className="prl-prose">
-              {`Gone for good: ${pluralise(deletion.outcome.sessions, 'sign-in')}, ` +
-                `${pluralise(deletion.outcome.lessonsCompleted, 'lesson')} marked as read, ` +
-                `${pluralise(deletion.outcome.quizAttempts, 'quiz answer')}, ` +
-                `${pluralise(deletion.outcome.scenarioAttempts, 'scenario decision')} and ` +
-                `${pluralise(deletion.outcome.roomMemberships, 'seat')} at a table.`}
-            </p>
-            <p className="prl-prose">
-              {deletion.outcome.spots === 'removed'
-                ? 'The spots you saved in the Lab are gone from this browser too.'
-                : 'This browser would not let the page remove the spots you saved in the Lab, so any that ' +
-                  'were here are still here, and you can delete them in the Lab.'}
-            </p>
-            <p className="prl-prose">
-              {`Kept, with your name taken off them: ${pluralise(deletion.outcome.handSeats, 'seat')} in ` +
-                `hands that were played, and ${pluralise(deletion.outcome.roomsCreated, 'table')} you ` +
-                'created — now closed. Those hands belong to the other people who were in them as much as ' +
-                'to you, so they stay, with nothing in them pointing back at you.'}
-            </p>
+            {deletion.outcome === null ? (
+              <p className="prl-prose">
+                An earlier press went through, but its answer was lost, so there is no count of what was
+                removed.
+              </p>
+            ) : (
+              <p className="prl-prose">
+                {`Gone for good: ${pluralise(deletion.outcome.sessions, 'sign-in')}, ` +
+                  `${pluralise(deletion.outcome.lessonsCompleted, 'lesson')} marked as read, ` +
+                  `${pluralise(deletion.outcome.quizAttempts, 'quiz answer')}, ` +
+                  `${pluralise(deletion.outcome.scenarioAttempts, 'scenario decision')} and ` +
+                  `${pluralise(deletion.outcome.roomMemberships, 'seat')} at a table.`}
+              </p>
+            )}
+            <p className="prl-prose">{spotsNote(deletion.spots)}</p>
+            {deletion.outcome === null ? null : (
+              <p className="prl-prose">
+                {`Kept, with your name taken off them: ${pluralise(deletion.outcome.handSeats, 'seat')} in ` +
+                  `hands that were played, and ${pluralise(deletion.outcome.roomsCreated, 'table')} you ` +
+                  'created — now closed. Those hands belong to the other people who were in them as much as ' +
+                  'to you, so they stay, with nothing in them pointing back at you.'}
+              </p>
+            )}
             <p className="prl-prose">
               You are signed out. Nothing on this page refers to you any more, and opening a table again
-              starts a brand-new account with no connection to the old one.
+              starts a brand-new account.
             </p>
           </Callout>
         </div>

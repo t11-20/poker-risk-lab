@@ -355,7 +355,7 @@ describe('deleting an account removes the spots saved in this browser', () => {
       CONTROL,
       /import \{ browserSpotStore, removeLibrary, type SpotRemoval \} from '@\/lib\/spot-storage\.ts';/u,
     );
-    const refused = CONTROL.indexOf('if (!result.ok) {');
+    const refused = CONTROL.indexOf("if (answer.kind === 'refused' || answer.kind === 'unsure') {");
     const removed = CONTROL.indexOf('removeLibrary(browserSpotStore())');
     const done = CONTROL.indexOf("state: 'done',");
     assert.ok(refused > 0 && done > 0, 'the ordering check read nothing');
@@ -372,7 +372,7 @@ describe('deleting an account removes the spots saved in this browser', () => {
     const receipt = CONTROL_PROSE.slice(0, CONTROL_PROSE.indexOf('<form'));
     assert.match(
       receipt,
-      /deletion\.outcome\.spots === 'removed' \? 'The spots you saved in the Lab are gone from this browser too\.'/u,
+      /spots === 'removed' \? 'The spots you saved in the Lab are gone from this browser too\.'/u,
     );
     assert.match(
       receipt,

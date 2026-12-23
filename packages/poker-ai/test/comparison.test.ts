@@ -158,6 +158,7 @@ function recordHand(options: {
   readonly userSeat: number;
   readonly seed: number;
   readonly profileId?: string;
+  readonly blinds?: Pick<TableConfig, 'smallBlind' | 'bigBlind'>;
 }): RecordedHand {
   const profile = requireProfile(options.profileId ?? 'patient-technician');
   const traits = expressTraits(profile, 'realistic');
@@ -165,7 +166,7 @@ function recordHand(options: {
     handId: 'hand-under-review',
     roomId: 'room-1',
     handNumber: 4,
-    config: table(),
+    config: { ...table(), ...options.blinds },
     buttonSeat: 0,
     seats: options.stacks.map((stack, index) => ({ seat: index, playerId: `p${index}`, stack })),
     random: createDeterministicRandomForTests(options.seed),
@@ -1093,4 +1094,81 @@ test('a per-seat profile override drives the reasoning for that seat', () => {
     if (overridden[driving.key] !== fallback[driving.key]) differed = true;
   }
   assert.ok(differed, 'the override should quote values the default profile would not have produced');
+});
+
+test('a decision for thousands of units groups every amount it prints', () => {
+  const analysis = coachReport({
+    candidates: [candidate('fold', 0), candidate('call', 1234.5), candidate('raise', 15_678.9, 24_000)],
+    pot: 30_000,
+    toCall: 6_000,
+  });
+  const behind = scoreDecisionQuality({ analysis, chosenAction: { type: 'call' }, bigBlind: 1_000 });
+  assert.match(
+    behind.note,
+    /^Calling was priced 14,444\.4 units \(14\.44 big blinds\) behind raising to 24,000,/,
+  );
+
+  const offTheButton = scoreDecisionQuality({
+    analysis,
+    chosenAction: { type: 'raise', to: 22_500 },
+    bigBlind: 1_000,
+  });
+  assert.match(offTheButton.note, /^Raising to 22,500 was priced level with raising to 24,000,/);
+  assert.match(offTheButton.note, /the figure for 24,000, the nearest to the 22,500 taken/);
+  for (const { note } of [behind, offTheButton]) assert.doesNotMatch(note, /\d{4}/, note);
+});
+
+/** Every string in the answer, so a new sentence is covered without a line here. */
+function stringsIn(value: unknown): readonly string[] {
+  if (typeof value === 'string') return [value];
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.values(value).flatMap(stringsIn);
+}
+
+test('a whole hand played for thousands groups every amount in every sentence', () => {
+  const hand = recordHand({
+    stacks: [90_000, 90_000, 90_000],
+    blinds: { smallBlind: 500, bigBlind: 1_000 },
+    userSeat: 1,
+    seed: 37,
+    script: [
+      { type: 'raise', to: 6_000 },
+      { type: 'call' },
+      { type: 'fold' },
+      { type: 'bet', to: 10_000 },
+      { type: 'call' },
+    ],
+  });
+  const comparison = buildHandComparison({
+    handId: 'hand-under-review',
+    handNumber: 4,
+    holeCards: hand.userCards,
+    board: hand.board,
+    decisions: hand.decisions,
+    userSeat: 1,
+    profile: PROFILE,
+    disclosure: DISCLOSURE,
+    chipResult: -16_000,
+    analyse: (decision) => {
+      const report = analyseWithGap(4_000.5)(decision);
+      const candidates = report.candidates.map((row) =>
+        row.action === 'fold' ? row : { ...row, ev: row.ev + 5_000 },
+      );
+      return { ...report, candidates };
+    },
+  });
+  const said = stringsIn(comparison);
+  for (const amount of [
+    /Betting 10,000 was priced 4,000\.5 units/,
+    /\+1,003\.5 units/,
+    /^[A-Z][a-z]+(?: to 18,000)?: \+5,004\.0 units\./,
+    /4,000\.5 units ahead of the action taken/,
+    /[Rr]ais(?:e|ing) to 18,000/,
+  ]) {
+    assert.ok(
+      said.some((text) => amount.test(text)),
+      `never said: ${String(amount)}`,
+    );
+  }
+  for (const text of said) assert.doesNotMatch(text, /\d{4}/, text);
 });

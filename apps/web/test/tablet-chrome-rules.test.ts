@@ -152,10 +152,10 @@ describe('a scenario that could not load', () => {
 
   it('lists its facts as label-over-value pairs, not labels run into their values', () => {
     assert.match(page, /<dl className="prl-unavailable-facts">/u);
-    for (const label of ['The question it asks', 'Scenario', 'What happened']) {
+    for (const label of ['The question it asks', 'Scenario']) {
       assert.match(page, new RegExp(`<dt className="prl-label">${label}</dt>\\s*<dd`, 'u'));
     }
-    assert.doesNotMatch(page, /<span className="prl-label">(?:The question it asks|Scenario|What happened)/u);
+    assert.doesNotMatch(page, /<span className="prl-label">(?:The question it asks|Scenario)/u);
   });
 
   it('spaces the pairs apart', () => {
@@ -165,9 +165,7 @@ describe('a scenario that could not load', () => {
   it('is the same list on a hand replay that could not load', () => {
     const replay = read('../src/app/review/[handId]/page.tsx');
     assert.match(replay, /<dl className="prl-unavailable-facts">/u);
-    for (const label of ['Hand', 'What happened']) {
-      assert.match(replay, new RegExp(`<dt className="prl-label">${label}</dt>\\s*<dd`, 'u'));
-    }
-    assert.doesNotMatch(replay, /<span className="prl-label">(?:Hand|What happened)</u);
+    assert.match(replay, /<dt className="prl-label">Hand<\/dt>\s*<dd/u);
+    assert.doesNotMatch(replay, /<span className="prl-label">Hand</u);
   });
 });

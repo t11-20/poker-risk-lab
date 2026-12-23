@@ -28,6 +28,7 @@ import {
   type PolicyDecisionSummary,
   publishCommentary,
 } from './commentary.ts';
+import { grouped } from './format.ts';
 import type { ProfileDisclosure } from './labelling.ts';
 import type { StrategyProfile } from './profiles.ts';
 
@@ -78,13 +79,13 @@ export function bandForShortfall(shortfallInBigBlinds: number): DecisionQuality[
 }
 
 function formatUnits(value: number): string {
-  return value.toFixed(1);
+  return grouped(value.toFixed(1));
 }
 
 /** With an explicit sign, because "3.0 units" and "-3.0 units" mean opposite things. */
 function formatSignedUnits(value: number): string {
   const rounded = Math.abs(value) < 0.05 ? 0 : value;
-  return `${rounded >= 0 ? '+' : '-'}${Math.abs(rounded).toFixed(1)}`;
+  return `${rounded >= 0 ? '+' : '-'}${formatUnits(Math.abs(rounded))}`;
 }
 
 function bandNote(input: {
@@ -150,9 +151,9 @@ function bandSentence(
 function nameAction(type: ActionCandidate['action'], to: number | null): string {
   switch (type) {
     case 'bet':
-      return `betting ${to ?? 0}`;
+      return `betting ${grouped(String(to ?? 0))}`;
     case 'raise':
-      return `raising to ${to ?? 0}`;
+      return `raising to ${grouped(String(to ?? 0))}`;
     case 'call':
       return 'calling';
     case 'check':
@@ -214,7 +215,7 @@ export function scoreDecisionQuality(input: {
   const sizeNote =
     chosenTotal !== null && chosen.to !== undefined && chosen.to !== chosenTotal
       ? " The analysis priced only the sizing buttons' sizes, so the figure for " +
-        `${chosen.to}, the nearest to the ${chosenTotal} taken, stands in for it.`
+        `${grouped(String(chosen.to))}, the nearest to the ${grouped(String(chosenTotal))} taken, stands in for it.`
       : '';
   return {
     bestAvailableEv: benchmark.ev,
@@ -257,7 +258,7 @@ function buildAlternatives(
           ? 'The action taken was not priced here, so there is nothing to compare it against.'
           : Math.abs(gap) < 0.05
             ? 'Level with the action taken on these assumptions.'
-            : `${Math.abs(gap).toFixed(1)} units ${gap > 0 ? 'ahead of' : 'behind'} the action taken.`;
+            : `${formatUnits(Math.abs(gap))} units ${gap > 0 ? 'ahead of' : 'behind'} the action taken.`;
       const zeroPoint =
         candidate.action === 'fold' ? ' Folding is the zero point the other figures are measured from.' : '';
       return {

@@ -66,13 +66,11 @@ async function nextHrefAfter(id: string, state: 'live' | 'sampled'): Promise<str
 /** The catalogue names this scenario, and the analysis is what could not be loaded. */
 function ScenarioUnavailable({
   scenarioId,
-  detail,
   title,
   question,
   cause,
 }: {
   readonly scenarioId: string;
-  readonly detail: string;
   readonly title: string;
   readonly question: string;
   readonly cause: FallbackCause;
@@ -106,10 +104,6 @@ function ScenarioUnavailable({
             <code className="prl-mono">{scenarioId}</code>
           </dd>
         </div>
-        <div>
-          <dt className="prl-label">What happened</dt>
-          <dd className="prl-mono">{detail}</dd>
-        </div>
       </dl>
       <p className="prl-note">
         Nothing is shown in place of the analysis, because a figure from a different spot would mislead you.
@@ -136,7 +130,6 @@ export default async function ScenarioPage({
     return (
       <ScenarioUnavailable
         scenarioId={scenarioId}
-        detail={choice.detail}
         title={choice.metadata.title}
         question={choice.metadata.description}
         cause={choice.cause}

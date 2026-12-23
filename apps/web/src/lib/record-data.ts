@@ -51,7 +51,7 @@ export type RecordState =
   /** No session. The page says so and offers the way to get one, rather than showing zeroes. */
   | { readonly state: 'signedOut' }
   /** The service could not be reached. Zeroes here would be a lie about a real record. */
-  | { readonly state: 'unavailable'; readonly reason: string };
+  | { readonly state: 'unavailable' };
 
 /**
  * No fixture fallback, unlike every other read here, because a sample record would be invented history
@@ -63,7 +63,7 @@ export async function loadRecord(options: Parameters<typeof apiGet>[1] = {}): Pr
   );
   if (result.ok) return { state: 'ready', progress: result.data };
   if (isSignedOut(result.error)) return { state: 'signedOut' };
-  if (isApiUnavailable(result.error)) return { state: 'unavailable', reason: result.error.message };
+  if (isApiUnavailable(result.error)) return { state: 'unavailable' };
   // A 404 or 500 is a defect, not a fact about the reader, so it is not folded into a state.
   throw result.error;
 }

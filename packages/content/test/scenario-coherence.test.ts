@@ -468,3 +468,15 @@ test("an exact range of a folded seat's cards is refused, since no live opponent
     "scenarios[0]: card Ts appears twice — in seat 5's hole cards and in the opponent range",
   ]);
 });
+
+test('a scenario that offers only a call or a fold has set raising aside', () => {
+  let offers = 0;
+  for (const scenario of content().scenarios) {
+    const twoWay =
+      /\b(?:between|only|either) (?:to )?(?:call|fold)(?:ing)? (?:and|or) (?:to )?(?:call|fold)(?:ing)?\b/iu;
+    if (!scenario.assumptions.some((line) => twoWay.test(line))) continue;
+    offers += 1;
+    assert.ok(scenario.actionsSetAside?.includes('raise'), `${scenario.id} is graded against a raise too`);
+  }
+  assert.ok(offers > 0, 'no scenario makes the offer');
+});

@@ -120,11 +120,10 @@ describe('a rate-limited comparison renders the bundled sample', () => {
         assert.equal(posts.length, 1, 'the comparison is requested once');
         assert.equal(loaded.source, 'fixture');
         assert.deepEqual(loaded.data, COMPARE_FIXTURE);
-        const text = loaded.fallbackReason?.text ?? '';
+        const text = loaded.fallbackReason ?? '';
         assert.match(text, /comparison service is busy/u);
         assert.match(text, /Reload in about a minute/u);
         assert.doesNotMatch(text, /could not be reached/u);
-        assert.equal(loaded.fallbackReason?.cause, BUSY_MESSAGE);
       },
     );
   });
@@ -141,11 +140,10 @@ describe('a rate-limited comparison renders the bundled sample', () => {
       );
       assert.equal(loaded.source, 'fixture');
       assert.deepEqual(loaded.data, COMPARE_FIXTURE);
-      const text = loaded.fallbackReason?.text ?? '';
+      const text = loaded.fallbackReason ?? '';
       assert.match(text, /comparison service is busy/u);
       assert.match(text, /Reload in about a minute/u);
       assert.doesNotMatch(text, /could not be reached/u);
-      assert.equal(loaded.fallbackReason?.cause, BUSY_MESSAGE);
     });
   });
 
@@ -155,13 +153,9 @@ describe('a rate-limited comparison renders the bundled sample', () => {
       assert.equal(calls.filter((call) => call.url.endsWith('/auth/session')).length, 1);
       assert.equal(calls.filter((call) => call.method === 'POST').length, 0);
       assert.equal(loaded.source, 'fixture');
-      const text = loaded.fallbackReason?.text ?? '';
+      const text = loaded.fallbackReason ?? '';
       assert.match(text, /could not be reached/u);
       assert.doesNotMatch(text, /busy/u);
-      assert.equal(
-        loaded.fallbackReason?.cause,
-        'the API did not issue a CSRF token, so the comparison could not be requested',
-      );
     });
   });
 
@@ -171,10 +165,9 @@ describe('a rate-limited comparison renders the bundled sample', () => {
       const loaded = await loadProfileComparison(INPUT);
       assert.equal(loaded.source, 'fixture');
       assert.deepEqual(loaded.data, COMPARE_FIXTURE);
-      const text = loaded.fallbackReason?.text ?? '';
+      const text = loaded.fallbackReason ?? '';
       assert.match(text, /busy/u);
       assert.doesNotMatch(text, /could not be reached/u);
-      assert.equal(loaded.fallbackReason?.cause, 'capped');
     });
   });
 
@@ -182,7 +175,7 @@ describe('a rate-limited comparison renders the bundled sample', () => {
     await withCompare({ status: 503, body: '<html>Service Unavailable</html>' }, async () => {
       const loaded = await loadProfileComparison(INPUT);
       assert.equal(loaded.source, 'fixture');
-      const text = loaded.fallbackReason?.text ?? '';
+      const text = loaded.fallbackReason ?? '';
       assert.match(text, /could not be reached/u);
       assert.doesNotMatch(text, /busy/u);
     });

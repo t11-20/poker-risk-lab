@@ -353,7 +353,7 @@
         "whatWouldChangeIt": [
           "No opponent range can make folding better than checking, which is free and keeps the hand. The range only changes whether betting beats checking.",
           "The equity figure is sampled, ±1.62 points at 95% confidence. A close decision could sit either side of that.",
-          "The gap to raising to 20 (if always called) is only 6.7 units. That is under a big blind, so this is close to a tie."
+          "The gap to raising to 20 (if always called) is only 6.7 units. That is under a big blind, so the lead is small."
         ]
       },
       "stackContext": {
@@ -770,7 +770,7 @@
           "A wider opponent range would raise your equity and can flip a fold into a call.",
           "A narrower, stronger range does the opposite.",
           "37 of the 39 cards that make you the favourite leave a way to lose or split. After each of them, a hand they can hold can still beat or tie you by the river.",
-          "The gap to raising to 30 (both against the hands that call it) is only 0.2 units. That is under a big blind, so this is close to a tie."
+          "The gap to raising to 30 (both against the hands that call it) is only 0.2 units. That is close to a tie."
         ]
       },
       "stackContext": {
@@ -1864,7 +1864,7 @@
         "reason": "Checking is ahead by 3.0 units over betting 10 (if always called). Betting 10 beats checking only if they fold more than 13.3% of the time. The table guesses 35%.",
         "whatWouldChangeIt": [
           "No opponent range can make folding better than checking, which is free and keeps the hand. The range only changes whether betting beats checking.",
-          "The gap to betting 10 (if always called) is only 3.0 units. That is under a big blind, so this is close to a tie."
+          "The gap to betting 10 (if always called) is only 3.0 units. That is under a big blind, so the lead is small."
         ]
       },
       "stackContext": {

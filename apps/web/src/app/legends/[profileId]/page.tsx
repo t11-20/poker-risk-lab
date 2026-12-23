@@ -25,7 +25,6 @@ import Link from 'next/link';
 import { cache, Fragment, type ReactElement } from 'react';
 import { NotFoundBody } from '@/app/not-found.tsx';
 import { ArchetypeName } from '@/components/ArchetypeName.tsx';
-import { FallbackText } from '@/components/FallbackText.tsx';
 import { LegendSigil } from '@/components/LegendSigil.tsx';
 import { ProfileDisclaimers } from '@/components/ProfileDisclaimers.tsx';
 import { ScrollRegion } from '@/components/ScrollRegion.tsx';
@@ -347,9 +346,7 @@ export default async function ProfilePage({
 
       {profiles.fallbackReason === null ? null : (
         <Callout tone="warning" title="This profile is bundled sample data">
-          <p>
-            <FallbackText reason={profiles.fallbackReason} />
-          </p>
+          <p>{profiles.fallbackReason}</p>
         </Callout>
       )}
 
@@ -451,9 +448,7 @@ export default async function ProfilePage({
       <section className="prl-legend-section">
         <h2>Its card against its play</h2>
         {stats.stats === null ? (
-          <p className="prl-prose">
-            <FallbackText reason={stats.unavailableReason} />
-          </p>
+          <p className="prl-prose">{stats.unavailableReason}</p>
         ) : (
           <>
             <ObservedTable
@@ -547,11 +542,7 @@ export default async function ProfilePage({
             widestNote={YOUR_PLAY_WIDEST_NOTE}
           />
         )}
-        {learn.fallbackReason === null ? null : (
-          <p className="prl-note">
-            <FallbackText reason={learn.fallbackReason} />
-          </p>
-        )}
+        {learn.fallbackReason === null ? null : <p className="prl-note">{learn.fallbackReason}</p>}
       </section>
 
       <section className="prl-legend-section">
