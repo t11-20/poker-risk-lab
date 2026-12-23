@@ -664,15 +664,15 @@ test(`what a decision says is what it did: the named action, its printed share, 
     const prefers = chosen.probability > Math.max(0, ...others);
     const said = (
       prefers
-        ? /^This model prefers to (fold|check|call|bet to (\d+)|raise to (\d+)) here, with (\d+\.\d)% of its weight on that action\./u
-        : /^This model's sampled action here was to (fold|check|call|bet to (\d+)|raise to (\d+)), with (\d+\.\d)% of its weight on it\. Another action carried (more|as much) weight\./u
+        ? /^This model prefers to (fold|check|call|bet to ([\d,]+)|raise to ([\d,]+)) here, with (\d+\.\d)% of its weight on that action\./u
+        : /^This model's sampled action here was to (fold|check|call|bet to ([\d,]+)|raise to ([\d,]+)), with (\d+\.\d)% of its weight on it\. Another action carried (more|as much) weight\./u
     ).exec(decision.modelPreference);
     assert.ok(said, `${label}: the headline does not name an action: ${decision.modelPreference}`);
     const action = said[1] ?? '';
     const named: Action = action.startsWith('bet')
-      ? { type: 'bet', to: Number(said[2]) }
+      ? { type: 'bet', to: Number(said[2]?.replaceAll(',', '')) }
       : action.startsWith('raise')
-        ? { type: 'raise', to: Number(said[3]) }
+        ? { type: 'raise', to: Number(said[3]?.replaceAll(',', '')) }
         : { type: action as 'fold' | 'check' | 'call' };
     assert.ok(
       sameAction(named, decision.action),

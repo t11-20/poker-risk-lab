@@ -277,7 +277,11 @@ describe('what the comparison changes about a scenario', () => {
     for (const scenario of scenarios()) {
       const said = scenarioCaveats(scenario).filter((caveat) => /never folds/u.test(caveat));
       const neverFolds = scenario.wholeRangeContinues === true;
-      assert.equal(said.length, neverFolds ? 1 : 0, scenario.id);
+      // It names no direction: a hand that is ahead gains from being called, so folds cost it units.
+      const expected =
+        'In this scenario the opponent never folds. In the maths below they can, so the bet and raise ' +
+        "figures here can differ from the Lab's.";
+      assert.deepEqual(said, neverFolds ? [expected] : [], scenario.id);
       if (neverFolds) never += 1;
       else may += 1;
     }

@@ -120,8 +120,8 @@ export function scenarioCaveats(scenario: Scenario): readonly string[] {
   );
   if (scenario.wholeRangeContinues === true) {
     caveats.push(
-      'In this scenario the opponent never folds. In the maths below they can, so a bet or raise may look ' +
-        'better here than in the Lab.',
+      'In this scenario the opponent never folds. In the maths below they can, so the bet and raise ' +
+        "figures here can differ from the Lab's.",
     );
   }
   return caveats;
