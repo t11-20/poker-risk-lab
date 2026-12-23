@@ -126,6 +126,122 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     ],
   },
   {
+    id: 'reading-the-board',
+    title: 'Reading the board',
+    summary:
+      'Find your best five cards, know what beats what, and spot the boards that make a strong hand weak.',
+    topic: 'hand-reading-and-outs',
+    difficulty: 'intro',
+    readingOrder: 3,
+    estimatedMinutes: 6,
+    prerequisites: ['hand-flow'],
+    blocks: [
+      {
+        kind: 'prose',
+        text: 'Your hand is the best five cards from your two plus the board: the five shared cards dealt face up. You may use both of yours, one or neither.',
+      },
+      { kind: 'heading', text: 'What beats what' },
+      { kind: 'handRankings' },
+      {
+        kind: 'prose',
+        text: 'In a straight the ace plays high (ten to ace) or low (ace to five), but a straight never wraps round.',
+      },
+      {
+        kind: 'prose',
+        text: 'Within a category the higher ranks win, and spare cards called kickers settle ties. Exactly equal hands split the pot, more often than you might expect, because players share five cards.',
+      },
+      { kind: 'heading', text: 'Read the board in three passes' },
+      { kind: 'prose', text: 'Read every board in this order.' },
+      {
+        kind: 'list',
+        ordered: true,
+        items: [
+          'The board alone. What do the five shared cards make by themselves?',
+          'The board plus any two cards. Is a straight, a flush or a full house possible, and what is the best hand anyone could hold?',
+          'Your cards. Do they beat the board on its own, and how close are you to the best possible hand?',
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'insight',
+        title: 'If your cards change nothing, you are playing the board',
+        text: 'Playing the board means your best hand is the five shared cards alone. Every opponent still in has at least that hand. At best you split the pot, and anyone whose own cards improve on the board beats you.',
+      },
+      {
+        kind: 'liveCalculation',
+        calculation: { kind: 'equity', heroCards: 'AcKd', board: 'Th9d8c7s6h', opponents: ['5c4d'] },
+        caption:
+          'This board is a ten-high straight by itself. Ask the app how ace-king does against five-four: neither hand adds anything.',
+      },
+      { kind: 'heading', text: 'The traps' },
+      {
+        kind: 'list',
+        items: [
+          'Five in a row on the board give everyone still in at least that straight. With four in a row, anyone with one card that fits has a straight.',
+          'With four of one suit on the board, anyone holding one more of that suit has a flush, and your pair hardly matters.',
+          'A paired board makes a full house possible, so a straight or flush is no longer the nuts: the best possible hand.',
+          'Your flush may not be the best flush. Only the highest card of the suit not on the board makes yours the best flush.',
+          "When you and your opponent share the board's hand, the kicker decides, and a weak kicker can lose a big pot.",
+          'A later card can make one of your cards useless. That is counterfeiting.',
+        ],
+      },
+      { kind: 'heading', text: 'Counterfeiting, concretely' },
+      {
+        kind: 'prose',
+        text: 'You hold an ace and a deuce. The flop is an ace, a seven and a deuce. You have two pair, aces and deuces, and you beat anyone whose only pair is aces.',
+      },
+      {
+        kind: 'prose',
+        text: 'Then a second seven comes on the turn. Now your best five cards are two aces, two sevens and a fifth card, and so are theirs.',
+      },
+      {
+        kind: 'prose',
+        text: "The board's sevens have replaced your deuces, so your deuce is now the lowest kicker there is. Any opponent with an ace and a higher kicker beats you. Your deuces were counterfeited.",
+      },
+      {
+        kind: 'liveCalculation',
+        calculation: { kind: 'equity', heroCards: 'Ac2d', board: 'As7h2s7cKs', opponents: ['AdJh'] },
+        caption:
+          'The same hand with a king on the river. Ask the app how it ends: the king is now the fifth card for both, so the pot is split.',
+      },
+      {
+        kind: 'callout',
+        tone: 'misconception',
+        title: '"I have two pair" is not a hand',
+        text: 'Two pair is a category. Ask which two pair, with which fifth card, and what beats it on this board.',
+      },
+      { kind: 'heading', text: 'The habit worth building' },
+      {
+        kind: 'prose',
+        text: "On every street, name the board's own best hand, the best hand anyone could hold, and yours.",
+      },
+      {
+        kind: 'scenarioLink',
+        scenarioId: 'fl-small-straight-beats-trips',
+        prompt: 'You hold a small straight, and they show three aces. Should you call?',
+      },
+    ],
+    keyTakeaways: [
+      'Your hand is the best five cards from your two and the board.',
+      "Read in three passes: the board's hand, the best possible hand, then yours.",
+      'Watch for a paired board, four in a row, four of a suit and counterfeiting.',
+    ],
+    quizId: 'quiz-reading-the-board',
+    glossaryTerms: [
+      'hand-ranking',
+      'kicker',
+      'nuts',
+      'counterfeit',
+      'playing-the-board',
+      'split-pot',
+      'board-texture',
+      'showdown',
+      'overcard',
+      'flop',
+      'trips',
+    ],
+  },
+  {
     id: 'counting-outs',
     title: 'Outs: clean, dirty and imaginary',
     summary:

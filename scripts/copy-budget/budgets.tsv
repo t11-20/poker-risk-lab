@@ -118,7 +118,7 @@ lesson/hand-flow	520	0
 lesson/position-basics	506	0
 lesson/pot-odds	715	0
 lesson/ranges-and-combos	748	1
-lesson/reading-the-board	663	0
+lesson/reading-the-board	682	0
 lesson/rule-of-2-and-4	595	0
 lesson/sample-size-and-risk-of-ruin	905	2
 lesson/stack-to-pot-ratio	693	0
@@ -262,7 +262,8 @@ page/packages/ui/src/components/CoachJumpBar.tsx	4	0
 page/packages/ui/src/components/CoachPanel.tsx	972	3
 page/packages/ui/src/components/EquityBar.tsx	4	0
 page/packages/ui/src/components/HandGlance.tsx	4	0
-page/packages/ui/src/components/HandRankings.tsx	8	0
+page/packages/ui/src/components/HandRankingList.tsx	5	0
+page/packages/ui/src/components/HandRankings.tsx	3	0
 page/packages/ui/src/components/Metric.tsx	2	0
 page/packages/ui/src/components/PlayingCard.tsx	4	0
 page/packages/ui/src/components/PokerTable.tsx	40	0
@@ -275,7 +276,6 @@ page/packages/ui/src/components/TurnTimer.tsx	4	0
 page/packages/ui/src/components/UncertaintyNote.tsx	98	0
 page/packages/ui/src/components/UnitsBadge.tsx	41	0
 page/packages/ui/src/format.ts	117	0
-page/packages/ui/src/hand-rankings.ts	73	0
 page/packages/ui/src/motion/reduced-motion.ts	2	0
 page/packages/ui/src/narrow-text.ts	2	0
 page/packages/ui/src/net-words.ts	4	0

@@ -21,6 +21,8 @@ export interface PlayingCardProps {
   /** Announced, not drawn. */
   readonly highlightLabel?: string;
   readonly size?: CardSize;
+  /** Fetched only near the screen, for a page that draws many cards below the fold. */
+  readonly lazy?: boolean;
   /** Layout only. Never used to restyle the card. */
   readonly className?: string;
 }
@@ -35,7 +37,7 @@ const SIZE_CLASS: Readonly<Record<CardSize, string>> = {
 export const CARD_DIR = '/cards/';
 export const CARD_BACK_FILE = 'back.svg';
 
-function CardImage({ file }: { readonly file: string }): ReactElement {
+function CardImage({ file, lazy }: { readonly file: string; readonly lazy: boolean }): ReactElement {
   return (
     <img
       className="prl-card__image"
@@ -46,6 +48,7 @@ function CardImage({ file }: { readonly file: string }): ReactElement {
       height={350}
       draggable={false}
       decoding="async"
+      loading={lazy ? 'lazy' : undefined}
     />
   );
 }
@@ -57,6 +60,7 @@ export function PlayingCard(props: PlayingCardProps): ReactElement {
     highlighted = false,
     highlightLabel = 'marked',
     size = 'md',
+    lazy = false,
     className,
   } = props;
   const described = describeCard(card);
@@ -76,7 +80,7 @@ export function PlayingCard(props: PlayingCardProps): ReactElement {
   if (faceDown) {
     return (
       <span className={classes} role="img" aria-label="face-down card">
-        <CardImage file={CARD_BACK_FILE} />
+        <CardImage file={CARD_BACK_FILE} lazy={lazy} />
       </span>
     );
   }
@@ -96,7 +100,7 @@ export function PlayingCard(props: PlayingCardProps): ReactElement {
 
   return (
     <span className={classes} role="img" aria-label={accessibleName}>
-      <CardImage file={described.file} />
+      <CardImage file={described.file} lazy={lazy} />
     </span>
   );
 }

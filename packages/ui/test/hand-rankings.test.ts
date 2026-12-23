@@ -2,14 +2,18 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { HAND_RANKINGS } from '@prl/contracts';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { categoryName, categoryOf, evaluate, parseCards } from '../../poker-engine/src/index.ts';
-import { HAND_RANKINGS } from '../src/hand-rankings.ts';
-import type { HandRankingsProps } from '../src/index.ts';
+import type { HandRankingListProps, HandRankingsProps } from '../src/index.ts';
 import { loadComponent } from './support/render-component.ts';
 
 const HandRankings = await loadComponent<HandRankingsProps>('components/HandRankings', 'HandRankings');
+const HandRankingList = await loadComponent<HandRankingListProps>(
+  'components/HandRankingList',
+  'HandRankingList',
+);
 
 describe('the hand ranking chart', () => {
   it('lists all nine kinds, strongest first, each with an example that scores as it says', () => {
@@ -47,5 +51,20 @@ describe('the hand ranking chart', () => {
     const closed = renderToStaticMarkup(createElement(HandRankings, {}));
     assert.match(closed, /What beats what/u);
     assert.doesNotMatch(closed, /<img/u);
+  });
+
+  it('draws five cards beside every hand where it stands open, hidden from a screen reader and fetched late', () => {
+    const html = renderToStaticMarkup(createElement(HandRankingList, {}));
+    assert.doesNotMatch(html, /<details|<summary/u);
+    const rows = html.split('<li').slice(1);
+    assert.equal(rows.length, 9);
+    for (const [index, row] of rows.entries()) {
+      const [spoken = '', drawn = ''] = row.split(
+        '<span class="prl-hand-rankings__cards" aria-hidden="true">',
+      );
+      assert.ok(spoken.includes(`<span>${HAND_RANKINGS[index]?.meaning}</span>`), row);
+      assert.equal(drawn.match(/<img[^>]* loading="lazy"/gu)?.length, 5, row);
+      assert.doesNotMatch(spoken, /<img|role="img"/u);
+    }
   });
 });

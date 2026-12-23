@@ -3,6 +3,7 @@
 glossary/clean-out	49	0	A clean out loses at most 1 time in 10, and its bar counts a split as half
 lesson/all-ins-and-side-pots	725	0	Says layers the same players can win are one pot, as the engine pays them
 lesson/betting-actions	626	0	All-in leaves the action list; its rule moves into the opening prose
+lesson/reading-the-board	682	0	Three of a kind, two pair and one pair now say what they are, beside drawn cards
 page/apps/web/src/app/legends/[profileId]/page.tsx	738	0	The bet-size note says it covers bets and raises after the flop, as measured
 page/apps/web/src/app/play/LiveTable.tsx	550	0	Says why no hand is dealt once nobody else at the table has units
 page/apps/web/src/app/record/DeleteAccount.tsx	477	6	Says it cannot tell whether the account went when no answer came back

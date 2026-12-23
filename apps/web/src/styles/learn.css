@@ -459,6 +459,11 @@
   max-width: none;
 }
 
+/* The cards are what this lesson teaches, so they are the calculators' size, not the table chart's. */
+.prl-learn-lesson__blocks .prl-hand-rankings__cards {
+  flex-basis: calc(5 * var(--prl-space-11) + 4 * var(--prl-space-1));
+}
+
 /** More space above a heading than below it, and a hairline marks where the previous section ends. */
 .prl-learn-lesson__heading {
   display: grid;

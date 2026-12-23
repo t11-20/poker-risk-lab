@@ -148,10 +148,10 @@ describe('the counts the product prints about itself', () => {
   });
 
   it('the lesson fixture still says what the content package says (REGRESSION)', () => {
-    // Eight chosen to exercise every `LessonBlock` variant, and the one with the longest title word,
+    // Nine chosen to exercise every `LessonBlock` variant, and the one with the longest title word,
     // so the count is pinned instead of matched.
     const byId = new Map(bundle.lessons.map((lesson) => [lesson.id, lesson]));
-    assert.equal(LEARN_LESSONS.length, 9, 'the fixture no longer carries the nine lessons it documents');
+    assert.equal(LEARN_LESSONS.length, 10, 'the fixture no longer carries the ten lessons it documents');
     let compared = 0;
     for (const lesson of LEARN_LESSONS) {
       const real = byId.get(lesson.id);
@@ -201,7 +201,7 @@ describe('the counts the product prints about itself', () => {
 
   it('the quiz fixture still says what the content package says, answers included (REGRESSION)', () => {
     // A drifted `correctIndex` would mark a student wrong for a right answer on the offline path.
-    // A subset of eight; the lessons add the tournament one for its long title word.
+    // A subset of eight; the hand-ranking and tournament lessons are bundled for their layout alone.
     const byId = new Map(bundle.quizzes.map((quiz) => [quiz.id, quiz]));
     assert.equal(LEARN_QUIZZES.length, 8, 'the fixture no longer carries the eight quizzes it documents');
     let compared = 0;
