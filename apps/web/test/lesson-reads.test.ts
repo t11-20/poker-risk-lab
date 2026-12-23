@@ -90,6 +90,13 @@ describe('only a stored read goes on to the next lesson', () => {
     const component = read('components', 'LessonRead.tsx');
     assert.match(component, /document\.addEventListener\('click', note, true\)/u);
     assert.match(component, /window\.addEventListener\('popstate', note\)/u);
+    assert.match(component, /const WAYS_OUT = 'a\[href\], \.prl-tour__show';/u);
+    assert.match(component, /event\.target\.closest\(WAYS_OUT\)/u);
+    // The guide's button must keep the class this looks for.
+    assert.match(
+      read('components', 'GuidedTour.tsx'),
+      /<button className="prl-tour__show" onClick=\{\(\) => showMe\(entry\)\}/u,
+    );
     // Each press starts clean, or a link opened in a new tab earlier would stop every later press.
     assert.match(component, /posted\.current\.set\([^)]*\);\s*choseAnotherWay\.current = false;/u);
   });

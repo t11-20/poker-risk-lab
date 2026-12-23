@@ -31,6 +31,9 @@ interface Press {
   readonly lessonId: string;
 }
 
+/** The guide's "Show me" opens a page as a link does, from a button. */
+const WAYS_OUT = 'a[href], .prl-tour__show';
+
 /**
  * Set once the reader follows a link or goes Back. The lesson stays mounted until the page they chose is
  * ready, so its unmounting comes too late to tell.
@@ -39,7 +42,7 @@ function useChoseAnotherWay(): RefObject<boolean> {
   const chose = useRef(false);
   useEffect(() => {
     const note = (event: Event): void => {
-      if (event.type === 'popstate' || (event.target instanceof Element && event.target.closest('a[href]'))) {
+      if (event.type === 'popstate' || (event.target instanceof Element && event.target.closest(WAYS_OUT))) {
         chose.current = true;
       }
     };
