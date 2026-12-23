@@ -290,10 +290,11 @@ export interface Scenario {
    */
   readonly actionsSetAside?: readonly ('call' | 'bet' | 'raise')[];
   /**
-   * The fold rests on something chips do not count, named by `reason`, so the verdict does not judge it.
+   * The scenario folds for something chips do not count, named by `reason`, so the verdict judges neither
+   * the fold nor the call it is weighed against.
    * `reason` is printed at the end of a sentence, without its own full stop.
    */
-  readonly beyondTheCount?: { readonly actions: readonly ['fold']; readonly reason: string };
+  readonly beyondTheCount?: { readonly actions: readonly ['fold', 'call']; readonly reason: string };
   /** Assumptions the analysis depends on, shown next to every number. */
   readonly assumptions: readonly string[];
   /** The reasoning the learner should arrive at, in prose. */

@@ -408,7 +408,7 @@
       "label": "a wide small-blind shoving range at twelve big blinds"
     },
     "beyondTheCount": {
-      "actions": ["fold"],
+      "actions": ["fold", "call"],
       "reason": "what a finishing place is worth"
     },
     "assumptions": [

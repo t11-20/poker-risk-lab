@@ -74,7 +74,7 @@ describe('the chip says which verdict it is', () => {
       ['fl-same-cards-under-the-gun', 'call', undefined, NOT_THE_LINE],
       ['fl-same-cards-on-the-button', 'fold', undefined, NOT_THE_LINE],
       [SURVIVAL, 'fold', undefined, NOT_JUDGED],
-      [SURVIVAL, 'call', undefined, CONSISTENT],
+      [SURVIVAL, 'call', undefined, NOT_JUDGED],
     ] as const) {
       const { judgement, show } = choose(id, action, to);
       assert.equal(chip(show(PENDING)), words, `${id} ${action}`);
@@ -88,21 +88,23 @@ describe('the chip says which verdict it is', () => {
   });
 });
 
-describe('the survival fold', () => {
+describe('the survival choice', () => {
   const NOTE =
     'In chips, calling is ahead by 4,092.8 units. This scenario folds for something the app does not count: ' +
     'what a finishing place is worth.';
 
-  it('is told why it is not judged, whatever the server said', () => {
-    const { show } = choose(SURVIVAL, 'fold');
-    assert.deepEqual(notes(show(live(false))), [NOTE], 'recorded, and no claim that a verdict was kept');
-    for (const server of [PENDING, { state: 'unavailable' } as const, live(false, false)]) {
-      const [first, second, ...rest] = notes(show(server));
-      assert.equal(first, NOTE, server.state);
-      assert.match(second ?? '', /^(?:Checking your action|Your decision could not|Nothing was recorded)/u);
-      assert.deepEqual(rest, []);
-    }
-  });
+  for (const action of ['fold', 'call'] as const) {
+    it(`to ${action} is told why it is not judged, whatever the server said`, () => {
+      const { show } = choose(SURVIVAL, action);
+      assert.deepEqual(notes(show(live(false))), [NOTE], 'recorded, and no claim that a verdict was kept');
+      for (const server of [PENDING, { state: 'unavailable' } as const, live(false, false)]) {
+        const [first, second, ...rest] = notes(show(server));
+        assert.equal(first, NOTE, server.state);
+        assert.match(second ?? '', /^(?:Checking your action|Your decision could not|Nothing was recorded)/u);
+        assert.deepEqual(rest, []);
+      }
+    });
+  }
 
   it('is measured against nothing on the page', () => {
     const { judgement, report, action } = choose(SURVIVAL, 'fold');

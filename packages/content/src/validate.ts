@@ -1557,7 +1557,7 @@ function readActionsSetAside(
   return actions;
 }
 
-/** Only a fold, because the words shown for it say the scenario folds. */
+/** Both sides of the choice: what the chips cannot say about folding they cannot say about calling. */
 function readBeyondTheCount(
   problems: Problems,
   path: string,
@@ -1565,17 +1565,17 @@ function readBeyondTheCount(
 ): NonNullable<Scenario['beyondTheCount']> {
   if (!isRecord(raw)) {
     problems.add(path, `expected an object, got ${describe(raw)}`);
-    return { actions: ['fold'], reason: '' };
+    return { actions: ['fold', 'call'], reason: '' };
   }
   const actions = raw['actions'];
-  if (!Array.isArray(actions) || actions.length !== 1 || actions[0] !== 'fold') {
-    problems.add(`${path}.actions`, 'must be ["fold"]');
+  if (!Array.isArray(actions) || actions.join() !== 'fold,call') {
+    problems.add(`${path}.actions`, 'must be ["fold", "call"]');
   }
   const reason = requireString(problems, `${path}.reason`, raw['reason'], { max: 120 });
   if (reason !== reason.trim() || reason.endsWith('.')) {
     problems.add(`${path}.reason`, 'must be words with no space or full stop at either end');
   }
-  return { actions: ['fold'], reason };
+  return { actions: ['fold', 'call'], reason };
 }
 
 /** Seat count, seat numbers, exactly one hero with cards, and a button that is at the table. */

@@ -49,10 +49,13 @@ function said(id: string) {
 
 const VERB = '(?:Checking|Calling|Raising)';
 const UNITS = '[\\d,]+\\.\\d units?';
+// The panel shows the reading's figure, so a higher one under it says where to look.
+const POINTER = ' The analysis in full, below, says why its reading is not the highest figure.';
+const LOWER_READING = `(?:${POINTER.replaceAll('.', '\\.')})?`;
 const FORMS = {
-  ahead: new RegExp(`^${VERB} is worth ${UNITS} more than folding\\.$`, 'u'),
+  ahead: new RegExp(`^${VERB} is worth ${UNITS} more than folding\\.${LOWER_READING}$`, 'u'),
   close: new RegExp(
-    `^${VERB} and folding are within [\\d,.]+ units of each other\\. That is too close to call\\.$`,
+    `^${VERB} and folding are within [\\d,.]+ units of each other\\. That is too close to separate\\.${LOWER_READING}$`,
     'u',
   ),
   behind: new RegExp(`^${VERB} is worth ${UNITS} less than folding\\.$`, 'u'),
@@ -67,7 +70,7 @@ describe('the verdict says what it judged', () => {
       ['fl-same-cards-on-the-button/fold', 'Calling is worth 5.1 units more than folding.'],
       [
         'fl-same-cards-under-the-gun/raise 23',
-        'Raising and folding are within 2.5 units of each other. That is too close to call.',
+        'Raising and folding are within 2.5 units of each other. That is too close to separate.',
       ],
       [
         'fl-same-cards-under-the-gun/fold',
@@ -85,7 +88,7 @@ describe('the verdict says what it judged', () => {
     const close: Consistency = { ...judgement, close: true, benchmarkEv: 1.2, behindBenchmarkUnits: 1.2 };
     assert.equal(
       verdictRuleSentence(close, 'fold', report),
-      'The best other choice is only 1.2 units ahead of folding. That is too close to call.',
+      'The best other choice is only 1.2 units ahead of folding. That is too close to separate.',
     );
   });
 
@@ -113,6 +116,18 @@ describe('the verdict says what it judged', () => {
       seen[action === 'fold' && !consistent ? 'foldBehind' : form] += 1;
     }
     for (const [kind, count] of Object.entries(seen)) assert.ok(count > 0, `no ${kind} row was swept`);
+  });
+
+  it('points to the reason wherever a figure it names is above the reading beside it', () => {
+    const seen = { above: 0, not: 0 };
+    for (const { id, action, judgement, sentence } of SWEPT) {
+      if (sentence === null || judgement.reading === null) continue;
+      const named = action === 'fold' ? judgement.benchmarkEv : (judgement.chosenEv ?? 0);
+      const above = named - judgement.reading.ev >= 0.05;
+      assert.equal(sentence.endsWith(POINTER), above, `${id}: ${sentence}`);
+      seen[above ? 'above' : 'not'] += 1;
+    }
+    assert.deepEqual(seen.above, 12, JSON.stringify(seen));
   });
 
   it('says rows are left out only where a row counts on a fold', () => {
@@ -148,7 +163,7 @@ describe('the verdict says what it judged', () => {
   });
 });
 
-describe('a fold the chip count cannot judge', () => {
+describe('a choice the chip count cannot judge', () => {
   it('has a note in place of the sentence', () => {
     const { judgement, scenario, sentence } = said('rk-when-survival-outweighs-chip-ev/fold');
     assert.equal(sentence, null);
@@ -160,6 +175,6 @@ describe('a fold the chip count cannot judge', () => {
     const actions: ScenarioAction[] = SWEPT.filter((one) => one.judgement.pricing === 'beyond-the-count').map(
       (one) => one.action,
     );
-    assert.deepEqual(actions, ['fold'], 'one action in the whole bundle');
+    assert.deepEqual(actions, ['fold', 'call'], 'one scenario in the whole bundle');
   });
 });

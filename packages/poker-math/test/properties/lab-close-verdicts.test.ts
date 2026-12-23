@@ -103,15 +103,18 @@ it('leaves nine rows inside one big blind of the line as not the line', () => {
   ]);
 });
 
-it('does not judge the survival fold, and nothing else', () => {
+it('judges neither side of the survival choice, and leaves out nothing else', () => {
   const beyond = scenarios.flatMap(({ id, rows }) =>
     rows
       .filter(({ verdict }) => verdict.pricing === 'beyond-the-count')
       .map(({ label, verdict }) => {
         assert.equal(verdict.consistent, false, id);
-        // The words shown say another choice is ahead in chips, so one must be.
+        // The words shown name a choice that is ahead in chips, so one must be.
         return `${id}: ${label}, ${verdict.measuredBest?.action} ahead by ${verdict.measuredBestEv.toFixed(1)}`;
       }),
   );
-  assert.deepEqual(beyond, ['rk-when-survival-outweighs-chip-ev: fold 0.0, call ahead by 4092.8']);
+  assert.deepEqual(beyond, [
+    'rk-when-survival-outweighs-chip-ev: fold 0.0, call ahead by 4092.8',
+    'rk-when-survival-outweighs-chip-ev: call 4092.8, call ahead by 4092.8',
+  ]);
 });

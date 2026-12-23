@@ -317,9 +317,9 @@ test('actionsSetAside is a list of action names, each reported once', () => {
   ]);
 });
 
-test('beyondTheCount names a fold and says what it rests on', () => {
+test('beyondTheCount names both sides of the choice and says what the fold rests on', () => {
   const survival = scenarioNamed('rk-when-survival-outweighs-chip-ev');
-  const shipped = { actions: ['fold'], reason: 'what a finishing place is worth' };
+  const shipped = { actions: ['fold', 'call'], reason: 'what a finishing place is worth' };
   assert.deepEqual(survival['beyondTheCount'], shipped);
   const problems = (value: unknown) => {
     const scenario = { ...structuredClone(survival), beyondTheCount: value };
@@ -329,7 +329,7 @@ test('beyondTheCount names a fold and says what it rests on', () => {
   assert.deepEqual(problems({ ...shipped, reason: '' }), [
     'scenarios[0].beyondTheCount.reason: string is shorter than 1 characters',
   ]);
-  assert.deepEqual(problems({ actions: ['fold'] }), [
+  assert.deepEqual(problems({ actions: ['fold', 'call'] }), [
     'scenarios[0].beyondTheCount.reason: expected a string, got undefined',
   ]);
   for (const reason of [' ', 'what a place is worth.', ' what a place is worth']) {
@@ -337,9 +337,9 @@ test('beyondTheCount names a fold and says what it rests on', () => {
       'scenarios[0].beyondTheCount.reason: must be words with no space or full stop at either end',
     ]);
   }
-  for (const actions of [undefined, [], ['call'], ['fold', 'call'], 'fold']) {
+  for (const actions of [undefined, [], ['fold'], ['call', 'fold'], ['fold', 'call', 'raise'], 'fold,call']) {
     assert.deepEqual(problems({ ...shipped, actions }), [
-      'scenarios[0].beyondTheCount.actions: must be ["fold"]',
+      'scenarios[0].beyondTheCount.actions: must be ["fold", "call"]',
     ]);
   }
   assert.deepEqual(problems('fold'), ['scenarios[0].beyondTheCount: expected an object, got string "fold"']);

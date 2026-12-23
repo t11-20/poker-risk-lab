@@ -191,7 +191,7 @@ function serverNote(judgement: Consistency, server: ServerVerdict): string | nul
     return 'Your decision could not be sent, so nothing was recorded. Your browser worked out this verdict by the same rule.';
   }
   if (!server.recorded) return 'Nothing was recorded, because a guest session could not be started.';
-  if (judgement.pricing === 'priced') return 'This verdict is the one kept on your record.';
+  if (judgement.pricing === 'priced') return 'Your record keeps the action you chose.';
   // Its own note, which is always shown, says why there is no verdict.
   return judgement.pricing === 'beyond-the-count' ? null : unpricedNote(judgement);
 }

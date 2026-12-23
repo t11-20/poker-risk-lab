@@ -858,7 +858,7 @@ describe('POST /content/scenarios/:id/attempt', () => {
       assert.match(reasoning, /more than the 2\.5 chips \(a quarter of a big blind\) this spot treats/);
     });
 
-    it('does not judge a fold the scenario rests on something chips do not count', async () => {
+    it('judges neither side of a choice the scenario rests on something chips do not count', async () => {
       const id = 'rk-when-survival-outweighs-chip-ev';
       const { reasoning, analysis } = await attempt(id, { action: 'fold' });
       assert.ok(
@@ -873,8 +873,9 @@ describe('POST /content/scenarios/:id/attempt', () => {
       const fold = consistencyOf(analysis, 'fold', undefined, stored);
       assert.deepEqual([fold.judged, fold.consistent], [false, false]);
       assert.equal(matchedExpectedOf(fold), null, 'nothing is stored for it');
-      assert.equal(matchedExpectedOf(consistencyOf(analysis, 'call', undefined, stored)), true);
       const { beyondTheCount: _field, ...without } = stored;
+      assert.equal(matchedExpectedOf(consistencyOf(analysis, 'call', undefined, stored)), null);
+      assert.equal(matchedExpectedOf(consistencyOf(analysis, 'call', undefined, without)), true, 'control');
       const control = consistencyOf(analysis, 'fold', undefined, without);
       assert.equal(control.judged, true, 'control: without the field the fold is judged');
       assert.equal(matchedExpectedOf(control), false);
@@ -887,7 +888,7 @@ describe('POST /content/scenarios/:id/attempt', () => {
         const response = await get(app, '/api/v1/content/scenarios/rk-when-survival-outweighs-chip-ev');
         const sent = response.body['scenario'] as Record<string, unknown>;
         assert.deepEqual(sent['beyondTheCount'], {
-          actions: ['fold'],
+          actions: ['fold', 'call'],
           reason: 'what a finishing place is worth',
         });
       } finally {
@@ -971,7 +972,7 @@ describe('the signed-in paths', () => {
     if (configured) await closeDatabase(1_000);
   });
 
-  it('stores no verdict for a fold the chip count cannot judge', databaseTest, async () => {
+  it('stores no verdict for a choice the chip count cannot judge', databaseTest, async () => {
     database();
     const sql = getSql();
     const userId = newUserId();
@@ -979,18 +980,27 @@ describe('the signed-in paths', () => {
     const app = await contentApp({ userId });
     try {
       const csrf = await csrfPair(app);
-      const url = '/api/v1/content/scenarios/rk-when-survival-outweighs-chip-ev/attempt';
-      for (const action of ['fold', 'call']) {
-        const response = await post(app, url, { action }, csrf);
+      const survival = 'rk-when-survival-outweighs-chip-ev';
+      const judged = 'fl-gutshot-facing-turn-bet';
+      for (const [id, action] of [
+        [survival, 'fold'],
+        [survival, 'call'],
+        [judged, 'call'],
+      ] as const) {
+        const response = await post(app, `/api/v1/content/scenarios/${id}/attempt`, { action }, csrf);
         assert.equal(response.status, 200);
         assert.equal(response.body['recorded'], true);
       }
-      const rows = await sql<{ action: string; matched_expected: boolean | null }[]>`
-        select chosen_action ->> 'type' as action, matched_expected
+      const rows = await sql<{ attempt: string; matched_expected: boolean | null }[]>`
+        select scenario_id || ' ' || (chosen_action ->> 'type') as attempt, matched_expected
           from prl.scenario_attempts where user_id = ${userId}
       `;
-      const stored = Object.fromEntries(rows.map((row) => [row.action, row.matched_expected]));
-      assert.deepEqual(stored, { fold: null, call: true }, 'the call is the control: it is judged');
+      const stored = Object.fromEntries(rows.map((row) => [row.attempt, row.matched_expected]));
+      assert.deepEqual(stored, {
+        [`${survival} fold`]: null,
+        [`${survival} call`]: null,
+        [`${judged} call`]: false,
+      });
     } finally {
       await app.close();
       await sql`delete from prl.users where id = ${userId}`;

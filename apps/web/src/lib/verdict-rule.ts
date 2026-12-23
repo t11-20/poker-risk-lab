@@ -77,6 +77,14 @@ export function resultSentence(
   return `${name} was worth about ${amount(chosenEv)} ${direction} than folding.${share}`;
 }
 
+/** For a figure higher than the reading beside it, which would otherwise look like a mistake. */
+function aboveReading(judgement: Consistency, figure: number): string {
+  const { reading } = judgement;
+  return reading !== null && figure - reading.ev >= LEVEL
+    ? ' The analysis in full, below, says why its reading is not the highest figure.'
+    : '';
+}
+
 /** `null` for an action the verdict did not judge. States the comparison the verdict rests on. */
 export function verdictRuleSentence(
   judgement: Consistency,
@@ -85,7 +93,7 @@ export function verdictRuleSentence(
 ): string | null {
   const { behindBenchmarkUnits: behind, chosenEv, close } = judgement;
   if (behind === null || chosenEv === null) return null;
-  const tie = 'That is too close to call.';
+  const tie = 'That is too close to separate.';
 
   if (action === 'fold') {
     if (behind <= 0) {
@@ -95,12 +103,14 @@ export function verdictRuleSentence(
           : '';
       return `No other choice here is worth more than folding.${leftOut}`;
     }
+    const why = aboveReading(judgement, judgement.benchmarkEv);
     return close
-      ? `The best other choice is only ${amount(behind)} ahead of folding. ${tie}`
-      : `${capitalised(ACTION_NAME[judgement.benchmarkAction])} is worth ${amount(behind)} more than folding.`;
+      ? `The best other choice is only ${amount(behind)} ahead of folding. ${tie}${why}`
+      : `${capitalised(ACTION_NAME[judgement.benchmarkAction])} is worth ${amount(behind)} more than folding.${why}`;
   }
 
   const name = capitalised(ACTION_NAME[action]);
-  if (close) return `${name} and folding are within ${allowanceUnits(judgement)} of each other. ${tie}`;
-  return `${name} is worth ${amount(chosenEv)} ${chosenEv >= 0 ? 'more' : 'less'} than folding.`;
+  const why = aboveReading(judgement, chosenEv);
+  if (close) return `${name} and folding are within ${allowanceUnits(judgement)} of each other. ${tie}${why}`;
+  return `${name} is worth ${amount(chosenEv)} ${chosenEv >= 0 ? 'more' : 'less'} than folding.${why}`;
 }

@@ -95,7 +95,9 @@ export function judgeConsistency(
   const suggested = suggestedCandidate(report);
   // A reading the scenario sets aside is not offered beside the verdict, which leaves it out.
   const reading = suggested !== null && setAside?.includes(suggested.action) === true ? null : suggested;
-  const benchmarkEv = action === 'fold' ? verdict.measuredBestEv : 0;
+  // A choice that is not judged is shown beside what the chips favour, whichever side was picked.
+  const againstBest = action === 'fold' || verdict.pricing === 'beyond-the-count';
+  const benchmarkEv = againstBest ? verdict.measuredBestEv : 0;
   const judged = chosenEv !== null && verdict.pricing === 'priced';
 
   return {
