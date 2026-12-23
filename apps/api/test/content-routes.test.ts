@@ -881,6 +881,20 @@ describe('POST /content/scenarios/:id/attempt', () => {
       assert.match(control.reasoning, /^fold is not consistent/);
     });
 
+    it('sends the page what the fold rests on', async () => {
+      const app = await contentApp();
+      try {
+        const response = await get(app, '/api/v1/content/scenarios/rk-when-survival-outweighs-chip-ev');
+        const sent = response.body['scenario'] as Record<string, unknown>;
+        assert.deepEqual(sent['beyondTheCount'], {
+          actions: ['fold'],
+          reason: 'what a finishing place is worth',
+        });
+      } finally {
+        await app.close();
+      }
+    });
+
     describe('leaves out an action the scenario sets aside', () => {
       const id = 'fl-board-plays-itself-river';
 
