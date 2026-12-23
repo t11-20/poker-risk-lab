@@ -37,6 +37,29 @@ it('starts the play Coach jump links with Reading', () => {
   );
 });
 
+it('names the size button for the Coach’s amount from the bar’s own buttons, and none without a bar', () => {
+  const sizeOf = (button: string) => Number(/— ([\d,]+) units/u.exec(button)?.[1]?.replace(',', ''));
+  const page = (view: NonNullable<TableStageProps['view']>, to: number) => {
+    const suggestion = { ...FLOP_DECISION_REPORT.suggestion, sizeRange: { min: to, max: to } };
+    const report = { ...FLOP_DECISION_REPORT, suggestion };
+    return markup(createElement(TableStage, { status: 'ready', view, report }));
+  };
+  const buttons = findAll(markupTree(page(FLOP_DECISION_VIEW, 1)), (element) =>
+    hasClass(element, 'prl-preset'),
+  ).map(({ inner }) => ({ to: sizeOf(inner), inner }));
+  assert.ok(buttons.length >= 4, `${buttons.length} size buttons`);
+  for (const { to, inner } of buttons) {
+    const name = /The ([^<]*) button sets this size\./u.exec(page(FLOP_DECISION_VIEW, to))?.[1];
+    assert.ok(name !== undefined && inner.includes(`</span>${name}<span`), `${to}: ${name} for ${inner}`);
+    assert.doesNotMatch(page(FLOP_DECISION_VIEW, to + 1), /button sets this size/u, `${to + 1}`);
+    assert.doesNotMatch(
+      page({ ...FLOP_DECISION_VIEW, legalActions: [] }, to),
+      /button sets this size/u,
+      'not your turn',
+    );
+  }
+});
+
 interface ElementProps {
   readonly children?: ReactNode;
   readonly className?: string;

@@ -133,6 +133,23 @@ export function offeredPresets(context: SizingContext): readonly SizingPreset[] 
   );
 }
 
+/** Which size buttons give an amount in this range, in words, or null where none does. */
+export function sizeButtonsLine(
+  range: { readonly min: number; readonly max: number },
+  context: SizingContext,
+): string | null {
+  const names = offeredPresets(context)
+    .filter((preset) => {
+      const to = presetTotal(preset, context);
+      return to >= range.min && to <= range.max;
+    })
+    .map((preset) => preset.label);
+  const last = names.pop();
+  if (last === undefined) return null;
+  if (names.length > 0) return `The ${names.join(', ')} and ${last} buttons set sizes in this range.`;
+  return `The ${last} button sets ${range.min === range.max ? 'this size' : 'a size in this range'}.`;
+}
+
 /**
  * What an untouched sizer sends: half the pot where that is a legal size, else the minimum. A short
  * stack whose half pot is its whole stack or more starts at the minimum, so all in is never the default.
