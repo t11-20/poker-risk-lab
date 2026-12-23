@@ -3,6 +3,7 @@
  * actions in its own order and rows that disagree on order cannot be read down a column.
  */
 
+import type { LegendTraitKey, LegendTraits } from '@prl/contracts';
 import { byVerbOrder, mostLikelyAction, type WeightedActionShare } from './action-distribution.ts';
 
 export interface CompareSummaryEntry {
@@ -30,6 +31,78 @@ export function compareSummaryRows(entries: readonly CompareSummaryEntry[]): rea
       shares: byVerbOrder(entry.actionDistribution),
     };
   });
+}
+
+interface HabitWords {
+  readonly trait: LegendTraitKey;
+  readonly above: string;
+  readonly below: string;
+  /** Whether a setting above most styles' makes the action likelier. */
+  readonly raisesIt: boolean;
+}
+
+const AGGRESSION = {
+  trait: 'aggressionFrequency',
+  above: 'bet and raise more often than most styles',
+  below: 'bet and raise less often than most styles',
+} as const;
+
+const PREFLOP_RAISING = {
+  trait: 'pfrShareOfVpip',
+  above: 'raise more of the hands it plays than most styles',
+  below: 'raise fewer of the hands it plays than most styles',
+} as const;
+
+const AFTER_THE_FLOP: Readonly<Record<string, HabitWords>> = {
+  fold: {
+    trait: 'foldToPressure',
+    above: 'fold to a bet more easily than most styles',
+    below: 'fold to a bet less easily than most styles',
+    raisesIt: true,
+  },
+  check: { ...AGGRESSION, raisesIt: false },
+  call: { ...AGGRESSION, raisesIt: false },
+  bet: { ...AGGRESSION, raisesIt: true },
+  raise: { ...AGGRESSION, raisesIt: true },
+};
+
+const BEFORE_THE_FLOP: Readonly<Record<string, HabitWords>> = {
+  fold: {
+    trait: 'vpip',
+    above: 'play more hands than most styles',
+    below: 'play fewer hands than most styles',
+    raisesIt: false,
+  },
+  check: { ...PREFLOP_RAISING, raisesIt: false },
+  call: { ...PREFLOP_RAISING, raisesIt: false },
+  raise: { ...PREFLOP_RAISING, raisesIt: true },
+};
+
+export interface StyleHabit {
+  /** False when the setting makes this action less likely, so the page can say "yet". */
+  readonly fits: boolean;
+  readonly words: string;
+}
+
+/**
+ * How this style is set, against the others, on the one setting the policy scores this action by. A
+ * comparison of declared settings, never a cause. Null when it sits in the middle.
+ */
+export function styleHabit(
+  traits: LegendTraits,
+  others: readonly LegendTraits[],
+  action: string,
+  street: string,
+): StyleHabit | null {
+  const verb = action.trim().toLowerCase().split(' ')[0] ?? '';
+  const words = (street === 'preflop' ? BEFORE_THE_FLOP : AFTER_THE_FLOP)[verb];
+  if (words === undefined) return null;
+  const own = traits[words.trait];
+  const lower = others.filter((other) => other[words.trait] < own).length;
+  const higher = others.filter((other) => other[words.trait] > own).length;
+  if (lower * 2 > others.length) return { fits: words.raisesIt, words: words.above };
+  if (higher * 2 > others.length) return { fits: !words.raisesIt, words: words.below };
+  return null;
 }
 
 export type SampledLead =

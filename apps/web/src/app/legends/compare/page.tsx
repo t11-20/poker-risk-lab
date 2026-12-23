@@ -6,7 +6,12 @@
  * one once and each column points to it, as `/legends` does (ADR 0011).
  */
 
-import type { CompareProfilesResponse, LegendDifficulty, Scenario } from '@prl/contracts';
+import type {
+  CompareProfilesResponse,
+  LegendDifficulty,
+  LegendProfileCardDto,
+  Scenario,
+} from '@prl/contracts';
 import {
   Button,
   Callout,
@@ -15,6 +20,7 @@ import {
   CoachPanel,
   Formula,
   formatChips,
+  formatPercent,
   formatProbability,
   formatSpread,
   formatUnits,
@@ -34,16 +40,24 @@ import {
 } from '@/components/ActionDistribution.tsx';
 import { ArchetypeName } from '@/components/ArchetypeName.tsx';
 import { CompareChoiceLimit } from '@/components/CompareChoiceLimit.tsx';
+import { Detail } from '@/components/Detail.tsx';
 import { DifficultyPicker } from '@/components/DifficultyPicker.tsx';
 import { LegendSigil } from '@/components/LegendSigil.tsx';
 import { ProfileDisclaimers } from '@/components/ProfileDisclaimers.tsx';
+import type { WeightedActionShare } from '@/lib/action-distribution.ts';
 import {
   decideScenarioComparison,
   parseCompareTarget,
   SCENARIO_UNAVAILABLE_SENTENCES,
   scenarioCaveats,
 } from '@/lib/compare-scenario.ts';
-import { compareSummaryRows, type SampledLead, sampledLead } from '@/lib/compare-summary.ts';
+import {
+  compareSummaryRows,
+  type SampledLead,
+  type StyleHabit,
+  sampledLead,
+  styleHabit,
+} from '@/lib/compare-summary.ts';
 import { COMPARE_SCENARIO_PARAM } from '@/lib/lab-compare-link.ts';
 import {
   LEGENDS_BACK,
@@ -223,15 +237,9 @@ export default async function ComparePage({ searchParams }: ComparePageProps): P
         </p>
         <h1 className="prl-legend-head__title prl-display-2">One spot, several styles</h1>
         <p className="prl-legend-head__standfirst">
-          The same cards, the same pot and the same price, handed to each style in turn.
-          {shown.comparison === null
-            ? null
-            : ' The analysis below is the same for every column, so any difference is the style.'}
+          The same cards, pot and price, given to each style in turn.
         </p>
         <div className="prl-legend-head__meta">
-          {shown.comparison === null ? null : (
-            <Chip tone="accent">{`${formatChips(shown.comparison.trials)} trials per style`}</Chip>
-          )}
           <Chip>{`Setting: ${difficulty}`}</Chip>
         </div>
         <nav aria-label="Legends navigation" className="prl-legend-nav">
@@ -274,6 +282,7 @@ export default async function ComparePage({ searchParams }: ComparePageProps): P
         <ComparisonBody
           comparison={shown.comparison}
           difficulty={difficulty}
+          profiles={profiles.data.profiles}
           scenario={target.kind === 'scenario' ? target.scenario : null}
           spot={shown.spot}
           universalDisclaimer={profiles.data.universalDisclaimer}
@@ -335,21 +344,36 @@ export default async function ComparePage({ searchParams }: ComparePageProps): P
   );
 }
 
+type HabitOf = (
+  profileId: string,
+  action: string,
+  shares: readonly WeightedActionShare[],
+) => StyleHabit | null;
+
 function ComparisonBody({
   comparison,
   difficulty,
+  profiles,
   scenario,
   spot,
   universalDisclaimer,
 }: {
   readonly comparison: CompareProfilesResponse;
   readonly difficulty: LegendDifficulty;
+  readonly profiles: readonly LegendProfileCardDto[];
   readonly scenario: Scenario | null;
   readonly spot: CompareSituation;
   readonly universalDisclaimer: string;
 }): ReactElement {
   const { entries, trials, takeaway } = comparison;
   const halfWidth = worstCaseHalfWidthPoints(trials);
+  const habitOf: HabitOf = (profileId, action, shares) => {
+    const own = profiles.find((profile) => profile.id === profileId);
+    // A tie has no one action for a habit to explain.
+    if (own === undefined || sampledLead(shares, action, halfWidth).kind === 'tied') return null;
+    const others = profiles.filter((profile) => profile !== own).map((profile) => profile.traits);
+    return styleHabit(own.traits, others, action, spot.street);
+  };
   return (
     <>
       <section className="prl-legend-section">
@@ -389,25 +413,13 @@ function ComparisonBody({
           What each style does with it
         </h2>
         <p className="prl-prose">
-          {`Each column shows how often one style chose each action in ${formatChips(trials)} tries. These are tendencies, not rules: a column showing 46% on a raise is a style that raises here about half the time.`}
+          {`Each style played this spot ${formatChips(trials)} times. These are tendencies, not rules. Each share can be off by chance, usually by less than ±${formatSpread(halfWidth)}. Treat shares closer than that as the same.`}
         </p>
-        <p className="prl-prose">
-          {`Each share can be off by chance, usually by less than ±${formatSpread(halfWidth)}. Treat shares closer than that as the same.`}
-        </p>
-        <details className="prl-disclose">
-          <summary className="prl-disclose__summary">How the margin is worked out</summary>
-          <div className="prl-disclose__body">
-            <Formula
-              eyebrow="Sampling interval"
-              expression={`half-width = ${Z_95} x sqrt(p(1 - p) / ${formatChips(trials)}) <= ${formatSpread(halfWidth)}`}
-              explanation={`Every share below is measured over ${formatChips(trials)} trials, so it carries sampling error. At its widest — a share near 50% — the 95% interval is ${formatSpread(halfWidth)} either side. Two shares closer together than that are not two different answers.`}
-            />
-          </div>
-        </details>
         {/* `data-count` picks the container width at which every column fits one row (legends.css). */}
         <div className="prl-legend-compare" data-count={entries.length}>
           <CompareSummary
             entries={entries}
+            habitOf={habitOf}
             halfWidth={halfWidth}
             trials={trials}
             universalDisclaimer={universalDisclaimer}
@@ -432,46 +444,26 @@ function ComparisonBody({
                   </div>
                 </header>
 
-                <ActionDistribution
-                  entries={entry.actionDistribution}
-                  label={`Share of ${formatChips(trials)} sampled actions`}
-                  modalAction={entry.modalAction}
-                  modalLabel={leadTag(
-                    sampledLead(entry.actionDistribution, entry.modalAction, halfWidth),
-                    trials,
-                  )}
-                />
-
-                <div className="prl-stack prl-stack--tight">
-                  <span className="prl-label">Why this style leans that way</span>
-                  <p>{entry.reasoning.modelPreference}</p>
+                {/* One grid item: CSS hides it while the summary above shows the same shares. */}
+                <div className="prl-legend-column__result">
+                  <ActionDistribution
+                    entries={entry.actionDistribution.map(({ action, probability }) => ({
+                      action,
+                      probability,
+                    }))}
+                    label={`Share of ${formatChips(trials)} sampled actions`}
+                    modalAction={entry.modalAction}
+                    modalLabel={leadTag(
+                      sampledLead(entry.actionDistribution, entry.modalAction, halfWidth),
+                      trials,
+                    )}
+                  />
+                  <HabitSentence
+                    habit={habitOf(entry.profileId, entry.modalAction, entry.actionDistribution)}
+                  />
                 </div>
 
-                <div className="prl-stack prl-stack--tight">
-                  <span className="prl-label">The traits behind it</span>
-                  <dl className="prl-legend-contrast__list">
-                    {entry.reasoning.drivingTraits.map((trait) => (
-                      <Fragment key={trait.key}>
-                        <dt className="prl-legend-contrast__label">{trait.label}</dt>
-                        <dd className="prl-legend-contrast__delta">
-                          {formatChips(trait.value, { decimals: 2 })}
-                          <span className="prl-visually-hidden"> of 1</span>
-                        </dd>
-                      </Fragment>
-                    ))}
-                  </dl>
-                </div>
-
-                <div className="prl-stack prl-stack--tight">
-                  <span className="prl-label">What would change it</span>
-                  <ul className="prl-prose">
-                    {withKeys(entry.reasoning.whatChangedIt, `changed-${entry.profileId}`).map((note) => (
-                      <li key={note.key}>{note.value}</li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* One grid item, so the column still spans one subgrid row per child. */}
+                {/* One grid item, and above the detail, so opening one never moves the framing away. */}
                 <div className="prl-legend-column__framing">
                   <ProfileDisclaimers
                     className="prl-legend-disclaimers--full"
@@ -483,10 +475,57 @@ function ComparisonBody({
                     shownAbove={{ text: universalDisclaimer, href: `#${FRAMING_ID}` }}
                   />
                 </div>
+
+                <Detail
+                  summary={
+                    <>
+                      Why, and what would change it
+                      <span className="prl-visually-hidden">{`: ${entry.disclosure.archetypeName}`}</span>
+                    </>
+                  }
+                >
+                  <p>{entry.reasoning.modelPreference}</p>
+                  {entry.actionDistribution.map((share) =>
+                    share.medianSizeToPotFraction === null ? null : (
+                      <p key={share.action}>
+                        {`${capitalise(share.action)}: median size ${formatPercent(share.medianSizeToPotFraction, { decimals: 0 })} of the pot.`}
+                      </p>
+                    ),
+                  )}
+                  <div className="prl-stack prl-stack--tight">
+                    <span className="prl-label">The traits behind it</span>
+                    <dl className="prl-legend-contrast__list">
+                      {entry.reasoning.drivingTraits.map((trait) => (
+                        <Fragment key={trait.key}>
+                          <dt className="prl-legend-contrast__label">{trait.label}</dt>
+                          <dd className="prl-legend-contrast__delta">
+                            {formatChips(trait.value, { decimals: 2 })}
+                            <span className="prl-visually-hidden"> of 1</span>
+                          </dd>
+                        </Fragment>
+                      ))}
+                    </dl>
+                  </div>
+                  <div className="prl-stack prl-stack--tight">
+                    <span className="prl-label">What would change it</span>
+                    <ul className="prl-prose">
+                      {withKeys(entry.reasoning.whatChangedIt, `changed-${entry.profileId}`).map((note) => (
+                        <li key={note.key}>{note.value}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </Detail>
               </article>
             ))}
           </div>
         </div>
+        <Detail summary="How the margin is worked out">
+          <Formula
+            eyebrow="Sampling interval"
+            expression={`half-width = ${Z_95} x sqrt(p(1 - p) / ${formatChips(trials)}) <= ${formatSpread(halfWidth)}`}
+            explanation={`Every share above is measured over ${formatChips(trials)} trials, so it carries sampling error. At its widest — a share near 50% — the 95% interval is ${formatSpread(halfWidth)} either side. Two shares closer together than that are not two different answers.`}
+          />
+        </Detail>
       </section>
 
       <CoachPanel
@@ -506,14 +545,25 @@ function ComparisonBody({
   );
 }
 
+function HabitSentence({ habit }: { readonly habit: StyleHabit | null }): ReactElement | null {
+  if (habit === null) return null;
+  return (
+    <span className="prl-legend-habit">
+      {habit.fits ? `It is set to ${habit.words}.` : `Yet it is set to ${habit.words}.`}
+    </span>
+  );
+}
+
 /** Shown only while the columns wrap, when their bars are a screen or more apart (legends.css). */
 function CompareSummary({
   entries,
+  habitOf,
   halfWidth,
   trials,
   universalDisclaimer,
 }: {
   readonly entries: CompareProfilesResponse['entries'];
+  readonly habitOf: HabitOf;
   readonly halfWidth: number;
   readonly trials: number;
   readonly universalDisclaimer: string;
@@ -540,6 +590,11 @@ function CompareSummary({
                   ? 'No action reported'
                   : leadSummary(sampledLead(row.shares, row.mostLikely, halfWidth), row.mostLikely, trials)}
               </span>
+              <HabitSentence
+                habit={
+                  row.mostLikely === undefined ? null : habitOf(row.profileId, row.mostLikely, row.shares)
+                }
+              />
               <ActionShareBar entries={row.shares} />
               <ul className="prl-legend-summary__shares">
                 {row.shares.map((share, index) => (

@@ -1,11 +1,11 @@
 import type { ReactElement, ReactNode } from 'react';
 
-/** One closed, native disclosure in the Lab's optional detail. Never for an assumption, which stays open. */
+/** One closed, native disclosure of optional detail. Never for an assumption or a disclaimer. */
 export function Detail({
   summary,
   children,
 }: {
-  readonly summary: string;
+  readonly summary: ReactNode;
   readonly children: ReactNode;
 }): ReactElement {
   return (
