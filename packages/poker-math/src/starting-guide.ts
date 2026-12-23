@@ -166,7 +166,10 @@ function plainLine(guide: StartingGuide, action: CoachSuggestion['action']): str
       : `Your hand is in the top ${hand}%${guide.strong === 0 ? ' of starting hands' : ''}`;
   const opening = `Starting guide: ${action}. ${place}`;
   if (guide.strong === 0) {
-    return `${opening}. With ${playersWord(guide.others, 'other player')} still in, the guide plays the top ${played}%.`;
+    return (
+      `${opening}. With ${playersWord(guide.others, 'other player')} still in, the guide plays the ` +
+      `top ${played}%.`
+    );
   }
   const still = guide.others === 0 ? '' : ` with ${playersWord(guide.others, 'other player')} still in`;
   const against = guide.strong === 1 ? 'a raise' : `${guide.strong} players who raised or called a raise`;
