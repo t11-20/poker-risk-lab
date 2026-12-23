@@ -447,7 +447,8 @@
       "minimumRaiseTo": 20,
       "legalActions": ["fold", "check", "raise"],
       "samples": 2000,
-      "seed": 1
+      "seed": 1,
+      "preflopGuide": true
     }
   },
   {
@@ -833,7 +834,8 @@
       "minimumRaiseTo": 30,
       "legalActions": ["fold", "call", "raise"],
       "samples": 2000,
-      "seed": 1
+      "seed": 1,
+      "preflopGuide": true
     }
   },
   {
@@ -1040,8 +1042,8 @@
         "breakEvenEquity": 0.2702702702702703,
         "oddsRatio": 2.7,
         "equitySurplus": -0.03685360360360365,
-        "summary": "Calling costs 50 to win 135 of the 615 in the middle. You break even with an average share of 27.0% of the pot after your call. Yours is 23.3%, 3.7 points short.",
-        "explanation": "Calling costs 50 to win 135 of the 615 in the middle, which does not count your own call. You break even at 50 / (135 + 50) = 27.0% equity. Below that, calling loses over many hands like this one, and above it a call gains. Your 23.3% is 3.7 points short of it. There are 615 in the middle, but you are all in for less than the bet. Your 50 does not reach 480 of it. That is a side pot you are not in. The price is against the 135 you can win."
+        "summary": "Calling costs 50 to win 135 of the 615 in the middle. You break even with an average share of 27.0% of the pot after your call. The starting guide does not set your share against this price, because the share assumes every opponent stays in with a top 40% hand.",
+        "explanation": "Calling costs 50 to win 135 of the 615 in the middle, which does not count your own call. You break even at 50 / (135 + 50) = 27.0% equity. There are 615 in the middle, but you are all in for less than the bet. Your 50 does not reach 480 of it. That is a side pot you are not in. The price is against the 135 you can win. The starting guide does not set your share against this price, because the share assumes every opponent stays in with a top 40% hand."
       },
       "candidates": [
         {
@@ -1062,13 +1064,14 @@
       ],
       "suggestion": {
         "action": "fold",
-        "confidence": "moderate",
-        "reason": "Folding is ahead by 6.8 units over calling.",
+        "confidence": "low",
+        "basis": "starting-guide",
+        "reason": "Starting guide: fold. Your hand is in the top 49%. Against 2 players who raised or called a raise, the guide plays the top 8%. This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the strongest among the players still in. It assumes each player who raised or called a raise holds one of the strongest 27% of hands. That is few, because the bet is big.",
         "whatWouldChangeIt": [
-          "A wider opponent range would raise your equity and can flip a fold into a call.",
-          "A narrower, stronger range does the opposite.",
-          "The equity figure is sampled, ±1.83 points at 95% confidence. A close decision could sit either side of that.",
-          "The gap to calling is only 6.8 units. That is under a big blind, so this is close to a tie."
+          "Fewer players still in means the guide plays more hands.",
+          "The ranking is all-in strength against a random hand. It undervalues small pairs and suited connected cards.",
+          "If the break-even share were 15% or less, the price would decide and not the guide.",
+          "The guide does not know how these players play."
         ]
       },
       "stackContext": {
@@ -1078,6 +1081,8 @@
         "explanation": "Yours is the shorter stack: you have 50 and the deepest opponent has 700, so at most 50 can change hands with any one opponent. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 50 is the largest of them, and the most you can lose."
       },
       "assumptions": [
+        "The starting guide assumes each of the 2 players who raised or called a raise holds one of the strongest 27% of hands.",
+        "The rest of this list is for your share and the units figures.",
         "Your share assumes no more betting before the showdown.",
         "You hold exactly Qc5h.",
         "Seat 1 and Seat 4 each hold one of 494 two-card combinations from the strongest 40%, each equally likely.",
@@ -1141,7 +1146,8 @@
       "minimumRaiseTo": 590,
       "legalActions": ["fold", "call"],
       "samples": 2000,
-      "seed": 1
+      "seed": 1,
+      "preflopGuide": true
     }
   },
   {
@@ -1527,7 +1533,8 @@
       "minimumRaiseTo": 80,
       "legalActions": ["fold", "call", "raise"],
       "samples": 2000,
-      "seed": 1
+      "seed": 1,
+      "preflopGuide": true
     }
   },
   {
@@ -1922,7 +1929,8 @@
       "minimumRaiseTo": 10,
       "legalActions": ["fold", "check", "bet"],
       "samples": 2000,
-      "seed": 1
+      "seed": 1,
+      "preflopGuide": true
     }
   }
 ]

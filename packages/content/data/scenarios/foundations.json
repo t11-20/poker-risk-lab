@@ -819,7 +819,7 @@
     "title": "The draw that is already the best hand",
     "topic": "hand-reading-and-outs",
     "difficulty": "advanced",
-    "question": "You hold a pair and two draws. Should you call or fold?",
+    "question": "You hold a pair and two draws. Should you fold, call or raise?",
     "smallBlind": 5,
     "bigBlind": 10,
     "buttonSeat": 0,

@@ -16,27 +16,10 @@ import {
 } from '@prl/poker-engine';
 import { type CoachAction, type CoachInput, opponentStackAt } from './coach.ts';
 import { topPercentRange } from './hand-ranking.ts';
+import type { AssumedRange, CoachPolicy } from './live-policy.ts';
 import { type ParsedRange, parseRange } from './ranges.ts';
 
-/** An opponent's range in either form the contract's `RANGE_PATTERN` accepts, not yet expanded. */
-export type AssumedRange =
-  | { readonly kind: 'topPercent'; readonly percent: number }
-  | { readonly kind: 'notation'; readonly notation: string };
-
-/** What the Coach assumes about a spot that the view cannot tell it, and how hard it samples. */
-export interface CoachPolicy {
-  /** The same range for every opponent: a per-seat read is information no view carries. */
-  readonly range: AssumedRange;
-  readonly samples: number;
-  readonly seed: number;
-}
-
-/** The live Coach's assumptions in every client. The seed is `1`, the old `monteCarloEquity` default. */
-export const LIVE_COACH_POLICY = {
-  range: { kind: 'topPercent', percent: 40 },
-  samples: 2_000,
-  seed: 1,
-} as const satisfies CoachPolicy;
+export { type AssumedRange, type CoachPolicy, LIVE_COACH_POLICY } from './live-policy.ts';
 
 /** A `PlayerView` less its turn clock, which the Coach never reads and an old stored hand may not have. */
 export type CoachView = Omit<PlayerView, 'config'> & {
@@ -161,6 +144,7 @@ export function coachSpotForView(view: CoachView, policy: CoachPolicy, nameOf?: 
       legalActions,
       samples: policy.samples,
       seed: policy.seed,
+      ...(policy.preflopGuide === true ? { preflopGuide: true } : {}),
     },
   };
 }

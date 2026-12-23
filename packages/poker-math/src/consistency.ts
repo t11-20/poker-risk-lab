@@ -99,6 +99,11 @@ export function suggestedCandidate(report: Pick<CoachReport, 'candidates' | 'sug
   return pick ?? matches[0] ?? null;
 }
 
+/** An older report has no `basis`, and its reading came from the units table, so absent is not a guide. */
+export function readsFromStartingGuide(report: Pick<CoachReport, 'suggestion'>): boolean {
+  return report.suggestion.basis === 'starting-guide';
+}
+
 /**
  * Is this action defensible against the stated range? The test is against folding, which is
  * exactly zero, not against the highest-EV row.

@@ -59,8 +59,8 @@ describe('NEGATIVE CONTROL — Legends demo fixture drift', () => {
   for (const [name, before, after] of [
     [
       'a derived figure',
-      'confidenceHalfWidthPoints: 1.0024522057294534',
-      'confidenceHalfWidthPoints: 1.1024522057294534',
+      'confidenceHalfWidthPoints: 1.003867081842481',
+      'confidenceHalfWidthPoints: 1.9003867081842481',
     ],
     ['a hole card', "holeCards: ['Ah', 'Kh'],", "holeCards: ['Ac', 'Kh'],"],
   ]) {

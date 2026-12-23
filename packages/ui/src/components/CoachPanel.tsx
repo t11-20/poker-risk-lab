@@ -31,7 +31,7 @@ import type {
   PotOddsSummary,
   StackContext,
 } from '@prl/contracts';
-import { callIsAllIn, suggestedCandidate } from '@prl/poker-math';
+import { callIsAllIn, LIVE_COACH_POLICY, readsFromStartingGuide, suggestedCandidate } from '@prl/poker-math';
 import { type ReactElement, type ReactNode, useId } from 'react';
 import { parseCardText } from '../cards.ts';
 import { cx } from '../cx.ts';
@@ -276,6 +276,8 @@ interface EquitySectionProps {
   readonly surplus: number;
   /** No single break-even, so no margin over it either. */
   readonly splitAcrossPots: boolean;
+  /** The guide does not set the share against the price, so no margin is shown for its reading. */
+  readonly guided: boolean;
 }
 
 /**
@@ -287,7 +289,14 @@ function surplusPreposition(surplus: number): 'over' | 'under' | 'at' {
   return surplus > 0 ? 'over' : 'under';
 }
 
-function EquitySection({ id, equity, interval, surplus, splitAcrossPots }: EquitySectionProps): ReactElement {
+function EquitySection({
+  id,
+  equity,
+  interval,
+  surplus,
+  splitAcrossPots,
+  guided,
+}: EquitySectionProps): ReactElement {
   const method = METHOD_CHIP[equity.method];
   const intervalProps = interval === null ? {} : { interval };
 
@@ -297,7 +306,7 @@ function EquitySection({ id, equity, interval, surplus, splitAcrossPots }: Equit
    */
   const deltaProps = splitAcrossPots
     ? { note: SPLIT_POTS.equity }
-    : isProbabilityDifference(surplus)
+    : !guided && isProbabilityDifference(surplus)
       ? { delta: { value: surplus, label: `${surplusPreposition(surplus)} break-even` } }
       : {};
 
@@ -555,6 +564,9 @@ function allInWords(candidate: ActionCandidate | null, words: string): string {
   return candidate?.allIn === true ? words : '';
 }
 
+const WORTH_LABEL = 'What this choice is worth';
+const WORTH_TABLE = 'What each choice is worth';
+
 interface SuggestionBlockProps {
   readonly id: string;
   readonly suggestion: CoachSuggestion;
@@ -566,12 +578,13 @@ function SuggestionBlock({ id, suggestion, candidate }: SuggestionBlockProps): R
   const range = suggestion.sizeRange;
   // A bet or raise range is street totals, so "to"; a bare span reads as a raise from one figure to the other.
   const sized = range !== undefined && (suggestion.action === 'bet' || suggestion.action === 'raise');
+  const guide = readsFromStartingGuide({ suggestion });
 
   return (
     <div id={id} tabIndex={-1} className="prl-suggestion">
       <div className="prl-suggestion__head">
         {/* Never "the correct play". This wording is a product requirement. */}
-        <span className="prl-suggestion__label">One reading of this spot</span>
+        <span className="prl-suggestion__label">{guide ? 'Starting guide' : 'One reading of this spot'}</span>
         <p className="prl-suggestion__action">
           {ACTION_WORD[suggestion.action]}
           {/* A range, because one figure claims false precision. Equal ends (often all-in) print once. */}
@@ -591,16 +604,23 @@ function SuggestionBlock({ id, suggestion, candidate }: SuggestionBlockProps): R
         </span>
       </div>
 
-      {sized && range.min !== range.max && candidate?.to !== undefined ? (
+      {!guide && sized && range.min !== range.max && candidate?.to !== undefined ? (
         <p className="prl-suggestion__reason">
           {`${suggestion.action === 'bet' ? 'Betting' : 'Raising to'} ${formatChips(candidate.to)} is worth the most of the sizes from ${formatChips(range.min)} to ${formatUnits(range.max)}, and each other size is within one big blind of it.`}
         </p>
       ) : null}
 
-      {candidate === null ? null : (
+      {guide ? (
+        <StatTile
+          className="prl-suggestion__ev"
+          label={WORTH_LABEL}
+          value="No units figure"
+          note={`The figures under "${WORTH_TABLE}" assume nobody bets again and each opponent holds a top ${LIVE_COACH_POLICY.range.percent}% hand. That is too rough here.`}
+        />
+      ) : candidate === null ? null : (
         <Metric
           className="prl-suggestion__ev"
-          label="What this choice is worth"
+          label={WORTH_LABEL}
           tip={UI_TIPS.expectedValue}
           value={candidate.ev}
           format="units"
@@ -752,7 +772,7 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
       {isSampled && halfWidth === null ? (
         <Callout tone="warning" title="This equity was sampled without an error bar">
           {intervalWasRefused
-            ? 'The figure below came from Monte Carlo sampling, and an interval did arrive with it — but it is wider than the whole range a probability can occupy, so it is not being shown. Read the figure as approximate: an error bar that cannot be true tells you nothing about how far from the truth the figure might be.'
+            ? 'The figure below came from Monte Carlo sampling. Its interval is not shown, because it is wider than 0% to 100%. Read the figure as approximate, by an unknown amount.'
             : 'The figure below came from Monte Carlo sampling, but no confidence interval was reported with it. Read it as approximate: a sampled number without an interval cannot tell you how far from the truth it might be.'}
         </Callout>
       ) : null}
@@ -768,6 +788,7 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
           interval={intervalText}
           surplus={report.potOdds.equitySurplus}
           splitAcrossPots={report.potOdds.splitAcrossPots === true}
+          guided={readsFromStartingGuide(report)}
         />
         <PriceSection
           id={ids.price}
@@ -790,7 +811,7 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
       </div>
 
       <div id={ids.details} tabIndex={-1} className="prl-coach__disclosures">
-        <Disclose summary={`What each choice is worth (${pluralise(report.candidates.length, 'choice')})`}>
+        <Disclose summary={`${WORTH_TABLE} (${pluralise(report.candidates.length, 'choice')})`}>
           <CandidateTable candidates={report.candidates} />
         </Disclose>
 

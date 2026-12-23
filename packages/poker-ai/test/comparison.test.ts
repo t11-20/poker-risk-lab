@@ -710,6 +710,87 @@ test('a hand with nothing scored says so, and produces no outcome-versus-quality
   }
 });
 
+/** Reads the preflop decision from the starting guide, as the live Coach does, and later ones from units. */
+function analyseWithGuide(guided: (street: string) => boolean) {
+  const units = analyseWithGap(1);
+  return (decision: RecordedDecision): CoachReport => {
+    const report = units(decision);
+    if (!guided(decision.view.street)) return report;
+    return { ...report, suggestion: { ...report.suggestion, action: 'raise', basis: 'starting-guide' } };
+  };
+}
+
+function compareWithGuide(guided: (street: string) => boolean) {
+  const hand = standardHand();
+  return buildHandComparison({
+    handId: 'hand-under-review',
+    handNumber: 4,
+    holeCards: hand.userCards,
+    board: hand.board,
+    decisions: hand.decisions,
+    userSeat: 1,
+    profile: PROFILE,
+    disclosure: DISCLOSURE,
+    chipResult: -180,
+    analyse: analyseWithGuide(guided),
+  });
+}
+
+test('a starting guide decision is not scored, says why, and states no units for it', () => {
+  const comparison = compareWithGuide((street) => street === 'preflop');
+  const own = comparison.decisions.filter((decision) => decision.userAction !== null);
+  assert.deepEqual(
+    own.map((decision) => [decision.street, decision.userDecisionQuality === null]),
+    [
+      ['preflop', true],
+      ['flop', false],
+    ],
+  );
+  const [guided, scored] = own;
+  assert.ok(guided !== undefined && scored !== undefined);
+  assert.match(
+    guided.commentary,
+    / Not scored\. Before the flop the Coach read this spot from a starting guide, not a calculation\. The guide said raise\. You (?:called|raised to \d+)\.$/u,
+  );
+  assert.doesNotMatch(guided.commentary, /[+-]\d|units|worth|priced/u);
+  assert.deepEqual(guided.alternatives, [], 'the list would rank the choices by units');
+  assert.ok(guided.analysis !== null, 'the units table is still there to open');
+  assert.ok(scored.alternatives.length > 0);
+  assert.equal(comparison.decisionQuality.evGivenUp, scored.userDecisionQuality?.evGivenUp);
+  assert.match(comparison.decisionQuality.note, /^Across 1 scored decision,/u);
+});
+
+test('a hand of only starting guide decisions says nothing was scored', () => {
+  const comparison = compareWithGuide(() => true);
+  assert.ok(comparison.decisions.every((decision) => decision.userDecisionQuality === null));
+  assert.match(
+    comparison.decisionQuality.note,
+    /^No decision in this hand could be scored\. The Coach had no analysis, did not price the action taken, or used its starting guide\./u,
+  );
+  assert.equal(comparison.outcomeVersusQualityNote, null);
+});
+
+test('a report with no basis, as an older one has, is scored on units as before', () => {
+  const comparison = compareWithGuide(() => false);
+  const own = comparison.decisions.filter((decision) => decision.userAction !== null);
+  assert.equal(own.length, 2);
+  for (const { analysis, userDecisionQuality, commentary } of own) {
+    assert.equal(analysis?.suggestion.basis, undefined);
+    assert.ok(userDecisionQuality !== null);
+    assert.doesNotMatch(commentary, /Not scored/u);
+  }
+});
+
+test('scoring a starting guide reading directly is refused', () => {
+  const [decision] = standardHand().decisions.filter((entry) => entry.seat === 1);
+  assert.ok(decision !== undefined);
+  const analysis = analyseWithGuide(() => true)(decision);
+  assert.throws(
+    () => scoreDecisionQuality({ analysis, chosenAction: decision.action, bigBlind: 2 }),
+    /names no units/u,
+  );
+});
+
 test('the outcome-versus-quality note appears on a scored hand where the two disagree', () => {
   const hand = standardHand();
   const base = {

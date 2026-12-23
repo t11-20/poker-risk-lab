@@ -67,6 +67,7 @@ export {
   isDefensible,
   judgeConsistency,
   pricedSizesFor,
+  readsFromStartingGuide,
   restsOnAssumedFoldEquity,
   suggestedCandidate,
 } from './consistency.ts';

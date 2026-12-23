@@ -669,6 +669,55 @@ test('under a size range, the EV is the size the reading names, not the smallest
   );
 });
 
+test('a starting guide reading is labelled as one and shows no units as its worth', async () => {
+  const raise = (to: number, ev: number) => ({ action: 'raise' as const, to, cost: to, ev, derivation: '.' });
+  const spot: CoachReport = {
+    ...NINE_OUT_DRAW,
+    street: 'preflop',
+    outs: null,
+    candidates: [{ action: 'fold', cost: 0, ev: 0, derivation: '.' }, raise(23, -4.2), raise(35, -9.7)],
+    suggestion: {
+      action: 'raise',
+      sizeRange: { min: 23, max: 35 },
+      confidence: 'low',
+      basis: 'starting-guide',
+      reason: 'Starting guide: raise. Your hand is in the top 2% of starting hands.',
+      whatWouldChangeIt: ['Fewer players still in means the guide plays more hands.'],
+    },
+  };
+  const block = (markup: string): string => {
+    const start = markup.indexOf('class="prl-suggestion"');
+    const end = markup.indexOf('class="prl-suggestion__disclaimer"');
+    assert.ok(start !== -1 && end > start);
+    return markup.slice(start, end);
+  };
+  const markup = await render(spot, { readingFirst: true });
+  const guide = block(markup);
+  assert.match(guide, />Starting guide<\/span>/u);
+  assert.match(guide, /class="prl-suggestion__action">Raise to 23–35 units</u);
+  assert.match(guide, /data-confidence="low">low confidence</u);
+  assert.match(guide, /What this choice is worth/u);
+  assert.match(guide, />No units figure</u);
+  assert.ok(
+    guide.includes(
+      'The figures under &quot;What each choice is worth&quot; assume nobody bets again and each opponent ' +
+        'holds a top 40% hand. That is too rough here.',
+    ),
+  );
+  assert.doesNotMatch(guide, /One reading of this spot|4\.2|9\.7|compared with folding|worth the most/u);
+  assert.ok(markup.includes('not a claim about the best play'), 'the standing line stays');
+  assert.match(markup, /What each choice is worth \(3 choices\)/u, 'and so does the units table');
+  assert.doesNotMatch(markup, /(?:over|under|at) break-even/u, 'the share is not set against the price');
+
+  const { basis: _dropped, ...older } = spot.suggestion;
+  const olderMarkup = await render({ ...spot, suggestion: older }, { readingFirst: true });
+  assert.match(olderMarkup, /(?:over|under|at) break-even/u);
+  const units = block(olderMarkup);
+  assert.match(units, /One reading of this spot/u, 'a report with no basis is a units reading');
+  assert.match(units, /compared with folding/u);
+  assert.doesNotMatch(units, /No units figure|>Starting guide</u);
+});
+
 test('a Fold reading is not compared with folding (REGRESSION)', async () => {
   // Live at 1440: "0.0 units compared with folding, and 0 units to take it." under a Fold reading.
   const fold = await render({

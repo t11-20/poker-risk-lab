@@ -268,6 +268,7 @@ describe('a reviewed decision is the decision the live Coach read', () => {
 
   it('reports what the live Coach reported, plus the one sentence that says so', () => {
     let compared = 0;
+    let guided = 0;
     for (const hand of hands.slice(0, REPORTED_HANDS)) {
       const seat = hand.decisions[0]?.seat ?? 0;
       const skipped: SkippedAnalysis[] = [];
@@ -291,9 +292,11 @@ describe('a reviewed decision is the decision the live Coach read', () => {
           '40% of starting hands. That is a guess, not a read of their cards.';
         assert.deepEqual(reviewed, { ...live, assumptions: [...live.assumptions, added] }, where);
         compared += 1;
+        if (reviewed.suggestion.basis === 'starting-guide') guided += 1;
       }
     }
     assert.ok(compared > REPORTED_HANDS, `compared only ${compared} reports`);
+    assert.ok(guided > 5, `only ${guided} of them read the starting guide`);
   });
 
   /**

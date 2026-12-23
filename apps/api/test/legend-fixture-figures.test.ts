@@ -33,6 +33,7 @@ import {
   evOfCall,
   evOfRaise,
   exactRange,
+  readsFromStartingGuide,
   suggestedCandidate,
 } from '@prl/poker-math';
 import { profileContrasts } from '../src/routes/rooms.ts';
@@ -132,7 +133,7 @@ function analyses(): readonly FixtureAnalysis[] {
 
 function assertReadingRowInsideRange({ name, report }: FixtureAnalysis): boolean {
   const range = report.suggestion.sizeRange;
-  if (range === undefined) return false;
+  if (range === undefined || readsFromStartingGuide(report)) return false;
   const row = suggestedCandidate(report);
   assert.ok(row?.to !== undefined, `${name}: the sized suggestion has no priced size`);
   assert.ok(
@@ -231,16 +232,14 @@ describe('the Legends fixture prices every action the way @prl/poker-math does',
 });
 
 describe('the Legends fixture bands its decisions the way @prl/poker-ai does', () => {
-  it('scores the demo raise to 60 as consistent despite the higher-priced shove', () => {
+  it('leaves the demo raise to 60 unscored, because the starting guide names no units', () => {
     const preflop = HAND.decisions.find(({ street, userAction }) => street === 'preflop' && userAction);
-    assert.ok(preflop?.analysis && preflop.userDecisionQuality);
+    assert.ok(preflop?.analysis);
     assert.deepEqual(preflop.userAction, { action: 'raise', to: 60 });
+    assert.equal(preflop.analysis.suggestion.basis, 'starting-guide');
     assert.deepEqual(preflop.analysis.suggestion.sizeRange, { min: 40, max: 60 });
-    const quality = preflop.userDecisionQuality;
-    const shove = preflop.analysis.candidates.find(({ to, allIn }) => to === 400 && allIn);
-    assert.ok(shove && shove.ev > quality.chosenEv);
-    assert.equal(quality.band, 'consistent-with-analysis');
-    assert.equal(quality.evGivenUp, 0);
+    assert.equal(preflop.userDecisionQuality, null);
+    assert.deepEqual(preflop.alternatives, []);
   });
 
   it('stores the reading EV and the band it implies for each scored decision', () => {
@@ -262,7 +261,7 @@ describe('the Legends fixture bands its decisions the way @prl/poker-ai does', (
       );
       scored += 1;
     }
-    assert.ok(scored >= 3, `scored ${scored} fixture decisions, expected at least 3`);
+    assert.equal(scored, 2, 'the decisions after the flop are scored, and the guide decision is not');
   });
 
   it('bands the hand, and lets that decide whether the outcome note exists', () => {
