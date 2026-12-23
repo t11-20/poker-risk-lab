@@ -1098,8 +1098,11 @@ async function goToTheDecisionWorthALook(page, label) {
   const told = await polite();
   await page.evaluate(`document.querySelector('${WORTH_ROW} button').focus()`);
   await page.press('Enter');
-  await delay(300);
-  const after = worthRowProblem(await page.evaluate(WORTH_STATE), true);
+  let after = 'the row was never read after the press';
+  for (let attempt = 0; attempt < 50 && (after !== null || (await polite()) === told); attempt += 1) {
+    await delay(100);
+    after = worthRowProblem(await page.evaluate(WORTH_STATE), true);
+  }
   if (after !== null) return bad(what, after);
   if ((await polite()) === told) return bad(what, 'the press opened it and the live region said nothing');
   const caret = (await page.axTree()).find(
