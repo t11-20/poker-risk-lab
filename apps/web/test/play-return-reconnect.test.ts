@@ -11,11 +11,9 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, it } from 'node:test';
 import type { RoomMember, RoomSummary } from '@prl/contracts';
 import {
-  hasWaitingTable,
   type ResumeDependencies,
   readSession,
   resumableRoom,
-  resumeRememberedTable,
   type TableSession,
   tableOnPageLoad,
 } from '../src/lib/table-rooms.ts';
@@ -83,19 +81,29 @@ function network(session: TableSession | null, rooms: readonly RoomSummary[]) {
 
 const signal = new AbortController().signal;
 
+/** The table a `/play` load puts the reader back at, or null. */
+async function resume(rememberedId: string | null, dependencies: ResumeDependencies) {
+  const loaded = await tableOnPageLoad(rememberedId, signal, undefined, dependencies);
+  return loaded?.kind === 'resumed' ? loaded : null;
+}
+
+async function waits(dependencies: ResumeDependencies): Promise<boolean> {
+  return (await tableOnPageLoad(null, signal, undefined, dependencies))?.kind === 'waiting';
+}
+
 describe('the waiting table in a fresh tab', () => {
   it('reports an owned bot table and only reads the session and room list', async () => {
     const { calls, dependencies } = network(SESSION, [room('mine')]);
-    assert.equal(await hasWaitingTable(signal, dependencies), true);
+    assert.equal(await waits(dependencies), true);
     assert.deepEqual(calls, ['readSession', 'listRooms']);
   });
 
   it('leaves the new-visitor copy for a missing session, a closed room or a Legends match', async () => {
     const visitor = network(null, [room('mine')]);
-    assert.equal(await hasWaitingTable(signal, visitor.dependencies), false);
+    assert.equal(await waits(visitor.dependencies), false);
     assert.deepEqual(visitor.calls, ['readSession']);
     const other = network(SESSION, [room('closed', { status: 'closed' }), room('match', { maxSeats: 2 })]);
-    assert.equal(await hasWaitingTable(signal, other.dependencies), false);
+    assert.equal(await waits(other.dependencies), false);
   });
 });
 
@@ -128,6 +136,7 @@ describe('what a page load asks before any press', () => {
     const gone = network(SESSION, [room('room_spare')]);
     assert.deepEqual(await tableOnPageLoad('room_mine', signal, undefined, gone.dependencies), {
       kind: 'gone',
+      held: { userId: READER, rooms: [room('room_spare')] },
     });
   });
 });
@@ -135,7 +144,7 @@ describe('what a page load asks before any press', () => {
 describe('the table a returning reader is put back at', () => {
   it('is the room the tab remembers, while the server still lists it (REGRESSION)', async () => {
     const { calls, dependencies } = network(SESSION, [room('room_other'), room('room_mine')]);
-    const resumed = await resumeRememberedTable('room_mine', signal, dependencies);
+    const resumed = await resume('room_mine', dependencies);
     assert.equal(resumed?.room.id, 'room_mine');
     assert.equal(resumed?.session.user.id, READER);
     assert.deepEqual(calls, ['readSession', 'listRooms']);
@@ -150,21 +159,20 @@ describe('the table a returning reader is put back at', () => {
   });
 
   it('resumes nothing when the tab remembers no room', async () => {
-    const { calls, dependencies } = network(SESSION, [room('room_mine')]);
-    assert.equal(await resumeRememberedTable(null, signal, dependencies), null);
-    assert.deepEqual(calls, [], 'a tab with no room asked to resume one');
+    const { dependencies } = network(SESSION, [room('room_mine')]);
+    assert.equal(await resume(null, dependencies), null, 'a tab with no room was put back at one');
   });
 
   it('stops at a missing session rather than minting one', async () => {
     const { calls, dependencies } = network(null, [room('room_mine')]);
-    assert.equal(await resumeRememberedTable('room_mine', signal, dependencies), null);
+    assert.equal(await resume('room_mine', dependencies), null);
     assert.deepEqual(calls, ['readSession']);
   });
 
   it('chooses no other room when the remembered one has gone', async () => {
     // `chooseRoom` would take `room_spare`, right for "Deal me in" but not when THAT table was asked for.
     const { dependencies } = network(SESSION, [room('room_spare')]);
-    assert.equal(await resumeRememberedTable('room_mine', signal, dependencies), null);
+    assert.equal(await resume('room_mine', dependencies), null);
   });
 
   it('does not reopen a closed room, or a legend match the tab also remembers', () => {

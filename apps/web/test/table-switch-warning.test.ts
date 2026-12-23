@@ -15,12 +15,18 @@ import type {
   RoomMember,
   RoomSummary,
 } from '@prl/contracts';
-import { BOT_TABLE_REQUEST, FRIENDS_TABLE_REQUEST } from '../src/lib/table-rooms.ts';
+import {
+  BOT_TABLE_REQUEST,
+  FRIENDS_TABLE_REQUEST,
+  type TableSession,
+  tableOnPageLoad,
+} from '../src/lib/table-rooms.ts';
 import { createsPracticeTable, keepLabel, practiceTableToRetire } from '../src/lib/table-switch.ts';
 import {
   openPracticeRoom,
   type PracticeRoomDependencies,
   rememberTableToStayAt,
+  switchWarningOnArrival,
 } from '../src/lib/use-live-table.ts';
 
 const READER = 'user-reader';
@@ -293,6 +299,89 @@ describe('pressing "Deal me in" with the other table open', () => {
   });
 });
 
+describe('arriving with the other table open', () => {
+  /** What the page shows before any press, and every request it made to know it. */
+  async function arrive(
+    rooms: readonly RoomSummary[],
+    rememberedId: string | null,
+    legendMatch: typeof LEGEND | undefined,
+  ) {
+    const calls: string[] = [];
+    const loaded = await tableOnPageLoad(rememberedId, signal, legendMatch, {
+      readSession: () => {
+        calls.push('readSession');
+        return Promise.resolve(SESSION as unknown as TableSession);
+      },
+      listRooms: () => {
+        calls.push('listRooms');
+        return Promise.resolve(rooms);
+      },
+    });
+    const held = loaded?.kind === 'gone' || loaded?.kind === 'none' ? loaded.held : null;
+    return { calls, kind: loaded?.kind, warning: switchWarningOnArrival(held, legendMatch) };
+  }
+
+  it('warns on a Legends page when the tab remembers the bot table, with no extra request', async () => {
+    const { calls, warning } = await arrive([BOT_TABLE], BOT_TABLE.id, LEGEND);
+    assert.deepEqual(warning, {
+      other: { roomId: 'room-bots', kind: 'botTable', stack: 904 },
+      starting: 'legendMatch',
+      startsWith: 1_000,
+    });
+    assert.deepEqual(calls, ['readSession', 'listRooms']);
+  });
+
+  it('warns on /play when a Legends match is open, whether or not the tab remembers it', async () => {
+    for (const remembered of [LEGEND_MATCH.id, null]) {
+      const { calls, warning } = await arrive([LEGEND_MATCH], remembered, undefined);
+      assert.equal(warning?.other.kind, 'legendMatch');
+      assert.equal(warning?.starting, 'botTable');
+      assert.deepEqual(calls, ['readSession', 'listRooms']);
+    }
+  });
+
+  it('says on arrival exactly what the press would, for every table a reader can hold', async () => {
+    const running = room('room-this', 2, 1, {
+      members: LEGEND_MATCH.members.map((entry) =>
+        entry.isBot ? { ...entry, botDifficulty: LEGEND.difficulty } : entry,
+      ),
+    });
+    const lost = room('room-lost', 2, 1, { readerStack: 0 });
+    const asked = { yes: 0, no: 0 };
+    for (const rooms of [
+      [BOT_TABLE],
+      [LEGEND_MATCH],
+      [FRIENDS_TABLE],
+      [FRIENDS_TABLE, running],
+      [lost],
+      [],
+    ]) {
+      for (const legendMatch of [LEGEND, undefined]) {
+        const { kind, warning } = await arrive(rooms, 'room-long-gone', legendMatch);
+        assert.equal(kind, 'gone');
+        const { dependencies } = network(rooms);
+        const press = await openPracticeRoom(
+          SESSION,
+          BOT_TABLE_REQUEST,
+          legendMatch,
+          {},
+          signal,
+          dependencies,
+        );
+        assert.deepEqual(warning?.other ?? null, press.kind === 'confirm' ? press.other : null);
+        asked[warning === null ? 'no' : 'yes'] += 1;
+      }
+    }
+    assert.ok(asked.yes >= 3 && asked.no >= 3, JSON.stringify(asked));
+  });
+
+  it('knows nothing on a fresh Legends tab, which asks nothing, or once the session has gone', async () => {
+    const fresh = await arrive([BOT_TABLE], null, LEGEND);
+    assert.deepEqual([fresh.calls, fresh.warning], [[], null]);
+    assert.equal(switchWarningOnArrival(null, LEGEND), null);
+  });
+});
+
 describe('the hook and the panel', () => {
   const hook = readFileSync(new URL('../src/lib/use-live-table.ts', import.meta.url), 'utf8');
   const panel = readFileSync(new URL('../src/app/play/LiveTable.tsx', import.meta.url), 'utf8');
@@ -302,6 +391,13 @@ describe('the hook and the panel', () => {
     const at = hook.indexOf('confirmed: true');
     const owner = hook.lastIndexOf('const ', at);
     assert.match(hook.slice(owner, at), /^const confirmSwitch = /u);
+  });
+
+  it('shows the arrival warning from the page-load read, before any press', () => {
+    const start = hook.indexOf('tableOnPageLoad(remembered');
+    const load = hook.slice(start, hook.indexOf('}, [legendMatch]);', start));
+    assert.ok(start > 0 && load.length > 0, 'the page-load effect has moved; this needs updating');
+    assert.match(load, /setSwitchWarning\(switchWarningOnArrival\(loaded\.held, legendMatch\)\);/u);
   });
 
   it('announces the warning on insertion and keeps "Deal me in" off screen while it is up', () => {

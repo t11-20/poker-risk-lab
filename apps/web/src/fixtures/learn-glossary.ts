@@ -26,7 +26,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Alpha (break-even bluff frequency)',
     short: 'how often a bet with nothing must work to break even',
     definition:
-      'How often a bet with a weak hand must succeed to break even. Divide your bet by the pot plus your bet. A larger bet must succeed more often.',
+      'How often a bet with nothing must work to break even. Divide your bet by the pot plus your bet. A larger bet must succeed more often.',
     formula: 'alpha = bet / (pot + bet)',
     topics: ['fold-equity-and-bluffing', 'pot-odds-and-ev'],
     seeAlso: ['minimum-defence-frequency', 'bluff', 'fold-equity', 'break-even-equity'],
@@ -36,7 +36,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Ante',
     short: 'an amount every player must put in before the deal',
     definition:
-      'A forced payment from every player before the deal. It goes straight into the pot. Unlike a blind, it never reduces what you must call.',
+      'An amount every player must put in before the deal. It goes into the pot and, unlike a blind, never reduces what you must call.',
     topics: ['positions-and-blinds', 'tournaments'],
     seeAlso: ['blinds', 'dead-money', 'm-ratio', 'push-fold'],
   },
@@ -154,7 +154,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'The button',
     short: "the dealer's seat, which acts last after the flop",
     definition:
-      "The dealer's seat, which acts last after the flop. It moves one seat left after each hand. Acting last, you see others act first.",
+      "The dealer's seat, which acts last after the flop. It is marked D and moves one seat left after each hand. Acting last, you see others act first.",
     topics: ['positions-and-blinds'],
     seeAlso: ['position', 'blinds', 'heads-up', 'cutoff'],
   },
@@ -168,11 +168,20 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     seeAlso: ['pot-odds', 'break-even-equity', 'bet'],
   },
   {
+    id: 'calling-station',
+    term: 'Calling station',
+    short: 'a player who calls most bets and rarely raises',
+    definition:
+      'A player who calls most bets and rarely raises. This player often calls with a weak hand, so a bluff works less often. Bet your good hands instead.',
+    topics: ['fold-equity-and-bluffing'],
+    seeAlso: ['call', 'bluff', 'value-bet', 'fold-equity'],
+  },
+  {
     id: 'capped-range',
     term: 'Capped range',
     short: 'hands that can no longer include the strongest ones',
     definition:
-      'A group of hands that can no longer include the strongest ones. A player who would have bet a very strong hand, and checked, often lacks one. You can bet more against that group.',
+      'Hands that can no longer include the strongest ones. A player who would have bet a very strong hand, and checked, often lacks one. You can bet more against that group.',
     topics: ['ranges', 'fold-equity-and-bluffing'],
     seeAlso: ['polarised-range', 'range', 'nuts', 'minimum-defence-frequency'],
   },
@@ -181,7 +190,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Check',
     short: 'passing the action on without betting, when nothing is owed',
     definition:
-      'Passing without a bet, when nothing is owed. It costs nothing and the next player acts. Checking is available whenever nothing is owed, which includes the big blind preflop in an unraised pot.',
+      'Passing the action on without betting, when nothing is owed. It costs nothing and the next player acts. The big blind can check preflop in an unraised pot.',
     topics: ['rules-and-flow'],
     seeAlso: ['bet', 'call', 'continuation-bet'],
   },
@@ -237,7 +246,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Counterfeit',
     short: 'a later board card makes one of your cards useless',
     definition:
-      'A later board card makes one of your cards stop counting. Usually the board pairs above your lower pair. That pair no longer plays, and a kicker decides.',
+      'A later board card makes one of your cards useless. Usually the board pairs above your lower pair. That pair no longer plays, and a kicker decides.',
     topics: ['hand-reading-and-outs'],
     seeAlso: ['kicker', 'split-pot', 'playing-the-board', 'reverse-implied-odds'],
   },
@@ -255,7 +264,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Dead money',
     short: "units in the pot that belong to nobody's current bet",
     definition:
-      'Units in the pot that no current bet owns: antes, folded blinds and earlier bets. They raise the reward for winning the hand.',
+      "Units in the pot that belong to nobody's current bet. Antes, folded blinds and earlier bets raise the reward for winning the hand.",
     topics: ['pot-odds-and-ev', 'fold-equity-and-bluffing'],
     seeAlso: ['fold-equity', 'pot', 'ante', 'alpha'],
   },
@@ -368,7 +377,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Fold equity',
     short: 'what a bet gains because opponents may fold',
     definition:
-      'What a bet gains because your opponent may fold. You then win the pot without a showdown. The estimate is only as good as your guess of how often they fold.',
+      'What a bet gains because opponents may fold. You then win the pot without a showdown. The estimate is only as good as your guess of how often they fold.',
     formula:
       'EV(bet) = f x pot + (1 - f) x [e x (pot + bet) - (1 - e) x bet], where f = probability they fold, e = your equity when called, assuming no further betting',
     topics: ['fold-equity-and-bluffing', 'pot-odds-and-ev'],
@@ -388,7 +397,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Hand ranking',
     short: 'the fixed order of hands, strongest to weakest',
     definition:
-      'The fixed order of five-card hands, strongest to weakest. It runs: straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, one pair, high card. Inside one category, ranks decide, and a kicker breaks a tie.',
+      'The fixed order of hands, strongest to weakest. It runs: straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, one pair, high card. Inside one category, ranks decide, and a kicker breaks a tie.',
     topics: ['hand-reading-and-outs', 'rules-and-flow'],
     seeAlso: ['kicker', 'nuts', 'playing-the-board', 'split-pot', 'straight', 'board'],
     aliases: ['hand-rankings'],
@@ -398,7 +407,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Heads-up',
     short: 'a hand or game with exactly two players',
     definition:
-      'A hand or a game with exactly two players. The button posts the small blind and acts first before the flop. After the flop the button acts last.',
+      'A hand or game with exactly two players. The button posts the small blind and acts first before the flop. After the flop the button acts last.',
     topics: ['positions-and-blinds', 'tournaments'],
     seeAlso: ['button', 'blinds', 'big-blind-option', 'push-fold'],
   },
@@ -586,7 +595,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Polarised range',
     short: 'strong hands and weak hands, with little between them',
     definition:
-      'Strong hands mixed with weak hands, and little between them. You bet the hands that want a call and the hands that want a fold. The middle hands often check.',
+      'Strong hands and weak hands, with little between them. You bet the hands that want a call and the hands that want a fold. The middle hands often check.',
     topics: ['ranges', 'bet-sizing-and-spr', 'fold-equity-and-bluffing'],
     seeAlso: ['capped-range', 'range', 'bluff', 'value-bet'],
   },
@@ -632,7 +641,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Push/fold',
     short: 'a short-stack plan with two choices: all-in or fold',
     definition:
-      'A plan with two choices before the flop: all-in or fold. It fits a stack small against the blinds, where a smaller raise leaves no room later.',
+      'A short-stack plan with two choices: all-in or fold. It is used before the flop, where a smaller raise leaves no room later.',
     topics: ['tournaments', 'bet-sizing-and-spr'],
     seeAlso: ['m-ratio', 'icm', 'all-in', 'spr'],
   },
@@ -668,7 +677,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Reverse implied odds',
     short: 'units you expect to lose later with a second-best hand',
     definition:
-      'Units you expect to lose on later bets when second best. You hit and pay off better hands. It can make a cheap call wrong.',
+      'Units you expect to lose later with a second-best hand. You hit and pay off better hands. It can make a cheap call wrong.',
     topics: ['pot-odds-and-ev', 'hand-reading-and-outs'],
     seeAlso: ['implied-odds', 'dirty-out', 'dominated-hand', 'counterfeit'],
   },
@@ -708,7 +717,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Run-out',
     short: 'the board cards still to come',
     definition:
-      'The board cards to come, or those that then came. After a flop all-in, the turn and river are the run-out. Your equity is the share of possible run-outs you win, with a split pot counted as your share.',
+      'The board cards still to come. After a flop all-in, the turn and river are the run-out. Your equity is the share of possible run-outs you win, with a split pot counted as your share.',
     topics: ['probability-and-equity', 'rules-and-flow'],
     seeAlso: ['equity', 'all-in', 'board'],
   },
@@ -782,7 +791,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Small blind',
     short: 'the smaller forced bet posted before any cards',
     definition:
-      'The smaller forced bet posted before the deal. The player immediately left of the button posts it, except heads-up, where the button posts it. It is only part of a full bet, so that player still owes the rest.',
+      'The smaller forced bet posted before any cards. The player immediately left of the button posts it, except heads-up, where the button posts it. It is only part of a full bet, so that player still owes the rest.',
     topics: ['positions-and-blinds', 'rules-and-flow'],
     seeAlso: ['big-blind', 'blinds', 'position'],
   },
@@ -819,7 +828,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Standard deviation',
     short: 'a measure of how far results swing from average',
     definition:
-      "A measure of how far results swing from the average. It is in the results' units, so you can compare it with your edge. Over n hands it grows with the square root of n; the edge grows with n.",
+      "A measure of how far results swing from average. It is in the results' units, so you can compare it with your edge. Over n hands it grows with the square root of n; the edge grows with n.",
     formula: 'standard deviation over n hands = (standard deviation per 100 hands) x sqrt(n / 100)',
     topics: ['variance-and-bankroll'],
     seeAlso: ['variance', 'sample-size', 'risk-of-ruin', 'expected-value'],
@@ -865,7 +874,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Table stakes',
     short: 'you play only with the units in front of you',
     definition:
-      'You play a hand only with the units in front of you. You cannot add more during the hand. Nobody can force you out by betting more than you have, and you cannot win more than you risked.',
+      'You play only with the units in front of you. You cannot add more during the hand. Nobody can force you out by betting more than you have, and you cannot win more than you risked.',
     topics: ['rules-and-flow'],
     seeAlso: ['all-in', 'side-pot', 'effective-stack', 'uncalled-bet'],
   },

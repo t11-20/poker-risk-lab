@@ -11,7 +11,7 @@ import type { ReactElement } from 'react';
 import { CHECKS_PATH } from '@/lib/checks.ts';
 import { ADULT_NOTICE } from '@/lib/legal-config.ts';
 import { DOCUMENT_DESTINATIONS, NAV_DESTINATIONS, RECORD_DESTINATION } from '@/lib/nav.ts';
-import { RECORD_PATH } from '@/lib/record-data.ts';
+import { RESET_PATH } from '@/lib/record-data.ts';
 import { SessionDuration } from './SessionDuration.tsx';
 
 /** A fixed id, not `useId()`, so the name G3 of the screen-reader certification quotes is greppable. */
@@ -38,7 +38,7 @@ export function SiteFooter(): ReactElement {
           <p className="prl-footer__prose">
             Chips are <strong>units</strong> — free practice counters with no monetary value, which you can{' '}
             {/* The claim needs this link. Plain, because `prl-footer__link` is an inline-flex box. */}
-            <Link href={RECORD_PATH}>reset to the starting amount whenever you like</Link>. Nothing here is a
+            <Link href={RESET_PATH}>reset to the starting amount whenever you like</Link>. Nothing here is a
             recommendation, and no figure is presented as the one correct play.
           </p>
         </div>

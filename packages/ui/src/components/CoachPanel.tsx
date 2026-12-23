@@ -39,6 +39,7 @@ import {
   suggestedCandidate,
 } from '@prl/poker-math';
 import { type ReactElement, type ReactNode, useId } from 'react';
+import { type SizingContext, sizeButtonsLine } from '../bet-sizing.ts';
 import { parseCardText } from '../cards.ts';
 import { cx } from '../cx.ts';
 /**
@@ -92,6 +93,8 @@ export interface CoachPanelProps {
   readonly unnestOnPhone?: boolean;
   /** What the spot turns on that chips do not count. Set, the reading says it counts chips only. */
   readonly uncounted?: string | undefined;
+  /** What the page's `ActionBar` sizes from. Set only beside one, so the reading can name its button. */
+  readonly sizing?: SizingContext | undefined;
 }
 
 const ACTION_WORD: Readonly<Record<ActionCandidate['action'], string>> = {
@@ -579,6 +582,7 @@ interface SuggestionBlockProps {
   readonly suggestion: CoachSuggestion;
   readonly candidate: ActionCandidate | null;
   readonly uncounted: string | undefined;
+  readonly sizing: SizingContext | undefined;
 }
 
 function readingLabel(guide: boolean, uncounted: string | undefined): string {
@@ -596,7 +600,23 @@ function UncountedNote({ uncounted }: { readonly uncounted: string | undefined }
   );
 }
 
-function SuggestionBlock({ id, suggestion, candidate, uncounted }: SuggestionBlockProps): ReactElement {
+function SizeButtonsNote({
+  suggestion: { action, sizeRange },
+  sizing,
+}: Pick<SuggestionBlockProps, 'suggestion' | 'sizing'>): ReactElement | null {
+  if (sizing === undefined || sizeRange === undefined || (action !== 'bet' && action !== 'raise'))
+    return null;
+  const line = sizeButtonsLine(sizeRange, sizing);
+  return line === null ? null : <p className="prl-suggestion__reason">{line}</p>;
+}
+
+function SuggestionBlock({
+  id,
+  suggestion,
+  candidate,
+  uncounted,
+  sizing,
+}: SuggestionBlockProps): ReactElement {
   const changes = withKeys(suggestion.whatWouldChangeIt, 'change');
   const range = suggestion.sizeRange;
   // A bet or raise range is street totals, so "to"; a bare span reads as a raise from one figure to the other.
@@ -628,6 +648,7 @@ function SuggestionBlock({ id, suggestion, candidate, uncounted }: SuggestionBlo
         </span>
       </div>
 
+      <SizeButtonsNote suggestion={suggestion} sizing={sizing} />
       <UncountedNote uncounted={uncounted} />
       {plain === null ? null : <p className="prl-suggestion__plain">{plain}</p>}
       <p className="prl-suggestion__disclaimer">
@@ -738,7 +759,7 @@ function RuleOfThumbLine({ rule }: { readonly rule: EquitySummary['ruleOfThumb']
 }
 
 export function CoachPanel(props: CoachPanelProps): ReactElement {
-  const { report, title = 'Coach analysis', className, unnestOnPhone = false, uncounted } = props;
+  const { report, title = 'Coach analysis', className, unnestOnPhone = false, uncounted, sizing } = props;
   const equity = report.equity;
   const interval = report.uncertainty.confidenceInterval;
   const reportedHalfWidth = equity.confidenceHalfWidthPoints ?? interval?.halfWidthPoints ?? null;
@@ -805,6 +826,7 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
         suggestion={report.suggestion}
         candidate={suggested}
         uncounted={uncounted}
+        sizing={sizing}
       />
 
       <div className="prl-coach__grid">

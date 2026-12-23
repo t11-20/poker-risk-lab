@@ -23,7 +23,7 @@ import {
 } from '../../../packages/poker-ai/src/comparison.ts';
 import { REVIEW_HAND_FOLDED, REVIEW_HAND_SHOWDOWN } from '../src/fixtures/review.ts';
 import { buildHandReplay } from '../src/lib/hand-replay.ts';
-import { worthALook } from '../src/lib/worth-a-look.ts';
+import { unitsPerPoint, worthALook } from '../src/lib/worth-a-look.ts';
 import { analysedHand } from './analysed-hands.ts';
 
 const BIG_BLIND = 20;
@@ -40,7 +40,10 @@ function silenceOf({ action, to }: HandReviewDecision, analysis: CoachReport): s
   const { street, suggestion, candidates, equity, potOdds } = analysis;
   const sized = action === 'bet' || action === 'raise';
   if (sized && !candidates.some((row) => row.action === action && row.to === to)) return 'unpriced size';
-  if (suggestion.confidence === 'low' && (street === 'preflop' || suggestion.action === 'fold')) {
+  if (
+    suggestion.confidence === 'low' &&
+    (street === 'preflop' || (suggestion.action === 'fold' && action === 'call'))
+  ) {
     return 'doubted reading';
   }
   // The two rows compared, one of them several pots at several shares.
@@ -111,6 +114,26 @@ describe('the review and the Legends comparison of one hand', () => {
 });
 
 describe('a reading that was sampled', () => {
+  it('counts what a point of the share is worth to a row as the Coach priced that row', () => {
+    const seen = new Map<string, number>();
+    for (let seed = 1; seed <= 12; seed += 1) {
+      for (const { analysis } of analysedHand(seed).decisions) {
+        if (analysis === null) continue;
+        const { pot } = analysis.potOdds;
+        for (const row of analysis.candidates) {
+          const { potShareIfCalled: share, foldEquityAssumed: folds = 0 } = row;
+          if (!share || analysis.potOdds.splitAcrossPots === true) continue;
+          // What the row wins when called, before its own cost, at the share the Coach used.
+          const won = row.ev - folds * pot + (1 - folds) * row.cost;
+          const said = unitsPerPoint(analysis.potOdds, row) * 100 * share;
+          assert.ok(Math.abs(won - said) < 0.01, `seed ${seed} ${row.derivation}: ${won} against ${said}`);
+          seen.set(row.action, (seen.get(row.action) ?? 0) + 1);
+        }
+      }
+    }
+    for (const action of ['call', 'bet', 'raise']) assert.ok((seen.get(action) ?? 0) > 0, `no ${action}`);
+  });
+
   /** Two opponents all in, so the only choices are to fold or to call `toCall` into 900 units. */
   const spot = (toCall: number, samples: number): CoachReport => {
     const heroCards = parseCards('7h 6h');

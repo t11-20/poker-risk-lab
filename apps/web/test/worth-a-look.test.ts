@@ -195,11 +195,28 @@ describe('the decision worth a look', () => {
     );
   });
 
+  it('still names a shove far behind a fold and a call that are close (REGRESSION)', () => {
+    const shoved: Spot = {
+      action: 'raise',
+      to: 1430,
+      rows: [
+        ['fold', 0],
+        ['call', -2.5],
+        ['raise', -604.6, 1430],
+      ],
+      confidence: 'low',
+    };
+    assert.equal(
+      worthALook(replayOf(null, shoved, null, null))?.sentence,
+      'Decision 2 is worth a look: folding was ahead by 604.6 units.',
+    );
+  });
+
   it('says nothing where the report doubts its own figures', () => {
-    // A fold others may still call, and any low reading before the flop, whose share ignores later bets.
+    // A call others may still join, and any low reading before the flop, whose share ignores later bets.
     const low = (spot: Spot): Spot => ({ ...spot, confidence: 'low' });
     const missed: Spot = { action: 'fold', rows: call(300).rows };
-    assert.equal(worthALook(replayOf(null, low(call(-300)), null, null)), null, 'a fold');
+    assert.equal(worthALook(replayOf(null, low(call(-300)), null, null)), null, 'a call');
     assert.equal(worthALook(replayOf(low(missed), null, null, null)), null, 'before the flop');
     assert.equal(worthALook(replayOf(null, low(missed), null, null))?.index, 4);
     assert.equal(worthALook(replayOf(null, { ...call(-300), confidence: 'moderate' }, null, null))?.index, 4);

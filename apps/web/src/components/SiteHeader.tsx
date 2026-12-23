@@ -26,6 +26,7 @@ import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { fetchSession, subscribeToAcceptedMutations } from '@/lib/api.ts';
 import { isCurrentDestination, NAV_DESTINATIONS, RECORD_DESTINATION } from '@/lib/nav.ts';
 import { keepSession, type SessionKeeper } from '@/lib/page-return.ts';
+import { RESET_PATH } from '@/lib/record-data.ts';
 import { MobileNav } from './MobileNav.tsx';
 import { NavigationPending } from './NavigationPending.tsx';
 import { ThemeToggle } from './ThemeToggle.tsx';
@@ -223,7 +224,7 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
                   label="Practice units"
                   linkAs={Link}
                   recordHref={RECORD_DESTINATION.href}
-                  resetHref={RECORD_DESTINATION.href}
+                  resetHref={RESET_PATH}
                   route={pathname}
                   units={units.units}
                 />

@@ -627,7 +627,7 @@ test(`facing a bet at exactly nine in ten equity, a fold gets nothing — exampl
 });
 
 test(`what a decision says is what it did: the named action, its printed share, its traits and its sizes — property-tested (${DECISIONS.length} decisions, the same seeds)`, (t) => {
-  const reached = { named: 0, sized: 0, replayed: 0, explained: 0, sampledNonModal: 0 };
+  const reached = { named: 0, sized: 0, replayed: 0, explained: 0, sampledNonModal: 0, rivalNamed: 0 };
   for (const { spot, difficulty, profileIndex, decision } of DECISIONS) {
     const profile = PROFILES[profileIndex];
     assert.ok(profile);
@@ -664,8 +664,8 @@ test(`what a decision says is what it did: the named action, its printed share, 
     const prefers = chosen.probability > Math.max(0, ...others);
     const said = (
       prefers
-        ? /^This model prefers to (fold|check|call|bet to ([\d,]+)|raise to ([\d,]+)) here, with (\d+\.\d)% of its weight on that action\./u
-        : /^This model's sampled action here was to (fold|check|call|bet to ([\d,]+)|raise to ([\d,]+)), with (\d+\.\d)% of its weight on it\. Another action carried (more|as much) weight\./u
+        ? /^This model prefers to (fold|check|call|bet to ([\d,]+)|raise to ([\d,]+)) here\. This time that had a (\d+\.\d)% chance\. It rates/u
+        : /^This model chose to (fold|check|call|bet to ([\d,]+)|raise to ([\d,]+)) here\. This time that (?:had a (\d+\.\d)% chance, and (fold|check|call|bet to [\d,]+|raise to [\d,]+) had a higher one, (\d+\.\d)%\. It picks at random, so the likelier action does not always come up|and (fold|check|call|bet to [\d,]+|raise to [\d,]+) had the same chance, (\d+\.\d)%, and it picks at random)\. It rates/u
     ).exec(decision.modelPreference);
     assert.ok(said, `${label}: the headline does not name an action: ${decision.modelPreference}`);
     const action = said[1] ?? '';
@@ -678,7 +678,21 @@ test(`what a decision says is what it did: the named action, its printed share, 
       sameAction(named, decision.action),
       `${label}: says ${action}, did ${JSON.stringify(decision.action)}`,
     );
-    assert.equal(said[4], (chosen.probability * 100).toFixed(1), `${label}: printed a share it did not give`);
+    const tied = !prefers && top === chosen.probability;
+    const share = tied ? said[8] : said[4];
+    assert.equal(share, (chosen.probability * 100).toFixed(1), `${label}: printed a share it did not give`);
+    if (!prefers) {
+      // "Another action carried more weight" named nothing, and read as the sentence denying itself.
+      const likelier = tied ? said[7] : said[5];
+      const rival = decision.distribution.find(
+        (entry) => entry !== chosen && entry.action.type === likelier?.split(' ')[0],
+      );
+      assert.equal(rival?.probability, top, `${label}: "${likelier}" is not the likelier action`);
+      if (!tied) {
+        assert.equal(said[6], (top * 100).toFixed(1), `${label}: printed a share the rival did not have`);
+      }
+      reached.rivalNamed += 1;
+    }
     // Preflop the figure is the hand's rank inside its declared playing range, not a share of the opponent's.
     const standing = `${(decision.strength.relativeStrength * 100).toFixed(1)}% of the hands it`;
     const standingSentence =
@@ -749,6 +763,7 @@ test(`what a decision says is what it did: the named action, its printed share, 
   reach(reached.named, DECISIONS.length, 'headlines parsed');
   reach(reached.sized, 200, 'bet and raise sizes checked');
   reach(reached.sampledNonModal, 60, 'decisions that sampled an action other than the most likely');
+  reach(reached.rivalNamed, 60, 'headlines that named the likelier action');
   t.diagnostic(JSON.stringify(reached));
 });
 

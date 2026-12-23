@@ -196,7 +196,7 @@ function assertDecisionIsWellFormed(
     `${where}: modelPreference impersonates: ${decision.modelPreference}`,
   );
   assert.ok(
-    /^This model(?: prefers|'s sampled action)/u.test(decision.modelPreference),
+    /^This model (?:prefers|chose) to /u.test(decision.modelPreference),
     `${where}: the headline must be a statement about the model: ${decision.modelPreference}`,
   );
   assert.ok(
@@ -336,10 +336,10 @@ test('every proposed action is legal, integer-sized and inside the engine bounds
   );
 });
 
-function fixedFlopSpot(): { state: HandState; seat: SeatIndex } {
+function fixedFlopSpot(stack = 400): { state: HandState; seat: SeatIndex } {
   const deck = stackedDeck({ 1: 'AhKd', 0: 'Qc7s' }, [1, 0], 'Kh 8d 3c');
   let state = dealHand({
-    stacks: [400, 400],
+    stacks: [stack, stack],
     buttonSeat: 0,
     seed: 5,
     config: { maxSeats: 2 },
@@ -379,6 +379,33 @@ test('the bot counts chips already bet this street in its effective stack, as th
   state = applyAction(state, 1, { type: 'bet', to: 100 }).state;
   // 498 behind plus the 100 bet can still come against 998: 598 effective.
   assert.match(depthAt(state, 0), /^Stack depth: at 299 big blinds effective/);
+});
+
+test('the stack-depth line claims an effect only where the setting has one', () => {
+  const at = (state: HandState, seat: SeatIndex, stackDepthAdjustment: number) => {
+    const { distribution, whatChangedIt } = decide(
+      inputFor({
+        state,
+        seat,
+        traits: { ...traitsFor('mixed-game-generalist'), stackDepthAdjustment },
+        difficulty: fastSettings('realistic'),
+        seed: 3,
+      }),
+    );
+    const note = whatChangedIt.find((entry) => entry.startsWith('Stack depth:')) ?? '';
+    return { note, chances: distribution.map((entry) => entry.probability) };
+  };
+  const first = dealHand({ stacks: [120, 120], buttonSeat: 0, seed: 11, config: { maxSeats: 2 } });
+  const [none, full] = [at(first, 0, 0), at(first, 0, 1)];
+  assert.deepEqual(none.chances, full.chances);
+  assert.match(full.note, /setting of 1 does not affect its first choice before the flop\.$/u);
+
+  // 19 big blinds: the setting changes nothing at 40 or more.
+  const flop = fixedFlopSpot(40);
+  const [flat, moved] = [at(flop.state, flop.seat, 0), at(flop.state, flop.seat, 1)];
+  assert.notDeepEqual(flat.chances, moved.chances);
+  assert.match(flat.note, /it is as ready as usual to put chips in\./u);
+  assert.match(moved.note, /times as ready as usual to put chips in\./u);
 });
 
 test('the reasons for a deep pot group every amount', () => {
@@ -815,6 +842,7 @@ test('the reasoning names driving traits, counterfactuals and the price', () => 
   }
   const joined = decision.whatChangedIt.join(' | ');
   assert.match(joined, /Position:/, 'position is one of the counterfactuals');
+  assert.doesNotMatch(joined, /multiplied by|scaled by/u, 'the workings are named, not what they do');
   assert.match(joined, /Stack depth:/, 'stack depth is one of the counterfactuals');
   assert.match(joined, /Price:/, 'the price is one of the counterfactuals');
   assert.match(joined, /Opponent read:/, 'the state of the read is stated, including when there is none');

@@ -6,6 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { glossaryParts } from '@prl/contracts';
 import { collectContentProblems, content, readRawContent } from '../src/index.ts';
 
 function withShort(id: string, short: unknown): readonly string[] {
@@ -104,7 +105,32 @@ function definitionShapeProblems(
   return problems;
 }
 
+/** Two openings that must differ: one quotes held figures, one states the bar a clean out needs. */
+const OPENS_ITS_OWN_WAY = ['dirty-out', 'rule-of-2-and-4'];
+
+/** Entries that print their short meaning, then nearly the same sentence again. */
+function saidTwice(
+  entries: readonly { readonly id: string; readonly short?: string; readonly definition: string }[],
+): string[] {
+  const long = (text: string) => new Set(text.toLowerCase().match(/[a-z0-9]{4,}/gu) ?? []);
+  return entries
+    .filter((entry) => {
+      const { lead, rest } = glossaryParts(entry);
+      if (lead === null || rest === null) return false;
+      const words = [...long(lead)];
+      const next = long(sentencesOf(rest)[0] ?? '');
+      return words.length > 0 && words.filter((word) => next.has(word)).length / words.length >= 0.6;
+    })
+    .map((entry) => entry.id);
+}
+
 describe('a glossary definition', () => {
+  it('does not say its short meaning twice', () => {
+    const entries = content().glossary;
+    assert.ok(entries.length >= 100, `only ${entries.length} definitions read`);
+    assert.deepEqual(saidTwice(entries).sort(), OPENS_ITS_OWN_WAY);
+  });
+
   it('keeps every shipped sentence at 25 words or fewer, and at most three sentences', () => {
     const entries = content().glossary.map((entry) => ({ id: entry.id, definition: entry.definition }));
     assert.ok(entries.length >= 100, `only ${entries.length} definitions read`);

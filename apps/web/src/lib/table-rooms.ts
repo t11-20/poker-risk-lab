@@ -68,7 +68,7 @@ export const FRIENDS_TABLE_REQUEST: CreateRoomRequest = {
 export const READER_SEAT = 0;
 
 /**
- * Never mints. `resumeRememberedTable` runs on page load, and minting there would give an expired tab
+ * Never mints. `tableOnPageLoad` runs on page load, and minting there would give an expired tab
  * a new stranger's account.
  */
 export async function readSession(signal?: AbortSignal): Promise<TableSession | null> {
@@ -247,44 +247,21 @@ export interface ResumeDependencies {
   readonly listRooms: (signal: AbortSignal) => Promise<readonly RoomSummary[]>;
 }
 
-/** A fresh tab can name the reader's existing bot table without joining it. */
-export async function hasWaitingTable(
-  signal: AbortSignal,
-  dependencies: ResumeDependencies = { readSession, listRooms },
-): Promise<boolean> {
-  const session = await dependencies.readSession(signal);
-  if (session === null || signal.aborted) return false;
-  return chooseRoom(await dependencies.listRooms(signal), session.user.id, null) !== null;
-}
-
-/** Asks nothing when the tab remembers no room. */
-export async function resumeRememberedTable(
-  rememberedId: string | null,
-  signal: AbortSignal,
-  dependencies: ResumeDependencies = { readSession, listRooms },
-  legendMatch?: LegendMatch,
-): Promise<{ readonly session: TableSession; readonly room: RoomSummary } | null> {
-  if (rememberedId === null) return null;
-  const session = await dependencies.readSession(signal);
-  if (session === null) return null;
-  const rooms = await dependencies.listRooms(signal);
-  // On a Legends page, only that page's match, and only while it is still running.
-  const room =
-    legendMatch === undefined
-      ? resumableRoom(rooms, rememberedId)
-      : (rooms.find(
-          (entry) => entry.id === rememberedId && isRunningMatch(entry, session.user.id, legendMatch),
-        ) ?? null);
-  return room === null ? null : { session, room };
+/** The rooms a page load read, so the page can say what a press would close without asking again. */
+export interface RoomsHeld {
+  readonly userId: string;
+  readonly rooms: readonly RoomSummary[];
 }
 
 export type PageLoadTable =
   | { readonly kind: 'waiting' }
   | { readonly kind: 'resumed'; readonly session: TableSession; readonly room: RoomSummary }
-  | { readonly kind: 'gone' };
+  /** `held` is null when the session has gone too. */
+  | { readonly kind: 'gone'; readonly held: RoomsHeld | null }
+  | { readonly kind: 'none'; readonly held: RoomsHeld };
 
 /**
- * What a page load may learn without a press. A Legends page with no remembered match asks nothing,
+ * What a page load may learn without a press. A Legends page with no remembered room asks nothing,
  * because its "Deal me in" opens a match, not the bot table a fresh `/play` tab can say is waiting.
  */
 export async function tableOnPageLoad(
@@ -293,10 +270,19 @@ export async function tableOnPageLoad(
   legendMatch?: LegendMatch,
   dependencies: ResumeDependencies = { readSession, listRooms },
 ): Promise<PageLoadTable | null> {
+  if (rememberedId === null && legendMatch !== undefined) return null;
+  const session = await dependencies.readSession(signal);
+  if (session === null || signal.aborted) return rememberedId === null ? null : { kind: 'gone', held: null };
+  const rooms = await dependencies.listRooms(signal);
+  const userId = session.user.id;
+  const held = { userId, rooms };
   if (rememberedId === null) {
-    if (legendMatch !== undefined) return null;
-    return (await hasWaitingTable(signal, dependencies)) ? { kind: 'waiting' } : null;
+    return chooseRoom(rooms, userId, null) === null ? { kind: 'none', held } : { kind: 'waiting' };
   }
-  const resumed = await resumeRememberedTable(rememberedId, signal, dependencies, legendMatch);
-  return resumed === null ? { kind: 'gone' } : { kind: 'resumed', ...resumed };
+  // On a Legends page, only that page's match, and only while it is still running.
+  const room =
+    legendMatch === undefined
+      ? resumableRoom(rooms, rememberedId)
+      : rooms.find((entry) => entry.id === rememberedId && isRunningMatch(entry, userId, legendMatch));
+  return room == null ? { kind: 'gone', held } : { kind: 'resumed', session, room };
 }

@@ -1243,7 +1243,6 @@ describe('what /terms says about money, and the absence of a payment path', () =
    */
   const ALLOWED: ReadonlyArray<readonly [string, string]> = [
     ['apps/web/src/app/privacy/page.tsx', 'the page denying that payment details are held'],
-    ['apps/web/src/fixtures/learn-glossary.ts', 'the glossary definition of an ante'],
     ['packages/ui/src/styles/tokens.css', 'a typography note citing Stripe as a reference'],
     ['packages/ui/src/styles/components.css', 'a hatch pattern drawn from stripes'],
   ];

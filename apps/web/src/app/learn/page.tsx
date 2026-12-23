@@ -165,7 +165,7 @@ export default async function LearnPage(): Promise<ReactElement> {
       <Onboarding />
 
       <Panel className="prl-learn-glossary-cta" title="The glossary">
-        <p>A hundred and two terms in plain words.</p>
+        <p>A hundred and three terms in plain words.</p>
         <Link className="prl-btn prl-btn--secondary prl-btn--md" href={GLOSSARY_PATH}>
           Open the glossary
         </Link>

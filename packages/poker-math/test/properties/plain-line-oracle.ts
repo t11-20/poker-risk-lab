@@ -28,7 +28,10 @@ const GAP = '(under 0\\.05|[\\d.]+) units';
 const NOISE = 1e-6;
 
 const TEMPLATES: readonly (readonly [string, RegExp])[] = [
-  ['guide', /^Starting guide: (fold|call|raise)\. Your hand is in the top [\d.]+%/u],
+  [
+    'guide',
+    /^Starting guide: (fold|call|raise)\. (?:Your hand is in the top [\d.]+%|About \d+% of starting hands are stronger\.)/u,
+  ],
   [
     'weak hand',
     /^Call\. The price is good, but a weak hand often folds to a later bet and wins less than your share suggests\.$/u,

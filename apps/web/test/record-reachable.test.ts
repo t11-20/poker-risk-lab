@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { NAV_DESTINATIONS, RECORD_DESTINATION } from '../src/lib/nav.ts';
-import { RECORD_PATH } from '../src/lib/record-data.ts';
+import { RECORD_PATH, RESET_PATH } from '../src/lib/record-data.ts';
 
 const read = (path: string): string => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 
@@ -34,7 +34,7 @@ describe('the reader’s record is in the navigation', () => {
     const badge = /<UnitsBadge\b[\s\S]*?\/>/u.exec(header)?.[0];
     assert.ok(badge !== undefined, 'no <UnitsBadge> in the header');
     assert.match(badge, /recordHref=\{RECORD_DESTINATION\.href\}/u);
-    assert.match(badge, /resetHref=\{RECORD_DESTINATION\.href\}/u);
+    assert.match(badge, /resetHref=\{RESET_PATH\}/u);
     // A client navigation, not a document load, from the one control that is on every page.
     assert.match(badge, /linkAs=\{Link\}/u);
     // The badge has no router of its own, so the route closes the explanation when the reader moves on.
@@ -57,6 +57,20 @@ describe('the reader’s record is in the navigation', () => {
       if (path === 'components/MobileNav.tsx') assert.match(source, /<SuitMark area=\{null\}/u);
       else assert.doesNotMatch(source, /<SuitMark area=\{null\}/u);
     });
+  }
+});
+
+it('opens at the reset from the home and footer links that promise one (REGRESSION)', () => {
+  // The top of /record is 2,335px above the button on a 390px phone.
+  assert.equal(RESET_PATH, '/record#reset-units');
+  assert.match(code('app/record/page.tsx'), /<section className="prl-stack" id=\{RESET_ID\}>/u);
+  for (const path of ['app/page.tsx', 'components/SiteFooter.tsx']) {
+    const links = [...code(path).matchAll(/<Link href=\{(\w+)\}>reset to the starting amount/gu)];
+    assert.deepEqual(
+      links.map(([, target]) => target),
+      ['RESET_PATH'],
+      path,
+    );
   }
 });
 

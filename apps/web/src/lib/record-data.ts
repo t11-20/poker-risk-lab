@@ -10,6 +10,10 @@ import { apiGet, isApiUnavailable, isSignedOut, safeFetch } from './api.ts';
 
 export const RECORD_PATH = '/record';
 
+/** The reset sits far down the page on a phone, so a link that promises it opens there. */
+export const RESET_ID = 'reset-units';
+export const RESET_PATH = `${RECORD_PATH}#${RESET_ID}`;
+
 /** Fixed order, reading to table play. Never sorted by size, which would make a leaderboard of one. */
 export type RecordFigureName =
   | 'lessonsCompleted'

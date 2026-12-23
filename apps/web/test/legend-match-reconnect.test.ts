@@ -17,9 +17,9 @@ import type {
 } from '@prl/contracts';
 import {
   BOT_TABLE_REQUEST,
-  resumeRememberedTable,
   runningLegendMatchOf,
   type TableSession,
+  tableOnPageLoad,
 } from '../src/lib/table-rooms.ts';
 import { readServerMessage } from '../src/lib/table-socket.ts';
 import { openPracticeRoom, type PracticeRoomDependencies } from '../src/lib/use-live-table.ts';
@@ -123,12 +123,11 @@ async function press(rooms: readonly RoomSummary[]) {
 }
 
 async function resume(rooms: readonly RoomSummary[], remembered: string) {
-  return await resumeRememberedTable(
-    remembered,
-    signal,
-    { readSession: () => Promise.resolve(SESSION), listRooms: () => Promise.resolve(rooms) },
-    PAGE,
-  );
+  const loaded = await tableOnPageLoad(remembered, signal, PAGE, {
+    readSession: () => Promise.resolve(SESSION),
+    listRooms: () => Promise.resolve(rooms),
+  });
+  return loaded?.kind === 'resumed' ? loaded : null;
 }
 
 describe('"Deal me in" on the page of a match still running', () => {

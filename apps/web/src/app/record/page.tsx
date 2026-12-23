@@ -17,6 +17,7 @@ import {
   RECORD_EXPLANATIONS,
   RECORD_FIGURES,
   RECORD_LABELS,
+  RESET_ID,
   type RecordFigureName,
 } from '@/lib/record-data.ts';
 import {
@@ -95,18 +96,13 @@ function UpNextPanel({ next }: { readonly next: RecordUpNext }): ReactElement {
 /** Shown in every state. */
 function ResetPanel({ signedOut }: { readonly signedOut: boolean }): ReactElement {
   return (
-    <section className="prl-stack" id="reset-units">
+    <section className="prl-stack" id={RESET_ID}>
       <h3>Reset your units</h3>
       <p className="prl-prose">
         Units are free practice counters with no value of any kind: they cannot be bought, transferred,
         redeemed or cashed out. Resetting them puts your balance back to the starting amount and puts every
         seat you currently hold back to its table’s starting stack. It costs nothing, it is not recorded as
         anything, and you may do it as often as you like.
-      </p>
-      <p className="prl-prose">
-        It does not erase anything. The hands you have played stay in your history, and the net figure on this
-        page is a sum over those hands rather than a balance — so it does not move either. A reset that
-        quietly rewrote a finished table’s numbers would be editing the record instead of clearing the board.
       </p>
       {signedOut ? (
         <p className="prl-btn-row">
@@ -117,6 +113,11 @@ function ResetPanel({ signedOut }: { readonly signedOut: boolean }): ReactElemen
       ) : (
         <UnitsReset />
       )}
+      <p className="prl-prose">
+        It does not erase anything. The hands you have played stay in your history, and the net figure on this
+        page is a sum over those hands rather than a balance — so it does not move either. A reset that
+        quietly rewrote a finished table’s numbers would be editing the record instead of clearing the board.
+      </p>
     </section>
   );
 }
