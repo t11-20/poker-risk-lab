@@ -242,7 +242,7 @@ describe('coming back to the page', () => {
     assert.equal(firstShowing('two'), true);
     assert.equal(firstShowing('one'), false);
     const source = readFileSync(new URL('../src/app/record/FreshOnReturn.tsx', import.meta.url), 'utf8');
-    assert.match(source, /if \(!firstShowing\(renderId\)\) router\.refresh\(\);/u);
+    assert.match(source, /if \(!firstShowing\(renderId\) && navigator\.onLine\) router\.refresh\(\);/u);
     const page = readFileSync(new URL('../src/app/record/page.tsx', import.meta.url), 'utf8');
     assert.match(page, /<FreshOnReturn renderId=\{crypto\.randomUUID\(\)\} \/>/u);
   });

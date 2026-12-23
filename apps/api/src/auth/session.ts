@@ -316,6 +316,9 @@ export const sessionPlugin: FastifyPluginAsync<SessionPluginOptions> = (app, opt
   app.decorate('sessionStore', options.store);
 
   app.addHook('preHandler', async (request, reply) => {
+    // Liveness answers from memory with no rate limit, so a cookie must not make it query the database.
+    if (request.routeOptions.config?.rateLimit === false) return;
+
     const outcome = await resolveSession(request, options.store);
     request.session = outcome.session;
     request.sessionRejection = outcome.rejection;

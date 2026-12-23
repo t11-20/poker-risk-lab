@@ -1120,6 +1120,30 @@ describe('the session cookie ends when its row does', () => {
 });
 
 describe('what a request carrying a session cookie gets back', () => {
+  it('is liveness from memory, with no session lookup, however dead the database is', async () => {
+    const fake = createFakeStore();
+    let lookups = 0;
+    const sessions = {
+      ...fake.store.sessions,
+      findValidByToken: () => {
+        lookups += 1;
+        return Promise.reject(new Error('the database is gone'));
+      },
+    };
+    const app = await wholeApp({ ...fake, store: { ...fake.store, sessions } });
+    const cookies = { prl_session: app.signCookie(fake.seedSession(fake.seedUser().id).token) };
+
+    const health = await app.inject({ method: 'GET', url: '/api/v1/health', cookies });
+    assert.equal(health.statusCode, 200);
+    assert.equal(lookups, 0);
+    assert.deepEqual(sessionCookies(health), []);
+
+    const read = await app.inject({ method: 'GET', url: '/api/v1/auth/session', cookies });
+    assert.equal(read.statusCode, 500, 'control: a route that needs the session fails without it');
+    assert.equal(lookups, 1);
+    await app.close();
+  });
+
   it('is the cookie and no-store from every answer after the session lookup, a 304 included', async () => {
     const store = createFakeStore();
     const app = await wholeApp(store);
