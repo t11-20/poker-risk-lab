@@ -9,7 +9,7 @@ page/apps/web/src/app/play/LiveTable.tsx	550	0	Says why no hand is dealt once no
 page/apps/web/src/app/record/DeleteAccount.tsx	477	6	Says it cannot tell whether the account went when no answer came back
 page/apps/web/src/app/record/GuestRecordReach.tsx	51	0	Says how often to come back, now that a visit really does keep the record
 page/apps/web/src/components/LessonRead.tsx	13	0	The button says that it marks the lesson before it goes on, and the plain link does not
-page/apps/web/src/components/SpotEditor.tsx	436	1	Says a copy counts raising where the Lab scenario leaves it out
+page/apps/web/src/components/SpotEditor.tsx	435	1	Says a copy counts raising where the Lab scenario leaves it out
 page/apps/web/src/lib/api.ts	63	0	Two plain failure sentences replace technical ones the count never saw
 page/apps/web/src/lib/compare-scenario.ts	195	0	Says where the comparison lets an opponent fold, or counts a raise, and the scenario does not
 page/apps/web/src/lib/deck-proof.ts	211	0	Names the button the shown hands are placed from, or says the review sent none

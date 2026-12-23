@@ -281,7 +281,11 @@ describe('the spot editor says what a copy adds', () => {
         ),
       );
       const leavesOut = actionsSetAside?.includes('raise') === true;
-      assert.equal(/The scenario leaves raising out\. This page counts it/u.test(html), leavesOut, id);
+      assert.equal(
+        /The scenario leaves raising out\. This page counts a raise wherever one is possible/u.test(html),
+        leavesOut,
+        id,
+      );
       if (leavesOut) leftOut += 1;
       else counted += 1;
     }

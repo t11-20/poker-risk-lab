@@ -5,9 +5,9 @@
 import { Button, browserAbandonedFocus } from '@prl/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ReactElement, useEffect, useRef, useState } from 'react';
+import { type ReactElement, type RefObject, useEffect, useRef, useState } from 'react';
 import {
-  hrefAfterReading,
+  goesOnAfterReading,
   LESSON_READ_CONFIRMATION,
   type LessonReadOutcome,
   lessonReadNote,
@@ -29,33 +29,18 @@ const IDLE: LessonReadOutcome = { state: 'idle' };
 /** A fresh object per press, so the send effect can guard on identity and a retry posts again. */
 interface Press {
   readonly lessonId: string;
-  readonly nextHref: string | null;
 }
 
-export function LessonRead(props: LessonReadProps): ReactElement {
-  const { lessonId, lessonTitle, completed, next } = props;
-  const nextHref = next?.href ?? null;
-  const router = useRouter();
-  const [press, setPress] = useState<Press | null>(null);
-  const [submitted, setSubmitted] = useState<LessonReadOutcome>(IDLE);
-  const outcome: LessonReadOutcome =
-    completed && submitted.state !== 'recorded' ? { state: 'recorded', completedAt: null } : submitted;
-
-  const posted = useRef(new Map<string, Press>());
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const statusRef = useRef<HTMLParagraphElement>(null);
-  const restoreFocus = useRef(false);
-
-  /** One controller aborted on unmount. A per-press one would abort the POST on any re-render above. */
-  const submissions = useRef<AbortController | null>(null);
-  useEffect(() => () => submissions.current?.abort(), []);
-
-  /** This component outlives a followed link until the new page is ready, so unmounting is too late a sign. */
-  const choseAnotherWay = useRef(false);
+/**
+ * Set once the reader follows a link or goes Back. The lesson stays mounted until the page they chose is
+ * ready, so its unmounting comes too late to tell.
+ */
+function useChoseAnotherWay(): RefObject<boolean> {
+  const chose = useRef(false);
   useEffect(() => {
     const note = (event: Event): void => {
       if (event.type === 'popstate' || (event.target instanceof Element && event.target.closest('a[href]'))) {
-        choseAnotherWay.current = true;
+        chose.current = true;
       }
     };
     document.addEventListener('click', note, true);
@@ -65,6 +50,28 @@ export function LessonRead(props: LessonReadProps): ReactElement {
       window.removeEventListener('popstate', note);
     };
   }, []);
+  return chose;
+}
+
+export function LessonRead(props: LessonReadProps): ReactElement {
+  const { lessonId, lessonTitle, completed, next } = props;
+  const router = useRouter();
+  const [press, setPress] = useState<Press | null>(null);
+  const [submitted, setSubmitted] = useState<LessonReadOutcome>(IDLE);
+  const outcome: LessonReadOutcome =
+    completed && submitted.state !== 'recorded' ? { state: 'recorded', completedAt: null } : submitted;
+
+  const posted = useRef(new Map<string, Press>());
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const nextLinkRef = useRef<HTMLAnchorElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const restoreFocus = useRef(false);
+
+  /** One controller aborted on unmount. A per-press one would abort the POST on any re-render above. */
+  const submissions = useRef<AbortController | null>(null);
+  useEffect(() => () => submissions.current?.abort(), []);
+
+  const choseAnotherWay = useChoseAnotherWay();
 
   useEffect(() => {
     if (press === null) return;
@@ -83,13 +90,14 @@ export function LessonRead(props: LessonReadProps): ReactElement {
         document.activeElement === buttonRef.current,
       );
       setSubmitted(answer);
-      const href = hrefAfterReading(answer, press.nextHref, choseAnotherWay.current);
-      if (href === null) return;
+      if (answer.state !== 'recorded') return;
+      const goesOn = goesOnAfterReading(answer, choseAnotherWay.current);
       // Drops the router's stored pages first, or Back would show Learn and this lesson still unread.
       router.refresh();
-      router.push(href);
+      // Pressing the link, not `router.push`, so a slow lesson gets the same loading message as any link.
+      if (goesOn) nextLinkRef.current?.click();
     })();
-  }, [press, router]);
+  }, [press, router, choseAnotherWay]);
 
   const working = outcome.state === 'pending';
   const done = outcome.state === 'recorded';
@@ -111,7 +119,7 @@ export function LessonRead(props: LessonReadProps): ReactElement {
               variant="primary"
               className="prl-learn-titled-btn"
               onClick={() => {
-                if (!working) setPress({ lessonId, nextHref });
+                if (!working) setPress({ lessonId });
               }}
               aria-disabled={working ? true : undefined}
               aria-busy={working ? true : undefined}
@@ -125,6 +133,7 @@ export function LessonRead(props: LessonReadProps): ReactElement {
           {/* A plain link while the lesson is unread, because it goes on without marking anything. */}
           {next === null ? null : (
             <Link
+              ref={nextLinkRef}
               className={
                 done ? 'prl-btn prl-btn--primary prl-btn--md prl-learn-titled-btn' : 'prl-learn-read__skip'
               }

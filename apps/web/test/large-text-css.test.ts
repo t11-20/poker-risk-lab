@@ -21,7 +21,7 @@ const rules = {
       ['.prl-learn-lesson__prereq a', '.prl-learn-glossary__related-btn', '.prl-term__related-link'],
       { 'min-width': '0', 'max-width': '100%', 'padding-inline': '12px', 'overflow-wrap': 'anywhere' },
     ],
-    [['.prl-learn-words a'], { 'max-width': '100%', 'overflow-wrap': 'anywhere' }],
+    [['.prl-learn-words a', '.prl-learn-read__skip'], { 'max-width': '100%', 'overflow-wrap': 'anywhere' }],
   ],
   legends: [
     [['.prl-legend-contrast__group'], { 'padding-inline': '16px' }],

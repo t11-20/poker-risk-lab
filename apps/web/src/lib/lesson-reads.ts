@@ -29,12 +29,8 @@ export function shouldFocusLessonReadStatus(outcome: LessonReadOutcome, buttonHa
  * Only a stored read goes on. Any other answer keeps the reader here, beside the note that says why.
  * A reader who chose another way out while the answer was coming keeps that choice.
  */
-export function hrefAfterReading(
-  outcome: LessonReadOutcome,
-  nextHref: string | null,
-  choseAnotherWay: boolean,
-): string | null {
-  return outcome.state === 'recorded' && !choseAnotherWay ? nextHref : null;
+export function goesOnAfterReading(outcome: LessonReadOutcome, choseAnotherWay: boolean): boolean {
+  return outcome.state === 'recorded' && !choseAnotherWay;
 }
 
 /** `completed: false` is valid on the wire, and this client never sends it. */

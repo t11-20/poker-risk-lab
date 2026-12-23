@@ -506,7 +506,7 @@ function EditorNotes(props: {
             ? `Your edit of "${linked}". The original scenario is unchanged.`
             : `A copy of "${linked}". Saving keeps your copy in this browser; the original stays as it is.`}
           {setsRaiseAside
-            ? ' The scenario leaves raising out. This page counts it, so it can suggest a raise.'
+            ? ' The scenario leaves raising out. This page counts a raise wherever one is possible.'
             : null}
         </p>
       )}

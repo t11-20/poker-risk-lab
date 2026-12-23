@@ -359,7 +359,7 @@ export function samplingAssumption(samples: number): string {
 
 function assumptionsFor(spec: EquitySpec, method: EquityResult['method'], samples: number): string[] {
   const notes: string[] = [];
-  notes.push('Nobody bets or folds from here. Real betting can change what you win.');
+  notes.push('This assumes nobody bets or folds from here. Any more betting could change what you win.');
   for (const player of spec.players) {
     const combos = player.range.combos.length;
     const holds = holdsClause(player.label);

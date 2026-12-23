@@ -184,7 +184,7 @@ page/apps/web/src/components/ScenarioStage.tsx	347	0
 page/apps/web/src/components/SessionDuration.tsx	31	0
 page/apps/web/src/components/SiteFooter.tsx	118	1
 page/apps/web/src/components/SiteHeader.tsx	33	0
-page/apps/web/src/components/SpotEditor.tsx	436	1
+page/apps/web/src/components/SpotEditor.tsx	435	1
 page/apps/web/src/components/SpotList.tsx	70	0
 page/apps/web/src/components/TableOverNotice.tsx	57	0
 page/apps/web/src/components/TableStage.tsx	206	0

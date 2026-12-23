@@ -11,7 +11,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { LessonReadResponse } from '@prl/contracts';
 import {
-  hrefAfterReading,
+  goesOnAfterReading,
   LESSON_READ_BODY,
   type LessonReadState,
   lessonReadNote,
@@ -76,18 +76,17 @@ it('hands off focus only when the focused completion button is about to disappea
 });
 
 describe('only a stored read goes on to the next lesson', () => {
-  it('stays on the page for every other answer, and where there is no next lesson', () => {
-    const recorded = outcomeFor(reply('2026-08-19T10:59:00.000Z'));
-    assert.equal(hrefAfterReading(recorded, '/learn/next', false), '/learn/next');
-    assert.equal(hrefAfterReading(recorded, null, false), null);
+  const recorded = outcomeFor(reply('2026-08-19T10:59:00.000Z'));
+
+  it('stays on the page for every other answer', () => {
+    assert.equal(goesOnAfterReading(recorded, false), true);
     for (const state of ['idle', 'pending', 'anonymous', 'unavailable'] as const) {
-      assert.equal(hrefAfterReading({ state }, '/learn/next', false), null, state);
+      assert.equal(goesOnAfterReading({ state }, false), false, state);
     }
   });
 
   it('leaves a reader alone who followed another link while the answer was coming', () => {
-    const recorded = outcomeFor(reply('2026-08-19T10:59:00.000Z'));
-    assert.equal(hrefAfterReading(recorded, '/learn/next', true), null);
+    assert.equal(goesOnAfterReading(recorded, true), false);
     const component = read('components', 'LessonRead.tsx');
     assert.match(component, /document\.addEventListener\('click', note, true\)/u);
     assert.match(component, /window\.addEventListener\('popstate', note\)/u);
@@ -95,11 +94,11 @@ describe('only a stored read goes on to the next lesson', () => {
     assert.match(component, /posted\.current\.set\([^)]*\);\s*choseAnotherWay\.current = false;/u);
   });
 
-  it('asks that rule before it navigates, and drops the stored pages before it leaves', () => {
+  it('asks that rule, drops the stored pages, and only then presses the link', () => {
     // Without the refresh, Back shows the router's old copy, with the lesson still unread.
     assert.match(
       read('components', 'LessonRead.tsx'),
-      /hrefAfterReading\(answer, press\.nextHref, choseAnotherWay\.current\);\s*if \(href === null\) return;\s*(?:\/\/.*\s*)?router\.refresh\(\);\s*router\.push\(href\);/u,
+      /if \(signal\.aborted\) return;[\s\S]*if \(answer\.state !== 'recorded'\) return;\s*const goesOn = goesOnAfterReading\(answer, choseAnotherWay\.current\);\s*(?:\/\/.*\s*)?router\.refresh\(\);\s*(?:\/\/.*\s*)?if \(goesOn\) nextLinkRef\.current\?\.click\(\);/u,
     );
   });
 });
@@ -150,10 +149,7 @@ describe('the completion is claimed by the learner, not inferred from a page loa
     const component = read('components', 'LessonRead.tsx');
     // The press mints the value the send effect is guarded on. Otherwise the effect is an on-mount
     // recording, which a prefetch, a crawler and a back-button all trigger.
-    assert.match(
-      component,
-      /onClick=\{\(\) => \{\s*if \(!working\) setPress\(\{ lessonId, nextHref \}\);\s*\}\}/u,
-    );
+    assert.match(component, /onClick=\{\(\) => \{\s*if \(!working\) setPress\(\{ lessonId \}\);\s*\}\}/u);
     assert.match(component, /if \(press === null\) return;/u);
   });
 

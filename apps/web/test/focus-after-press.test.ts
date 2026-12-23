@@ -57,7 +57,7 @@ describe('a busy button keeps the caret (REGRESSION)', () => {
       name: 'LessonRead',
       source: code(read('apps', 'web', 'src', 'components', 'LessonRead.tsx')),
       label: "{working ? 'Recording…'",
-      guard: /if \(!working\) setPress\(\{ lessonId, nextHref \}\);/u,
+      guard: /if \(!working\) setPress\(\{ lessonId \}\);/u,
     },
     {
       name: 'UnitsReset',

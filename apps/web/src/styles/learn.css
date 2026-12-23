@@ -1737,7 +1737,8 @@
     overflow-wrap: anywhere;
   }
 
-  .prl-learn-words a {
+  .prl-learn-words a,
+  .prl-learn-read__skip {
     max-width: 100%;
     overflow-wrap: anywhere;
   }
