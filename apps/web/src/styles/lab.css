@@ -570,6 +570,11 @@
   font-size: var(--prl-type-body-sm);
 }
 
+/* The panel's title already draws a line here. */
+.prl-stage__details .prl-disclose:first-child {
+  border-block-start: 0;
+}
+
 .prl-stage__onward {
   display: flex;
   flex-wrap: wrap;

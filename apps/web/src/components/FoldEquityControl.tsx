@@ -10,10 +10,11 @@
 
 import type { CoachReport } from '@prl/contracts';
 import { repriceAtFoldEquity, suggestedCandidate } from '@prl/poker-math';
-import { Button, formatSignedUnits, formatUnits, Panel } from '@prl/ui';
+import { Button, formatSignedUnits, formatUnits } from '@prl/ui';
 import { type ReactElement, useId, useRef, useState } from 'react';
 import { rowName } from '../lib/consistency.ts';
 import { type Formatters, percentText, repricingSummary, rowChangeText } from '../lib/fold-equity-lab.ts';
+import { Detail } from './Detail.tsx';
 
 const FORMAT: Formatters = {
   units: (value) => formatUnits(value),
@@ -30,9 +31,9 @@ export function FoldEquityControl({ report }: { readonly report: CoachReport }):
 
   if (analysed.kind === 'unavailable') {
     return (
-      <Panel title="The fold assumption" headingLevel={2}>
+      <Detail summary="The fold assumption">
         <p className="prl-prose">{`There is no fold frequency to change in this scenario. ${analysed.reason}`}</p>
-      </Panel>
+      </Detail>
     );
   }
 
@@ -46,7 +47,7 @@ export function FoldEquityControl({ report }: { readonly report: CoachReport }):
       : `The bet and raise rows assume the opponent folds ${percentText(repriced.analysedFoldEquity)} of the time. That is a guess, not a measurement. Move the slider and they update.`;
 
   return (
-    <Panel title="Change the fold assumption" headingLevel={2}>
+    <Detail summary="Change the fold assumption">
       <p className="prl-prose">
         {`${opening} Your equity, roughly your chance of winning, is ${(equity * 100).toFixed(1)}%. It does not depend on folds, so it does not move.`}
       </p>
@@ -105,6 +106,6 @@ export function FoldEquityControl({ report }: { readonly report: CoachReport }):
       <p className="prl-note">
         {`The verdict above and the full analysis below keep the analysed ${analysedPercent}%.`}
       </p>
-    </Panel>
+    </Detail>
   );
 }

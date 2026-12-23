@@ -198,9 +198,8 @@ export function foldAssumingActions(report: CoachReport): readonly ScenarioActio
 }
 
 /**
- * The fold-assumption sentence, naming the rows it moves. The next panel changes one fold frequency,
- * so it is pointed at only where the table has one: a row priced against the hands that continue has
- * a rate of its own.
+ * The fold-assumption sentence, naming the rows it moves. The fold control changes one frequency, so it
+ * is pointed at only where the table has one: a row priced against the hands that continue has its own.
  */
 export function foldAssumptionSentence(report: CoachReport): string {
   const opening =
@@ -213,5 +212,5 @@ export function foldAssumptionSentence(report: CoachReport): string {
   if (report.candidates.some((candidate) => candidate.continuingShare !== undefined)) {
     return `${opening}, including how often the opponent folds to each size. Those rates are a guess, not a measurement. If you think they are wrong, the rows they move are the ${rows} rows.`;
   }
-  return `${opening}, including a guess at how often the opponent folds. If you think that guess is wrong, change it in the next panel. The ${rows} rows move with it.`;
+  return `${opening}, including a guess at how often the opponent folds. If you think that guess is wrong, open “Change the fold assumption” below. The ${rows} rows move with it.`;
 }

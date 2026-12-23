@@ -5,7 +5,7 @@
  *
  * The assumptions are always open on the page, never collapsed (guardrail 3). They follow the buttons
  * so a phone reader reaches the choice first. There is no score and no "correct". The reveal opens
- * with the result in words, then the reasoning, then the figures from `judgeConsistency`.
+ * with the result in words, then the reasoning, then the way onward. Detail comes after that.
  *
  * Committing posts to `POST /content/scenarios/:id/attempt` from the browser, which holds the CSRF
  * token, and the panel shows the server's `consistentWithAnalysis`, the verdict that was recorded.
@@ -57,6 +57,7 @@ import {
   resultSentence,
   verdictRuleSentence,
 } from '../lib/verdict-rule.ts';
+import { Detail } from './Detail.tsx';
 import { FoldEquityControl } from './FoldEquityControl.tsx';
 import { GlossaryMeaning } from './GlossaryMeaning.tsx';
 
@@ -164,7 +165,7 @@ function BenchmarkRows({
 
 function chosenWorth(judgement: Consistency): string {
   if (judgement.chosenEv !== null) return formatSignedUnits(judgement.chosenEv, { decimals: 1 });
-  // The Coach's table below still prices a set-aside action, so "not priced" would contradict it.
+  // Left out by the scenario, so "did not price" would read as a gap in the analysis.
   return judgement.setAside ? 'not evaluated in this scenario' : 'the analysis did not price this action';
 }
 
@@ -185,13 +186,13 @@ function unpricedNote(judgement: Consistency): string {
 /** What became of the choice: kept, not kept, or still being sent. */
 function serverNote(judgement: Consistency, server: ServerVerdict): string | null {
   if (server.state === 'pending') {
-    return 'Checking your action. The figures below are the same rule, worked out in your browser.';
+    return 'Checking your action. Your browser worked this out by the same rule.';
   }
   if (server.state === 'unavailable') {
     return 'Your decision could not be sent, so nothing was recorded. Your browser worked out this verdict by the same rule.';
   }
   if (!server.recorded) return 'Nothing was recorded, because a guest session could not be started.';
-  // The callout below says what a judged choice leaves on the record, and the other has its own note.
+  // "How the verdict works" says what a judged choice leaves on the record. The other has its own note.
   if (judgement.pricing === 'priced' || judgement.pricing === 'beyond-the-count') return null;
   return unpricedNote(judgement);
 }
@@ -567,27 +568,41 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
             </ul>
           </Panel>
 
-          <Panel title="How the verdict works" headingLevel={2}>
-            <Verdict judgement={judgement} action={committed.action} report={analysis} />
+          {/* Before the detail: on a phone the next step used to sit 6,500px under the result. */}
+          <Onward lesson={lesson} compareHref={compareHref} nextHref={nextHref} />
 
-            <Callout tone="note" title="This is a comparison, not a mark">
-              {foldAssumptionSentence(analysis)}
-              {/* Only when a row was written, which `recorded` says. */}
-              {server.state === 'live' && server.recorded ? (
-                <>
-                  {' '}
-                  There is no score. Your record keeps the action you chose.
-                  {judgement.pricing === 'priced'
-                    ? ' It notes whether yours matched only where the analysis supports one action.'
-                    : null}
-                </>
-              ) : null}
-            </Callout>
+          <Panel title="Optional detail" className="prl-stage__details" headingLevel={2}>
+            <Detail summary="How the verdict works">
+              <Verdict judgement={judgement} action={committed.action} report={analysis} />
+
+              <Callout tone="note" title="This is a comparison, not a mark">
+                {foldAssumptionSentence(analysis)}
+                {/* Only when a row was written, which `recorded` says. */}
+                {server.state === 'live' && server.recorded ? (
+                  <>
+                    {' '}
+                    There is no score. Your record keeps the action you chose.
+                    {judgement.pricing === 'priced'
+                      ? ' It notes whether yours matched only where the analysis supports one action.'
+                      : null}
+                  </>
+                ) : null}
+              </Callout>
+            </Detail>
+
+            {/* Folds move only raise rows here, and a scenario that sets raising aside has none. */}
+            {scenario.actionsSetAside?.includes('raise') ? null : <FoldEquityControl report={analysis} />}
+
+            {glossary.length === 0 ? null : (
+              <Detail summary="Terms used here">
+                <dl className="prl-stage__glossary">
+                  {glossary.map((entry) => (
+                    <GlossaryRow key={entry.id} entry={entry} />
+                  ))}
+                </dl>
+              </Detail>
+            )}
           </Panel>
-
-          {/* Straight after the callout, whose sentence points at "the next panel". */}
-          {/* Folds move only raise rows here, and a scenario that sets raising aside judges none of them. */}
-          {scenario.actionsSetAside?.includes('raise') ? null : <FoldEquityControl report={analysis} />}
 
           <CoachPanel
             report={analysis}
@@ -595,18 +610,6 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
             unnestOnPhone
             uncounted={scenario.beyondTheCount?.reason}
           />
-
-          {glossary.length === 0 ? null : (
-            <Panel title="Terms used here" headingLevel={2}>
-              <dl className="prl-stage__glossary">
-                {glossary.map((entry) => (
-                  <GlossaryRow key={entry.id} entry={entry} />
-                ))}
-              </dl>
-            </Panel>
-          )}
-
-          <Onward lesson={lesson} compareHref={compareHref} nextHref={nextHref} />
         </section>
       )}
     </div>

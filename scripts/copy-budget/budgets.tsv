@@ -180,7 +180,7 @@ page/apps/web/src/components/ProfileDisclaimers.tsx	92	2
 page/apps/web/src/components/QuizRunner.tsx	240	0
 page/apps/web/src/components/ScenarioFilters.tsx	10	0
 page/apps/web/src/components/ScenarioSpotLinks.tsx	44	0
-page/apps/web/src/components/ScenarioStage.tsx	348	0
+page/apps/web/src/components/ScenarioStage.tsx	347	0
 page/apps/web/src/components/SessionDuration.tsx	31	0
 page/apps/web/src/components/SiteFooter.tsx	118	1
 page/apps/web/src/components/SiteHeader.tsx	33	0
