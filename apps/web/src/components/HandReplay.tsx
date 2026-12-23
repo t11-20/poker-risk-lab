@@ -11,7 +11,7 @@
  *
  * Previous and Next move between the reader's own decisions and the result; the timeline reaches every
  * action. Motion follows section 5.4 and collapses under reduced motion. Focus moves only to rescue the
- * caret when a transport button disables itself, or when the bot step's jump button unmounts.
+ * caret when a transport button disables itself, or when a jump button unmounts.
  */
 
 import type { HandReviewResponse } from '@prl/contracts';
@@ -43,9 +43,9 @@ import {
   markerShort,
   nearestOwnDecision,
   openingStepIndex,
-  ownDecisionCount,
   stepCounter,
 } from '../lib/replay-steps.ts';
+import { worthALook } from '../lib/worth-a-look.ts';
 import { CommitmentVerifier } from './CommitmentVerifier.tsx';
 import { DecisionTimeline, type TimelineMarker, type TimelineStreet } from './DecisionTimeline.tsx';
 
@@ -311,6 +311,30 @@ function OtherSeatPanel({
   );
 }
 
+/** Outside the sticky band, whose height it would change. On that decision the words replace the button. */
+function WorthALook({
+  sentence,
+  isHere,
+  onJump,
+}: {
+  readonly sentence: string;
+  readonly isHere: boolean;
+  readonly onJump: () => void;
+}): ReactElement {
+  return (
+    <div className="prl-replay__worth">
+      <p>{sentence}</p>
+      {isHere ? (
+        <span className="prl-replay__worth-here">You are on it</span>
+      ) : (
+        <Button variant="secondary" size="sm" onClick={onJump}>
+          Go to it
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** The settled frame rings the winning cards, as the live table does; a decision step rings none. */
 function winningHighlight(
   step: ReplayStep,
@@ -374,7 +398,7 @@ export function HandReplay({ review, replay, sampleNote, initialStepIndex }: Han
     if (which === null) return;
     const row = transportRef.current;
     if (row === null) return;
-    // The bot step's jump button unmounted with its panel. The transport is sticky, so it is on screen.
+    // Each jump button unmounts as it is used. The transport is sticky, so it is on screen.
     if (which === 'jump') {
       const live = row.querySelectorAll<HTMLButtonElement>('button:not([disabled])');
       live[live.length - 1]?.focus({ preventScroll: true });
@@ -416,6 +440,7 @@ export function HandReplay({ review, replay, sampleNote, initialStepIndex }: Han
   const previousStop = adjacentStop(replay, step.index, -1);
   const nextStop = adjacentStop(replay, step.index, 1);
   const ownStop = step.isViewerDecision ? null : nearestOwnDecision(replay, step.index);
+  const worth = worthALook(replay);
   const frame = endingFrame(replay);
   const tableOutcome = step.decision === null ? replayTableOutcome(replay) : null;
   const netBySeat =
@@ -430,6 +455,11 @@ export function HandReplay({ review, replay, sampleNote, initialStepIndex }: Han
   const pickStep = (index: number, via: TimelineSelectionSource): void => {
     if (index === step.index) return;
     pointerStep.current = via === 'pointer' ? index : null;
+    setStepIndex(index);
+  };
+
+  const jumpTo = (index: number): void => {
+    pressed.current = 'jump';
     setStepIndex(index);
   };
 
@@ -477,6 +507,14 @@ export function HandReplay({ review, replay, sampleNote, initialStepIndex }: Han
         </div>
       </div>
 
+      {worth === null ? null : (
+        <WorthALook
+          sentence={worth.sentence}
+          isHere={worth.index === step.index}
+          onJump={() => jumpTo(worth.index)}
+        />
+      )}
+
       {/* Polite, and never focused. The sentence is the same one the marker announces. */}
       <div className="prl-live-region" role="status" aria-live="polite">
         {`Step ${step.index + 1} of ${total}. ${markerDescription(step, replay)} Pot ${formatUnits(
@@ -515,41 +553,7 @@ export function HandReplay({ review, replay, sampleNote, initialStepIndex }: Han
         <StepMetrics step={step} />
       </div>
 
-      {/* With no decision of the reader's, Previous and Next stop on every action. */}
-      <p className="prl-note prl-replay__instructions" id={instructionsId}>
-        {ownDecisionCount(replay) > 0
-          ? 'Previous and Next move between your own decisions. The timeline shows every action. '
-          : null}
-        <span className="prl-timeline__keys">
-          On the timeline, use the left and right arrow keys to step one action. Page Up and Page Down jump a
-          betting round. Home and End go to the first and last step.{' '}
-        </span>
-        {ownDecisionCount(replay) > 0 ? (
-          <>
-            The replay opens on your own first decision
-            <span className="prl-timeline__keys">; Home goes back to the start of the hand</span>.
-          </>
-        ) : (
-          'The replay opens on the first action.'
-        )}{' '}
-        The table, the pot and the analysis follow the marker you are on.
-      </p>
-
-      <DecisionTimeline
-        markers={markers}
-        streets={streets}
-        activeIndex={step.index}
-        onSelect={pickStep}
-        instructionsId={instructionsId}
-      />
-
-      <ReplayDisclosures
-        shownSeats={shownSeats}
-        approximateStacks={replay.forcedBetsApproximate}
-        caption={step.decision === null ? frame.caption : null}
-        sampleNote={sampleNote}
-      />
-
+      {/* Straight after the figures it explains. On a phone the timeline pushed it 1,200px further down. */}
       {analysis !== null ? (
         <CoachPanel report={analysis} title="Your decision, analysed" />
       ) : step.decision === null ? (
@@ -566,12 +570,34 @@ export function HandReplay({ review, replay, sampleNote, initialStepIndex }: Han
         <OtherSeatPanel
           name={replay.seatNames[step.decision.seat] ?? `seat ${step.decision.seat + 1}`}
           ownStop={ownStop}
-          onJump={(index) => {
-            pressed.current = 'jump';
-            setStepIndex(index);
-          }}
+          onJump={jumpTo}
         />
       )}
+
+      {/* The key list stays in the description where a touch screen hides it (J6.1). */}
+      <div className="prl-replay__rail">
+        <p className="prl-note prl-replay__instructions" id={instructionsId}>
+          Pick any action to see it.
+          <span className="prl-timeline__keys">
+            {' '}
+            Arrow keys move one action, Page Up and Page Down one round, Home and End to either end.
+          </span>
+        </p>
+        <DecisionTimeline
+          markers={markers}
+          streets={streets}
+          activeIndex={step.index}
+          onSelect={pickStep}
+          instructionsId={instructionsId}
+        />
+      </div>
+
+      <ReplayDisclosures
+        shownSeats={shownSeats}
+        approximateStacks={replay.forcedBetsApproximate}
+        caption={step.decision === null ? frame.caption : null}
+        sampleNote={sampleNote}
+      />
 
       <CommitmentVerifier
         commitmentRoot={review.commitmentRoot}

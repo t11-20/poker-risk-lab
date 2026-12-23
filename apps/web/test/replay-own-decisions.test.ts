@@ -134,14 +134,9 @@ describe('the page and the replay', () => {
     assert.match(replay, /pressed\.current = 'jump';/u);
   });
 
-  it('describes Previous and Next as the stepper behaves when the reader made no decision', () => {
-    assert.match(replay, /ownDecisionCount\(replay\) > 0\s*\?\s*'Previous and Next move between your own/u);
-    assert.match(replay, /'The replay opens on the first action\.'/u);
-  });
-
   it('keeps the key list in the description but hides it on a touch screen', () => {
     assert.match(replay, /<p className="prl-note prl-replay__instructions" id=\{instructionsId\}>/u);
-    assert.match(replay, /<span className="prl-timeline__keys">\s*On the timeline, use the left and right/u);
+    assert.match(replay, /<span className="prl-timeline__keys">[^<]*Arrow keys move one action/u);
     const touch = withMedia(
       read('styles/review.css').replace(/\/\*[\s\S]*?\*\//gu, ''),
       '(hover: none) and (pointer: coarse)',

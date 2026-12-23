@@ -68,9 +68,11 @@ export {
   judgeConsistency,
   plainLineOf,
   pricedSizesFor,
+  READING_MARGIN_BIG_BLINDS,
   readsFromStartingGuide,
   restsOnAssumedFoldEquity,
   suggestedCandidate,
+  withinReadingMargin,
 } from './consistency.ts';
 export {
   choose,

@@ -19,7 +19,12 @@ import type {
   HandComparison,
 } from '@prl/contracts';
 import { type Action, type Card, cardToString, contestablePotFor, type PlayerView } from '@prl/poker-engine';
-import { readsFromStartingGuide, suggestedCandidate } from '@prl/poker-math';
+import {
+  READING_MARGIN_BIG_BLINDS,
+  readsFromStartingGuide,
+  suggestedCandidate,
+  withinReadingMargin,
+} from '@prl/poker-math';
 import {
   candidateForAction,
   commentOnDecision,
@@ -58,7 +63,7 @@ export interface RecordedDecision {
  * Each edge belongs to the tighter band, with an epsilon for floating-point drift.
  */
 export const QUALITY_BANDS_IN_BIG_BLINDS = {
-  consistentWithAnalysis: 0.5,
+  consistentWithAnalysis: READING_MARGIN_BIG_BLINDS,
   slightlyOff: 2,
 } as const;
 
@@ -71,9 +76,7 @@ export function bandForShortfall(shortfallInBigBlinds: number): DecisionQuality[
       `a shortfall must be a non-negative finite number of big blinds, received ${shortfallInBigBlinds}`,
     );
   }
-  if (shortfallInBigBlinds <= QUALITY_BANDS_IN_BIG_BLINDS.consistentWithAnalysis + BAND_EPSILON) {
-    return 'consistent-with-analysis';
-  }
+  if (withinReadingMargin(shortfallInBigBlinds)) return 'consistent-with-analysis';
   if (shortfallInBigBlinds <= QUALITY_BANDS_IN_BIG_BLINDS.slightlyOff + BAND_EPSILON) return 'slightly-off';
   return 'materially-off';
 }
@@ -117,7 +120,7 @@ function bandNote(input: {
             'assumptions.'
           : `${input.chosenLabel} was priced level with ${input.readingLabel}, the Coach’s reading, so it ` +
             'gave up nothing, on that report’s assumptions.';
-  const band = bandSentence(input.band, gainBigBlinds > closest + BAND_EPSILON, closest, middle);
+  const band = bandSentence(input.band, !withinReadingMargin(gainBigBlinds), closest, middle);
   return `${measured} ${band}${input.sizeNote}`;
 }
 

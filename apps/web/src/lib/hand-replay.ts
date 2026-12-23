@@ -40,6 +40,8 @@ export interface HandReplay {
   readonly seatNames: Readonly<Record<number, string>>;
   /** Surfaced on screen, because a silent disagreement makes every stack in the replay suspect. */
   readonly potDerivationDisagrees: boolean;
+  /** Null where the amount posted may be short of the blind, so nothing may be measured in it. */
+  readonly bigBlind: number | null;
   /** True when the forced-bet recovery had to split a remainder between several winning seats. */
   readonly forcedBetsApproximate: boolean;
   /** Decided once here, so every string on the terminal frame comes from the same answer. */
@@ -194,6 +196,25 @@ function recoverBlindAmounts(
   const largest = positive[positive.length - 1];
   if (smallest === undefined || largest === undefined) return { small: 0, big: 0 };
   return { small: smallest, big: largest };
+}
+
+/**
+ * The review sends what was posted and not the blind, and a seat all in from posting may have posted less.
+ * With no first decision to place the blind by, any seat that posted the most may be the one.
+ */
+function knownBigBlind(
+  review: HandReviewResponse,
+  forced: ForcedBets,
+  blinds: BlindSeats | null,
+  big: number,
+): number | null {
+  if (forced.approximate || big <= 0) return null;
+  const mayBeShort = review.seats.some(
+    ({ seat, startingStack }) =>
+      startingStack <= big &&
+      (blinds === null ? forced.bySeat.get(seat) === big : seat === blinds.bigBlindSeat),
+  );
+  return mayBeShort ? null : big;
 }
 
 /**
@@ -543,6 +564,7 @@ export function buildHandReplay(review: HandReviewResponse): HandReplay {
     viewerSeat,
     seatNames,
     potDerivationDisagrees: disagrees,
+    bigBlind: knownBigBlind(review, forced, blindSeats, blinds.big),
     forcedBetsApproximate: forced.approximate,
     ending,
     finished,

@@ -40,6 +40,7 @@ import {
 import { auditCompareFraming, COMPARE_ROUTE, compareFramingControl } from './compare-framing-audit.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 import { nextPaintFrame, PAINT_SAMPLE, waitForSettledPaint } from './page-settle.mjs';
+import { REMOVE_WORTH_ROW, WORTH_ROUTE, WORTH_ROW, WORTH_STATE, worthRowProblem } from './review-states.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -2466,6 +2467,84 @@ async function auditHomeAnswer(page, options, findings, failures, controlResults
   return measurements;
 }
 
+/** The sentence, and beside it the button or the words that replace it. */
+const WORTH_TEXT_BOXES = 2;
+
+/** At rest and after "Go to it", because the words that replace the button have no box until the press. */
+async function auditWorthRow(page, options, findings, failures, controlResults) {
+  const { baseUrl } = options;
+  const inRow = ({ sel, other }) => `${sel} ${other ?? ''}`.includes(WORTH_ROW.slice(1));
+  const open = async (cell) => {
+    await page.setTextScale(cell.scale);
+    await page.setWidth(cell.width);
+    await openPage(page, `${baseUrl}${WORTH_ROUTE}`, cell.unhyphenated === true);
+    return worthRowProblem(await page.evaluate(WORTH_STATE), false);
+  };
+  const rowDefects = async (cell, where) => {
+    const { measurement, context } = await measure(
+      page,
+      WORTH_ROUTE,
+      cell.theme,
+      cell.width,
+      cell.unhyphenated,
+    );
+    const seen = measurement.boxes.filter(inRow).length;
+    if (seen !== WORTH_TEXT_BOXES) {
+      failures.push(`${where}: measured ${seen} text elements, expected ${WORTH_TEXT_BOXES}`);
+    }
+    return findTextDefects(measurement, context).findings.filter(inRow);
+  };
+  let measurements = 0;
+  for (const cell of options.controlsOnly ? [] : HOME_ANSWER_CELLS) {
+    let problem = await open(cell);
+    for (const pressed of [false, true]) {
+      const where =
+        `worth a look, ${pressed ? 'pressed' : 'at rest'} ` +
+        `(${cell.theme}, ${cell.width}px, ${textSizeLabel(cell.scale)})`;
+      if (pressed && problem === null) {
+        await page.evaluate(`document.querySelector('${WORTH_ROW} button').click()`);
+        await page.waitUntilPainted(cell.width);
+        problem = worthRowProblem(await page.evaluate(WORTH_STATE), true);
+      }
+      if (problem !== null) {
+        failures.push(`${where}: ${problem}`);
+        break;
+      }
+      let found;
+      if (cell.scale === SIDEWAYS.scale) {
+        await prepareSideways(page, cell.width);
+        const overflow = await readSideways(page, WORTH_ROUTE);
+        found = overflow === null ? [] : [{ ...overflow, check: 'page', route: WORTH_ROUTE, ...cell }];
+      } else {
+        found = await rowDefects(cell, where);
+      }
+      for (const finding of found) findings.push(finding);
+      measurements += 1;
+      console.log(`  ${found.length === 0 ? green('ok  ') : red('FAIL')} ${where}`);
+    }
+  }
+  if (options.selfTest) {
+    const cell = { theme: 'light', width: 360, scale: 1 };
+    const record = (id, caught, detail) =>
+      recordStateControl(controlResults, failures, { id, route: WORTH_ROUTE, ...cell, caught, detail });
+    const clean = await open(cell);
+    const before = clean === null ? await rowDefects(cell, 'worth-row-squeezed') : [];
+    await injectSheet(page, WORTH_ROW_CONTROL);
+    const after = clean === null ? await rowDefects(cell, 'worth-row-squeezed') : [];
+    const squeezed = `${before.length} defect(s) in the row before, ${after.length} after`;
+    record('worth-row-squeezed', before.length === 0 && after.length > 0, clean ?? squeezed);
+    await page.evaluate(REMOVE_WORTH_ROW);
+    const gone = worthRowProblem(await page.evaluate(WORTH_STATE), false);
+    record('worth-row-missing', clean === null && gone !== null, clean ?? String(gone));
+  }
+  return measurements;
+}
+
+/** The row on one line, with the sentence narrower than "Decision". */
+export const WORTH_ROW_CONTROL =
+  '.prl-replay__worth { flex-wrap: nowrap; } ' +
+  '.prl-replay__worth > p { flex: 0 0 2rem; min-inline-size: 0; overflow-wrap: normal; }';
+
 /** "kings." is 45px wide at 100% text. */
 export const HOME_ANSWER_CONTROL =
   '.prl-spot__ending .prl-spot__text { inline-size: 2rem; overflow-wrap: normal; }';
@@ -2604,7 +2683,7 @@ async function auditEntryNoticeLayout(page, options, findings, failures, control
 }
 
 /** The unnarrowed self-test run is the matrix CLAUDE.md counts. A narrower run records fewer on purpose. */
-export const FULL_RUN_NEGATIVE_CONTROLS = 35;
+export const FULL_RUN_NEGATIVE_CONTROLS = 37;
 
 export function fullRunControlCountFailure(options, count) {
   const whole =
@@ -3272,6 +3351,7 @@ async function main() {
   let compareMeasurements = 0;
   let noticeMeasurements = 0;
   let answerMeasurements = 0;
+  let worthMeasurements = 0;
   let headerCells = { checked: 0, skipped: 0, sessionRequests: 0 };
   const suppressed = {};
   const servers = [];
@@ -3339,6 +3419,13 @@ async function main() {
       } else {
         console.log(yellow('  skip home hand answer: this run does not measure /'));
       }
+      if (options.routes === null || options.routes.includes(WORTH_ROUTE)) {
+        console.log(bold('\nHand review, the decision worth a look'));
+        worthMeasurements = await auditWorthRow(page, options, findings, failures, controlResults);
+        await page.setTextScale(passes[0].scale);
+      } else {
+        console.log(yellow(`  skip decision worth a look: this run does not measure ${WORTH_ROUTE}`));
+      }
       if (options.routes === null || options.routes.some((route) => route.split('?')[0] === COMPARE_ROUTE)) {
         const url = `${options.baseUrl}${COMPARE_ROUTE}`;
         if (!options.controlsOnly) compareMeasurements = await auditCompareFraming(page, url, failures);
@@ -3391,6 +3478,7 @@ async function main() {
   if (compareMeasurements > 0) console.log(`  Legends framing     ${compareMeasurements} measurements`);
   if (noticeMeasurements > 0) console.log(`  entry notice        ${noticeMeasurements} measurements`);
   if (answerMeasurements > 0) console.log(`  home hand answer    ${answerMeasurements} measurements`);
+  if (worthMeasurements > 0) console.log(`  worth a look        ${worthMeasurements} measurements`);
   const skippedSideways = sidewaysSkipLine(options);
   if (skippedSideways !== null) console.log(yellow(`  ${skippedSideways}`));
   if (sideways !== null) {
