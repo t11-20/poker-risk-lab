@@ -56,7 +56,7 @@ test('every built-in scenario, copied into the editor, prices to the report the 
     const served = await pool.runCoach(setsAside ? coachTaskFor(scenario) : servedTaskFor(scenario));
     assert.equal(JSON.stringify(priced.report), JSON.stringify(served), scenario.id);
   }
-  assert.equal(wider.length, 4, `copies that price more than the Lab shows: ${wider.join(', ')}`);
+  assert.equal(wider.length, 5, `copies that price more than the Lab shows: ${wider.join(', ')}`);
 });
 
 test('a stated fold rate survives the copy', async () => {

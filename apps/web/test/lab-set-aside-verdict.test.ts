@@ -33,11 +33,12 @@ assert.ok(straight !== null, 'premise: the shipped scenario exists');
 const { actionsSetAside: _setAside, ...raisable } = straight;
 
 describe('a set-aside action on the Lab screen', () => {
-  it('is raising, in four shipped scenarios', () => {
+  it('is raising, in five shipped scenarios', () => {
     assert.deepEqual(setAside.map((one) => one.id).sort(), [
       'eq-equity-against-one-known-hand',
       'eq-equity-against-the-whole-range',
       'fl-board-plays-itself-river',
+      'fl-heads-up-blind-reversal',
       'fl-small-straight-beats-trips',
     ]);
     for (const one of setAside) assert.deepEqual(one.actionsSetAside, ['raise'], one.id);
@@ -111,7 +112,7 @@ describe('a question that offers only a call or a fold', () => {
     const others: string[] = [];
     let asked = 0;
     for (const one of scenarios()) {
-      if (!/\bcall\b/iu.test(one.question) || /\brais/iu.test(one.question)) continue;
+      if (!/\b(?:call|fold)\b/iu.test(one.question) || /\brais/iu.test(one.question)) continue;
       asked += 1;
       const { action } = reportOf(one).suggestion;
       if (action !== 'call' && action !== 'fold') others.push(`${one.id}: "${one.question}" reads ${action}`);

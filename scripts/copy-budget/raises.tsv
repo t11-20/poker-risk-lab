@@ -7,6 +7,7 @@ page/apps/web/src/app/legends/[profileId]/page.tsx	738	0	The bet-size note says 
 page/apps/web/src/app/play/LiveTable.tsx	550	0	Says why no hand is dealt once nobody else at the table has units
 page/apps/web/src/app/record/DeleteAccount.tsx	477	6	Says it cannot tell whether the account went when no answer came back
 page/apps/web/src/app/record/GuestRecordReach.tsx	51	0	Says how often to come back, now that a visit really does keep the record
+page/apps/web/src/components/SpotEditor.tsx	436	1	Says a copy counts raising where the Lab scenario leaves it out
 page/apps/web/src/lib/api.ts	63	0	Two plain failure sentences replace technical ones the count never saw
 page/apps/web/src/lib/compare-scenario.ts	195	0	Says where the comparison lets an opponent fold, or counts a raise, and the scenario does not
 page/apps/web/src/lib/deck-proof.ts	211	0	Names the button the shown hands are placed from, or says the review sent none
@@ -22,5 +23,6 @@ profile/vocal-aggressor	199	0	Says what its narrow sizes reveal instead of claim
 quiz/quiz-all-ins-and-side-pots	737	0	The unmatched 80 is a pot only the bettor can win, as pots.ts forms it
 scenario/eq-equity-against-one-known-hand	365	0	Says raising is left out, as the question asks only about a call or a fold
 scenario/eq-equity-against-the-whole-range	407	0	Leaves raising out as its face-up twin does, so only the range differs
+scenario/fl-heads-up-blind-reversal	407	0	Says raising is not evaluated, so the page gives one answer to call or fold
 scenario/fl-small-straight-beats-trips	334	0	Says raising is left out, as the question asks only whether to call
 scenario/rk-when-survival-outweighs-chip-ev	493	0	Names what the fold rests on that the app does not count

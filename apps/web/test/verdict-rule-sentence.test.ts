@@ -127,7 +127,7 @@ describe('the verdict says what it judged', () => {
       assert.equal(sentence.endsWith(POINTER), above, `${id}: ${sentence}`);
       seen[above ? 'above' : 'not'] += 1;
     }
-    assert.deepEqual(seen.above, 10, JSON.stringify(seen));
+    assert.deepEqual(seen.above, 9, JSON.stringify(seen));
   });
 
   it('says rows are left out only where a row counts on a fold', () => {

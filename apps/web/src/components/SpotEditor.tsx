@@ -80,6 +80,8 @@ import { NUMBERS_ID, NumbersGlance } from './NumbersGlance.tsx';
 export interface BuiltInOriginal {
   readonly title: string;
   readonly draft: SpotDraft;
+  /** The scenario leaves raising out, and a copy of it does not. */
+  readonly setsRaiseAside?: boolean;
 }
 
 export interface SpotEditorProps {
@@ -484,8 +486,9 @@ function EditorNotes(props: {
   readonly orphan: boolean;
   readonly linked: string | null;
   readonly ownEdit: boolean;
+  readonly setsRaiseAside: boolean;
 }): ReactElement {
-  const { notice, unknownFrom, orphan, linked, ownEdit } = props;
+  const { notice, unknownFrom, orphan, linked, ownEdit, setsRaiseAside } = props;
   return (
     <>
       {notice === null ? null : <p className="prl-note prl-spot-editor__notice">{noticeSentence(notice)}</p>}
@@ -502,6 +505,9 @@ function EditorNotes(props: {
           {ownEdit
             ? `Your edit of "${linked}". The original scenario is unchanged.`
             : `A copy of "${linked}". Saving keeps your copy in this browser; the original stays as it is.`}
+          {setsRaiseAside
+            ? ' The scenario leaves raising out. This page counts it, so it can suggest a raise.'
+            : null}
         </p>
       )}
     </>
@@ -1022,6 +1028,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
             orphan={editing.from !== null && linked === undefined}
             linked={linked?.title ?? null}
             ownEdit={ownEdit}
+            setsRaiseAside={linked?.setsRaiseAside === true}
           />
 
           <SyncNotice

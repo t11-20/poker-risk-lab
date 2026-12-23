@@ -12,7 +12,10 @@ export function builtInOriginals(): Readonly<Record<string, BuiltInOriginal>> {
   const out: Record<string, BuiltInOriginal> = {};
   for (const scenario of scenarios()) {
     const draft = draftFromScenario(scenario);
-    if (draft !== null) out[scenario.id] = { title: scenario.title, draft };
+    if (draft !== null) {
+      const setsRaiseAside = scenario.actionsSetAside?.includes('raise') === true;
+      out[scenario.id] = { title: scenario.title, draft, setsRaiseAside };
+    }
   }
   return out;
 }

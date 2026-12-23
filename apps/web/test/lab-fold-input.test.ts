@@ -68,9 +68,9 @@ describe('the fold-frequency control', () => {
       }
     }
     assert.deepEqual(wrong, [], wrong.join('\n'));
-    // Of the 36 bundled scenarios, nine keep one stated fold rate, 18 price each size against the hands
-    // that call it, five face an all-in and four set raising aside. The fixtures add three to the first two.
-    assert.deepEqual({ offered, ownRates, explained }, { offered: 12, ownRates: 21, explained: 9 });
+    // Of the 36 bundled scenarios, eight keep one stated fold rate, 18 price each size against the hands
+    // that call it, five face an all-in and five set raising aside. The fixtures add three to the first two.
+    assert.deepEqual({ offered, ownRates, explained }, { offered: 11, ownRates: 21, explained: 10 });
   });
 
   it('reproduces the analysis at its own frequency and moves only fold-reading rows elsewhere', () => {

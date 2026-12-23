@@ -184,7 +184,7 @@ page/apps/web/src/components/ScenarioStage.tsx	347	0
 page/apps/web/src/components/SessionDuration.tsx	31	0
 page/apps/web/src/components/SiteFooter.tsx	118	1
 page/apps/web/src/components/SiteHeader.tsx	33	0
-page/apps/web/src/components/SpotEditor.tsx	421	1
+page/apps/web/src/components/SpotEditor.tsx	436	1
 page/apps/web/src/components/SpotList.tsx	70	0
 page/apps/web/src/components/TableOverNotice.tsx	57	0
 page/apps/web/src/components/TableStage.tsx	206	0
@@ -336,7 +336,7 @@ scenario/fl-board-plays-itself-river	332	0
 scenario/fl-combo-draw-already-ahead	404	0
 scenario/fl-flush-draw-counting-outs	336	0
 scenario/fl-gutshot-facing-turn-bet	395	0
-scenario/fl-heads-up-blind-reversal	401	0
+scenario/fl-heads-up-blind-reversal	407	0
 scenario/fl-open-ended-straight-draw-outs	336	0
 scenario/fl-overcards-dirty-outs	391	0
 scenario/fl-same-cards-on-the-button	409	0

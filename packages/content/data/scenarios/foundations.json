@@ -507,11 +507,13 @@
       "notation": "random",
       "label": "any two cards"
     },
+    "actionsSetAside": ["raise"],
     "assumptions": [
       "The big blind is treated as any two cards. In a two-player hand, a big blind can defend with almost anything.",
       "If you add the chips, the board is dealt with no more betting, and the hands are compared at showdown. A real big blind can raise, and this picture leaves that out.",
       "Both players are deep.",
-      "The button posts the small blind in a two-player hand. It acts first before the flop and last on every later street."
+      "The button posts the small blind in a two-player hand. It acts first before the flop and last on every later street.",
+      "Raising is not being evaluated here."
     ],
     "reasoning": "Notice the seats before the cards. In a two-player hand the blinds reverse.\n\nThe button posts the small blind, not the player beside it. It acts first before the flop, and last on later streets.\n\nThat reversal trips up people who learned at a full table. There the button never posts a blind, and it acts last after the flop. The button skips a blind only when three or more players are dealt in.\n\nYou already posted half of the big blind. Continuing costs only the difference, the cheapest entry in the game.\n\nOffsuit means two cards of different suits. Queen-high offsuit need not be strong.\n\nIt only has to be worth more than that small difference. Your share of the pot clears the price of the call, its pot odds, so the extra chips go in.\n\nYou also act last on every later street. This picture assumes no more betting. A big blind who raises often can make a cheap entry expensive.\n\nThat is why heads-up players raise instead of only adding this difference. They do it more often than the price alone suggests.",
     "expectedInsight": [

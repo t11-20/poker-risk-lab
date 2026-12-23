@@ -57,8 +57,8 @@ export interface Consistency {
    */
   readonly pricing: ConsistencyPricing;
   /**
-   * The scenario's assumptions set this action aside, so its rows, still shown in the Coach's table,
-   * were left out of the verdict. `pricing` is then `'action-not-priced'`.
+   * The scenario's assumptions set this action aside, so the Coach and the verdict leave it out.
+   * `pricing` is then `'action-not-priced'`.
    */
   readonly setAside: boolean;
   /**
@@ -203,7 +203,7 @@ export function foldAssumingActions(report: CoachReport): readonly ScenarioActio
  */
 export function foldAssumptionSentence(report: CoachReport): string {
   const opening =
-    'Both figures come from the table of actions further down. They rest on the assumptions above';
+    'The figures come from the table of actions further down. They rest on the assumptions above';
   const actions = foldAssumingActions(report);
   if (actions.length === 0) {
     return `${opening}. No row in this table assumes the opponent folds. Its figures move with the opponent’s range and the price. If you think either is wrong, that is the reasoning this scenario is for.`;

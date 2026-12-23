@@ -108,6 +108,7 @@ describe('the Lab offers only sizes the analysis priced', () => {
       'eq-equity-against-one-known-hand',
       'eq-equity-against-the-whole-range',
       'fl-board-plays-itself-river',
+      'fl-heads-up-blind-reversal',
       'fl-small-straight-beats-trips',
     ]);
   });
