@@ -50,6 +50,7 @@ import type {
 import { withinTolerance } from '@prl/contracts';
 import { type Card, parseCards } from '@prl/poker-engine';
 import {
+  type ConsistencyVerdict,
   computeOuts,
   deriveContestablePot,
   deriveLegalActions,
@@ -560,6 +561,22 @@ const GERUND: Readonly<Record<ActionCandidate['action'], string>> = {
   raise: 'raising',
 };
 
+/** Said in place of a verdict when the scenario folds for something chips do not count. */
+function beyondTheCountReasoning(
+  verdict: Pick<ConsistencyVerdict, 'measuredBest' | 'measuredBestEv'>,
+  reason: string,
+): string {
+  const ahead = GERUND[verdict.measuredBest?.action ?? 'fold'];
+  const by = verdict.measuredBestEv.toLocaleString('en-US', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  return (
+    `The chip count cannot judge this choice. In chips, ${ahead} is ahead by ${by} units. ` +
+    `This scenario folds for something the app does not count: ${reason}.`
+  );
+}
+
 /**
  * The rule is `judgeConsistency` in `@prl/poker-math`, shared with `apps/web`. Only the wording is here.
  * The scenario is passed whole, so no caller can leave out its stakes, what it says is not being
@@ -571,14 +588,14 @@ export function consistencyOf(
   to: number | undefined,
   scenario: Pick<Scenario, 'bigBlind' | 'actionsSetAside' | 'beyondTheCount'>,
 ): Consistency {
-  const setAside: readonly string[] = scenario.actionsSetAside ?? [];
-  const { beyondTheCount } = scenario;
+  const { actionsSetAside = [], beyondTheCount = { actions: [], reason: '' } } = scenario;
+  const setAside: readonly string[] = actionsSetAside;
   const verdict = judgeConsistency({
     report,
     action,
     bigBlind: scenario.bigBlind,
     setAside,
-    beyondTheCount: beyondTheCount?.actions ?? [],
+    beyondTheCount: beyondTheCount.actions,
     ...(to === undefined ? {} : { to }),
   });
   const { claimsOneAction } = verdict;
@@ -627,16 +644,9 @@ export function consistencyOf(
   const chosen = verdict.chosen;
 
   if (verdict.pricing === 'beyond-the-count') {
-    const ahead = GERUND[(verdict.measuredBest ?? chosen).action];
-    const by = verdict.measuredBestEv.toLocaleString('en-US', {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    });
     return {
       consistent: false,
-      reasoning:
-        `The chip count cannot judge this choice. In chips, ${ahead} is ahead by ${by} units. ` +
-        `This scenario folds for something the app does not count: ${beyondTheCount?.reason}.`,
+      reasoning: beyondTheCountReasoning(verdict, beyondTheCount.reason),
       claimsOneAction,
       judged: false,
     };
