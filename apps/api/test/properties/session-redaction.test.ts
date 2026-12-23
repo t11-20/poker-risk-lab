@@ -2092,7 +2092,7 @@ test(`the compare page explains the action its bar marks, never funds a fold a f
         shares.every((share) => share <= (shares[0] ?? 0)),
         `${label}: a later action outnumbers the bar`,
       );
-      const named = /(?:prefers to|sampled action here was to) (fold|check|call|bet|raise)\b/u.exec(
+      const named = /(?:prefers|chose) to (fold|check|call|bet|raise)\b/u.exec(
         entry.reasoning.modelPreference,
       )?.[1];
       assert.equal(

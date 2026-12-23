@@ -1316,14 +1316,26 @@
 
 /* Share one row per child so wrapped names and different disclaimer heights stay aligned. */
 .prl-legend-columns > .prl-legend-column {
-  grid-row: span 6;
+  grid-row: span 4;
   grid-template-rows: subgrid;
+}
+
+.prl-legend-column__result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--prl-space-5);
+}
+
+.prl-legend-habit {
+  color: var(--prl-text);
+  font-size: var(--prl-type-body-sm);
 }
 
 .prl-legend-columns > .prl-legend-column > .prl-legend-column__framing {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  align-self: end;
+  align-self: start;
 }
 
 /* A size query can't read custom properties, so 1em on this container is the width of one full row.
@@ -1374,8 +1386,13 @@
 }
 
 @container prl-compare (width < 1em) {
-  .prl-legend-compare:not([data-count="1"]) .prl-legend-disclaimers--full {
+  .prl-legend-compare:not([data-count="1"]) :is(.prl-legend-disclaimers--full, .prl-legend-column__result) {
     display: none;
+  }
+
+  /* A hidden result leaves three children, and a fourth row would show as a doubled gap. */
+  .prl-legend-compare:not([data-count="1"]) .prl-legend-column {
+    grid-row: span 3;
   }
 }
 

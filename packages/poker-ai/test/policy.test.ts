@@ -196,7 +196,7 @@ function assertDecisionIsWellFormed(
     `${where}: modelPreference impersonates: ${decision.modelPreference}`,
   );
   assert.ok(
-    /^This model(?: prefers|'s sampled action)/u.test(decision.modelPreference),
+    /^This model (?:prefers|chose) to /u.test(decision.modelPreference),
     `${where}: the headline must be a statement about the model: ${decision.modelPreference}`,
   );
   assert.ok(
@@ -815,6 +815,7 @@ test('the reasoning names driving traits, counterfactuals and the price', () => 
   }
   const joined = decision.whatChangedIt.join(' | ');
   assert.match(joined, /Position:/, 'position is one of the counterfactuals');
+  assert.doesNotMatch(joined, /multiplied by|scaled by/u, 'the workings are named, not what they do');
   assert.match(joined, /Stack depth:/, 'stack depth is one of the counterfactuals');
   assert.match(joined, /Price:/, 'the price is one of the counterfactuals');
   assert.match(joined, /Opponent read:/, 'the state of the read is stated, including when there is none');

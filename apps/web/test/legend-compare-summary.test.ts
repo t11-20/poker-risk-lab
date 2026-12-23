@@ -5,11 +5,13 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { API_PATHS, type CompareProfilesResponse } from '@prl/contracts';
 import type { ReactElement } from 'react';
+import { declarationsOf } from '../../../packages/ui/test/support/css-math.ts';
 import { COMPARE_FIXTURE, LEGEND_PROFILES_FIXTURE, UNIVERSAL_DISCLAIMER } from '../src/fixtures/legends.ts';
-import { compareSummaryRows, sampledLead } from '../src/lib/compare-summary.ts';
+import { compareSummaryRows, sampledLead, styleHabit } from '../src/lib/compare-summary.ts';
 import { importPage, json, markup, outage, sessionAnswer, withStubbedFetch } from './page-render.ts';
 
 const entry = (
@@ -113,6 +115,57 @@ describe('sampledLead', () => {
     const three = shares(['fold', 0.3], ['call', 0.3], ['raise', 0.3], ['check', 0.1]);
     assert.deepEqual(sampledLead(three, 'call', 15.5), { kind: 'tied', others: ['fold', 'raise'] });
     assert.deepEqual(sampledLead(shares(['call', 1]), 'call', 15.5), { kind: 'clear' });
+  });
+});
+
+describe('styleHabit', () => {
+  const profiles = LEGEND_PROFILES_FIXTURE.profiles;
+  const settings = {
+    'bet and raise': 'aggressionFrequency',
+    'fold to a bet': 'foldToPressure',
+    'hands than': 'vpip',
+    'of the hands it plays': 'pfrShareOfVpip',
+  } as const;
+
+  it('says a style is above or below most styles only when it is, for every profile and action', () => {
+    const said = { above: 0, below: 0, middle: 0 };
+    for (const profile of profiles) {
+      const others = profiles.filter((other) => other !== profile).map((other) => other.traits);
+      for (const street of ['preflop', 'flop']) {
+        for (const action of ['fold', 'check', 'call', 'raise to 520']) {
+          const habit = styleHabit(profile.traits, others, action, street);
+          if (habit === null) {
+            said.middle += 1;
+            continue;
+          }
+          const key = Object.entries(settings).find(([words]) => habit.words.includes(words))?.[1];
+          assert.ok(key !== undefined, `no setting behind "${habit.words}"`);
+          const own = profile.traits[key];
+          const above = /\bmore\b/u.test(habit.words);
+          assert.notEqual(above, /\b(?:less|fewer)\b/u.test(habit.words), habit.words);
+          const passed = others.filter((other) => (above ? other[key] < own : other[key] > own)).length;
+          const label = `${profile.id} ${street} ${action}: ${habit.words}`;
+          assert.ok(passed > others.length / 2, label);
+          said[above ? 'above' : 'below'] += 1;
+        }
+      }
+    }
+    assert.ok(said.above >= 20 && said.below >= 20, JSON.stringify(said));
+  });
+
+  it('says nothing for a style in the middle, or an action it has no setting for', () => {
+    const [profile] = profiles;
+    assert.ok(profile !== undefined);
+    assert.equal(styleHabit(profile.traits, [profile.traits, profile.traits], 'fold', 'flop'), null);
+    assert.equal(
+      styleHabit(
+        profile.traits,
+        profiles.map((other) => other.traits),
+        'shove',
+        'flop',
+      ),
+      null,
+    );
   });
 });
 
@@ -297,6 +350,98 @@ describe('the rendered compare summary', () => {
       columns[1] ?? '',
       /call<span class="prl-legend-dist__most-likely"> — tied with fold and raise in these 40 trials<\/span>/u,
     );
+  });
+
+  it('says in one open sentence how each style is set, in its row and in its column', async () => {
+    const html = await renderCompare();
+    const rows = readSummary(html).split('<li class="prl-legend-summary__row prl-legend-dist">').slice(1);
+    const columns = html.split('<article class="prl-legend-column">').slice(1);
+    const sentence = /class="prl-legend-habit">([^<]*)</u;
+    const expected = [
+      'It is set to bet and raise less often than most styles.',
+      'It is set to fold to a bet more easily than most styles.',
+      'It is set to fold to a bet more easily than most styles.',
+      'It is set to bet and raise more often than most styles.',
+    ];
+    assert.deepEqual(
+      rows.map((row) => sentence.exec(row)?.[1]),
+      expected,
+    );
+    assert.deepEqual(
+      columns.map((column) => sentence.exec(column.replace(/<details[\s\S]*?<\/details>/gu, ''))?.[1]),
+      expected,
+    );
+  });
+
+  it('says "yet" for an action the style is set against, and nothing for a tie', async () => {
+    const shares = (fold: number, raise: number) => [
+      { action: 'fold', probability: fold, medianSizeToPotFraction: null },
+      { action: 'raise to 520', probability: raise, medianSizeToPotFraction: 1.2 },
+    ];
+    const against = await renderCompare(
+      entries.map((style) => ({
+        ...style,
+        modalAction: 'raise to 520',
+        actionDistribution: shares(0.1, 0.9),
+      })),
+    );
+    assert.match(against, /Yet it is set to bet and raise less often than most styles\./u);
+    const tied = await renderCompare(
+      entries.map((style) => ({ ...style, modalAction: 'fold', actionDistribution: shares(0.5, 0.5) })),
+    );
+    assert.match(tied, /Tied in these 40 trials/u);
+    assert.doesNotMatch(tied, /prl-legend-habit/u);
+  });
+
+  it('closes the workings behind a summary that names its style, and keeps every figure in it', async () => {
+    const html = await renderCompare();
+    const columns = html.split('<article class="prl-legend-column">').slice(1);
+    assert.equal(columns.length, entries.length);
+    for (const [index, style] of entries.entries()) {
+      const details = [...(columns[index] ?? '').matchAll(/<details([^>]*)>([\s\S]*?)<\/details>/gu)];
+      const [, attributes = '', body = ''] =
+        details.find((match) => match[2]?.includes('Why, and what would change it')) ?? [];
+      assert.doesNotMatch(attributes, /\bopen\b/u);
+      const summary = plainText(/<summary[^>]*>([\s\S]*?)<\/summary>/u.exec(body)?.[1] ?? '');
+      assert.equal(summary, `Why, and what would change it: ${style.disclosure.archetypeName}`);
+      const text = plainText(body).replaceAll('&#x27;', "'");
+      assert.ok(text.includes(style.reasoning.modelPreference), 'the reasoning is not in the detail');
+      assert.ok(style.reasoning.drivingTraits.length > 0 && style.reasoning.whatChangedIt.length > 0);
+      for (const trait of style.reasoning.drivingTraits) {
+        assert.ok(text.includes(`${trait.label}${trait.value.toFixed(2)} of 1`), trait.label);
+      }
+      for (const note of style.reasoning.whatChangedIt) assert.ok(text.includes(note), note);
+      const sizes = style.actionDistribution.filter((share) => share.medianSizeToPotFraction !== null);
+      assert.ok(sizes.length > 0, 'no size to look for');
+      assert.match(text, /Raise to 520: median size \d+% of the pot\./u);
+    }
+  });
+
+  it('puts no disclaimer behind a disclosure, and each column’s framing above its own', async () => {
+    const html = await renderCompare();
+    const closed = [...html.matchAll(/<details[\s\S]*?<\/details>/gu)].map(([markup]) => markup);
+    assert.ok(closed.length > entries.length, 'found no disclosures to look in');
+    for (const markup of closed) assert.doesNotMatch(markup, /prl-legend-disclaimers|simulation/u);
+    for (const column of html.split('<article class="prl-legend-column">').slice(1)) {
+      const framing = column.indexOf('prl-legend-column__framing');
+      assert.ok(framing > 0 && framing < column.indexOf('<details'), 'opening the detail moves the framing');
+    }
+  });
+
+  it('hides a column’s bar exactly while the summary above shows the same shares', () => {
+    const css = readFileSync(new URL('../src/styles/legends.css', import.meta.url), 'utf8').replace(
+      /\/\*[\s\S]*?\*\//gu,
+      '',
+    );
+    const wrapped = /@container prl-compare \(width < 1em\) \{([\s\S]*?)\n\}/u.exec(css)?.[1] ?? '';
+    assert.match(
+      wrapped,
+      /\.prl-legend-disclaimers--full,\s*\.prl-legend-column__result\s*\) \{\s*display: none;/u,
+      'the bar no longer goes with the framing the summary replaces',
+    );
+    // One row fewer than the children, because the hidden one would leave its gap behind.
+    const column = '.prl-legend-compare:not([data-count="1"]) .prl-legend-column';
+    assert.equal(declarationsOf(wrapped, column).get('grid-row'), 'span 3');
   });
 
   it('prints the shared disclaimer and keeps each column’s own framing in both variants', async () => {

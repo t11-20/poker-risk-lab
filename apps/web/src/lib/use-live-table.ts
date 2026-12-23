@@ -33,17 +33,16 @@ import { type TableOver, tableOverOf } from './deal-next.ts';
 import { SignupBusyError } from './guest-session.ts';
 import {
   BOT_TABLE_REQUEST,
-  chooseRoom,
   createLegendMatch,
   createRoom,
   FRIENDS_TABLE_REQUEST,
   firstFreeSeat,
-  isRunningMatch,
   joinRoomByInviteCode,
   type LegendMatch,
   listRooms,
   normaliseInviteCode,
   READER_SEAT,
+  type RoomsHeld,
   type TableSession,
   tableOnPageLoad,
 } from './table-rooms.ts';
@@ -63,7 +62,7 @@ import {
   createsPracticeTable,
   type PracticeTableInPlay,
   type PracticeTableKind,
-  practiceTableToRetire,
+  tablesAPressMeets,
 } from './table-switch.ts';
 
 /** When the header re-reads the session after a hand settles. */
@@ -821,7 +820,7 @@ export interface LiveTable {
   readonly phase: SetupPhase;
   readonly busySignup: BusySignup | null;
   readonly waitingTable: boolean;
-  /** Reconnecting on load to this tab's table, while `phase` stays `idle`. See `resumeRememberedTable`. */
+  /** Reconnecting on load to this tab's table, while `phase` stays `idle`. See `tableOnPageLoad`. */
   readonly resuming: boolean;
   readonly status: TableSocketStatus | null;
   readonly closed: CloseMeaning | null;
@@ -849,7 +848,7 @@ export interface LiveTable {
   readonly outOfUnits: boolean;
   /** Between hands with nobody else holding units, so no hand can be dealt. */
   readonly tableOver: TableOver | null;
-  /** Set when the press would close the reader's other practice table. Nothing was opened or closed. */
+  /** Set when "Deal me in" would close the reader's other practice table. Nothing was opened or closed. */
   readonly switchWarning: SwitchWarning | null;
   /** Session, room, socket, then the seat and the first deal. Safe to call twice. */
   readonly start: () => void;
@@ -953,6 +952,22 @@ export type PracticeRoomOpening =
 
 export const LEGEND_MATCH_STARTING_STACK = 1_000;
 
+function switchWarningOf(other: PracticeTableInPlay, legendMatch: LegendMatch | undefined): SwitchWarning {
+  return legendMatch === undefined
+    ? { other, starting: 'botTable', startsWith: BOT_TABLE_REQUEST.startingStack }
+    : { other, starting: 'legendMatch', startsWith: LEGEND_MATCH_STARTING_STACK };
+}
+
+/** The warning "Deal me in" would answer with, from the rooms the page load already read. */
+export function switchWarningOnArrival(
+  held: RoomsHeld | null,
+  legendMatch: LegendMatch | undefined,
+): SwitchWarning | null {
+  if (held === null) return null;
+  const { closes } = tablesAPressMeets(held.rooms, held.userId, legendMatch, null);
+  return closes === null ? null : switchWarningOf(closes, legendMatch);
+}
+
 export async function openPracticeRoom(
   session: { readonly user: { readonly id: string }; readonly csrfToken: string },
   request: CreateRoomRequest,
@@ -963,16 +978,11 @@ export async function openPracticeRoom(
 ): Promise<PracticeRoomOpening> {
   const { fresh = false, confirmed = false } = press;
   const rooms = await dependencies.listRooms(signal);
-  // A Legends page reuses only its own match, and only while it can still deal.
-  const existing = fresh
-    ? null
-    : legendMatch === undefined
-      ? chooseRoom(rooms, session.user.id, rememberedRoom())
-      : (rooms.find((room) => isRunningMatch(room, session.user.id, legendMatch)) ?? null);
+  const met = tablesAPressMeets(rooms, session.user.id, legendMatch, rememberedRoom());
+  const existing = fresh ? null : met.reused;
   // A private table closes nothing, and "Start a fresh table" is already a choice to leave this one.
   const replaces = legendMatch !== undefined || createsPracticeTable(request);
-  const other =
-    fresh || confirmed || !replaces ? null : practiceTableToRetire(rooms, session.user.id, existing);
+  const other = fresh || confirmed || !replaces ? null : met.closes;
   if (existing !== null) return { kind: 'opened', room: existing, inviteCode: null };
   if (other !== null) return { kind: 'confirm', other };
   if (legendMatch !== undefined) {
@@ -1082,11 +1092,7 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
           const opened = await openPracticeRoom(session, request, legendMatch, press, controller.signal);
           if (controller.signal.aborted) return;
           if (opened.kind === 'confirm') {
-            setSwitchWarning({
-              other: opened.other,
-              starting: legendMatch === undefined ? 'botTable' : 'legendMatch',
-              startsWith: legendMatch === undefined ? request.startingStack : LEGEND_MATCH_STARTING_STACK,
-            });
+            setSwitchWarning(switchWarningOf(opened.other, legendMatch));
             setDealIn('off');
             setPhase('idle');
             return;
@@ -1114,7 +1120,7 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
 
   /**
    * A remembered room reconnects without sitting or dealing. A fresh tab only checks whether it can
-   * tell the reader that a table is waiting.
+   * tell the reader that a table is waiting, or that a press would close one.
    */
   useEffect(() => {
     const remembered = rememberedRoom();
@@ -1129,10 +1135,11 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
           setWaitingTable(true);
           return;
         }
-        if (loaded.kind === 'gone') {
+        if (loaded.kind === 'gone' || loaded.kind === 'none') {
           // The remembered table is unreachable now. Forget it so the next press does not aim at it. Not
           // on a Legends page, where it may be the bot table that `/play` should still resume.
           if (legendMatch === undefined) rememberRoom(null);
+          setSwitchWarning(switchWarningOnArrival(loaded.held, legendMatch));
           return;
         }
         setDisplayName(loaded.session.user.displayName);

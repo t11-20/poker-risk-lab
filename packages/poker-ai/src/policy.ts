@@ -1165,10 +1165,9 @@ function positionCounterfactual(context: ScoreContext): string {
     );
   }
   return (
-    'Position: from this seat its weight on betting and raising is multiplied by ' +
-    `${num(context.positionFactor)}. ` +
-    `Acting first it would be ${num(worst)}, and acting last ${num(best)}. Its position setting is ` +
-    `${num(traits.positionSensitivity)}.`
+    `Position: from this seat it leans towards betting and raising ${num(context.positionFactor)} times as ` +
+    `much as a style that ignores its seat. Acting first that would be ${num(worst)}, and acting last ` +
+    `${num(best)}. Its position setting is ${num(traits.positionSensitivity)}.`
   );
 }
 
@@ -1216,6 +1215,10 @@ function readCounterfactual(context: ScoreContext): string {
   );
 }
 
+function readiness(factor: number): string {
+  return factor === 1 ? 'as ready as usual' : `${num(factor)} times as ready as usual`;
+}
+
 /** Counterfactuals name a concrete alternative and compute what it would have done. */
 function whatChangedItFor(context: ScoreContext, chosen: Scored): string[] {
   const { input, situation } = context;
@@ -1224,9 +1227,9 @@ function whatChangedItFor(context: ScoreContext, chosen: Scored): string[] {
 
   const reference = situation.effectiveStackBb > 40 ? SHORT_STACK_REFERENCE_BB : DEEP_STACK_REFERENCE_BB;
   out.push(
-    `Stack depth: at ${num(situation.effectiveStackBb)} big blinds effective, its willingness to commit ` +
-      `chips is scaled by ${num(context.depthFactor)}. At ${num(reference)} big blinds it would be ` +
-      `${num(stackDepthCommitmentMultiplier(traits, reference))}. Its stack-depth setting is ` +
+    `Stack depth: at ${num(situation.effectiveStackBb)} big blinds effective, it is ` +
+      `${readiness(context.depthFactor)} to put chips in. At ${num(reference)} big blinds it would be ` +
+      `${readiness(stackDepthCommitmentMultiplier(traits, reference))}. Its stack-depth setting is ` +
       `${num(traits.stackDepthAdjustment)}.`,
   );
   out.push(priceCounterfactual(context));
@@ -1251,15 +1254,20 @@ function whatChangedItFor(context: ScoreContext, chosen: Scored): string[] {
   return out;
 }
 
+function describedAction(entry: Distributed): string {
+  const action = entry.scored.candidate.action;
+  return action.type === 'bet' || action.type === 'raise'
+    ? `${action.type} to ${num(action.to)}`
+    : action.type;
+}
+
 function modelPreferenceFor(
   context: ScoreContext,
   chosen: Distributed,
   distributed: readonly Distributed[],
 ): string {
-  const action = chosen.scored.candidate.action;
+  const described = describedAction(chosen);
   const strength = context.strength;
-  const described =
-    action.type === 'bet' || action.type === 'raise' ? `${action.type} to ${num(action.to)}` : action.type;
   // Preflop `relativeStrength` is the hand's place in this model's own playing range, not a showdown share.
   const standing =
     strength.method !== 'preflop-table'
@@ -1273,25 +1281,24 @@ function modelPreferenceFor(
       ? `, and calling needs ${pct(context.breakEvenEquity)} to break even`
       : ', with nothing to call';
   const rates = `It rates its chance of winning at ${pct(strength.equity)}${price}. ${standing}`;
-  // The sample can land on an action that does not carry the most weight.
-  const top = Math.max(
-    0,
-    ...distributed.filter((entry) => entry !== chosen).map((entry) => entry.probability),
-  );
-  if (chosen.probability > top) {
-    return (
-      `This model prefers to ${described} here, with ${pct(chosen.probability)} of its weight on that ` +
-      `action. ${rates}`
+  const rival = distributed
+    .filter((entry) => entry !== chosen)
+    .reduce<Distributed | null>(
+      (top, entry) => (entry.probability > (top?.probability ?? 0) ? entry : top),
+      null,
     );
+  const chance = pct(chosen.probability);
+  if (rival === null || chosen.probability > rival.probability) {
+    return `This model prefers to ${described} here. Its settings give that a ${chance} chance each time. ${rates}`;
   }
-  const other =
-    top > chosen.probability
-      ? 'Another action carried more weight.'
-      : 'Another action carried as much weight.';
-  return (
-    `This model's sampled action here was to ${described}, with ${pct(chosen.probability)} of its weight ` +
-    `on it. ${other} ${rates}`
-  );
+  // The likelier action is named with its figure, because "another one" read as denying the bar above it.
+  const other = describedAction(rival);
+  const odds =
+    rival.probability > chosen.probability
+      ? `Its settings give that a ${chance} chance each time, and give ${other} a higher one, ` +
+        `${pct(rival.probability)}. It picks at random, so the likelier action does not always come up.`
+      : `Its settings give that and ${other} the same chance, ${chance}, and it picks at random.`;
+  return `This model chose to ${described} here. ${odds} ${rates}`;
 }
 
 /**
