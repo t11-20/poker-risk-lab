@@ -732,7 +732,7 @@ test('a raise is charged for the call inside it; an opening bet is not', () => {
     // The derivation a learner reads must state the real risk, the call plus the raise.
     assert.match(
       candidate.derivation,
-      new RegExp(`Risks ${candidate.cost} to win ${pot}`),
+      new RegExp(`Risks ${candidate.cost.toLocaleString('en-US')} to win ${pot}`),
       'the derivation must state the chips actually at risk',
     );
     assert.match(candidate.derivation, /EV\(raise\)/, 'a raise is labelled as a raise');

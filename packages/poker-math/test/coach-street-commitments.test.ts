@@ -166,7 +166,7 @@ test('control: heads-up and checked to, every figure and sentence is what it was
   assertChips(report.stackContext.spr, 370 / 56, 'SPR');
   assert.match(
     report.stackContext.explanation,
-    /^The deepest opponent has only 370, so at most 370 can change hands even though you have 2589\. The 2219 above that is not in play this hand/,
+    /^The deepest opponent has only 370, so at most 370 can change hands even though you have 2,589\. The 2,219 above that is not in play this hand/,
   );
   const shove = report.candidates.find((candidate) => candidate.to === 2589);
   assertChips(shove?.ev, 214.18636364, 'EV of the all-in bet');

@@ -90,6 +90,8 @@ export interface CoachPanelProps {
   readonly title?: string;
   readonly className?: string;
   readonly unnestOnPhone?: boolean;
+  /** What the spot turns on that chips do not count. Set, the reading says it counts chips only. */
+  readonly uncounted?: string | undefined;
 }
 
 const ACTION_WORD: Readonly<Record<ActionCandidate['action'], string>> = {
@@ -122,7 +124,7 @@ function RefusedFigure({ label, what }: RefusedFigureProps): ReactElement {
     <StatTile
       label={label}
       value={NOT_A_PROBABILITY}
-      note={`A probability has to sit between 0% and 100%. The value this report carried for ${what} does not, so this panel is not stating it — a figure that cannot be true is worse than one that is missing.`}
+      note={`A probability has to sit between 0% and 100%. The value this report carried for ${what} does not, so this panel is not stating it.`}
     />
   );
 }
@@ -576,9 +578,25 @@ interface SuggestionBlockProps {
   readonly id: string;
   readonly suggestion: CoachSuggestion;
   readonly candidate: ActionCandidate | null;
+  readonly uncounted: string | undefined;
 }
 
-function SuggestionBlock({ id, suggestion, candidate }: SuggestionBlockProps): ReactElement {
+function readingLabel(guide: boolean, uncounted: string | undefined): string {
+  if (uncounted !== undefined) return 'Counting chips only';
+  return guide ? 'Starting guide' : 'One reading of this spot';
+}
+
+/** Before the plain line, whose "Call" would otherwise contradict a scenario that folds. */
+function UncountedNote({ uncounted }: { readonly uncounted: string | undefined }): ReactElement | null {
+  if (uncounted === undefined) return null;
+  return (
+    <p className="prl-suggestion__plain">
+      {`This leaves out ${uncounted}, and that is why this scenario folds.`}
+    </p>
+  );
+}
+
+function SuggestionBlock({ id, suggestion, candidate, uncounted }: SuggestionBlockProps): ReactElement {
   const changes = withKeys(suggestion.whatWouldChangeIt, 'change');
   const range = suggestion.sizeRange;
   // A bet or raise range is street totals, so "to"; a bare span reads as a raise from one figure to the other.
@@ -590,7 +608,7 @@ function SuggestionBlock({ id, suggestion, candidate }: SuggestionBlockProps): R
     <div id={id} tabIndex={-1} className="prl-suggestion">
       <div className="prl-suggestion__head">
         {/* Never "the correct play". This wording is a product requirement. */}
-        <span className="prl-suggestion__label">{guide ? 'Starting guide' : 'One reading of this spot'}</span>
+        <span className="prl-suggestion__label">{readingLabel(guide, uncounted)}</span>
         <p className="prl-suggestion__action">
           {ACTION_WORD[suggestion.action]}
           {/* A range, because one figure claims false precision. Equal ends (often all-in) print once. */}
@@ -610,6 +628,7 @@ function SuggestionBlock({ id, suggestion, candidate }: SuggestionBlockProps): R
         </span>
       </div>
 
+      <UncountedNote uncounted={uncounted} />
       {plain === null ? null : <p className="prl-suggestion__plain">{plain}</p>}
       <p className="prl-suggestion__disclaimer">
         A suggestion based on the assumptions below, not a claim about the best play. Different assumptions
@@ -719,7 +738,7 @@ function RuleOfThumbLine({ rule }: { readonly rule: EquitySummary['ruleOfThumb']
 }
 
 export function CoachPanel(props: CoachPanelProps): ReactElement {
-  const { report, title = 'Coach analysis', className, unnestOnPhone = false } = props;
+  const { report, title = 'Coach analysis', className, unnestOnPhone = false, uncounted } = props;
   const equity = report.equity;
   const interval = report.uncertainty.confidenceInterval;
   const reportedHalfWidth = equity.confidenceHalfWidthPoints ?? interval?.halfWidthPoints ?? null;
@@ -781,7 +800,12 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
         </Callout>
       ) : null}
 
-      <SuggestionBlock id={ids.reading} suggestion={report.suggestion} candidate={suggested} />
+      <SuggestionBlock
+        id={ids.reading}
+        suggestion={report.suggestion}
+        candidate={suggested}
+        uncounted={uncounted}
+      />
 
       <div className="prl-coach__grid">
         <EquitySection

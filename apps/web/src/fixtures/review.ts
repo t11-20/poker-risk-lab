@@ -333,7 +333,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 1000,
             ev: -248.20325000000008,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2995 x (30 + 20 + 2 x 980) - 1000 ] = 10.5 + (-258.7) = -248.2 chips. Risks 1000 to win 30. Raising by 980 puts your whole remaining stack in. A caller needs 48.8% equity to break even on the extra 980. To stop a raise this size profiting as a bluff, they have to keep playing at least 2.9% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2995 x (30 + 20 + 2 x 980) - 1,000 ] = 10.5 + (-258.7) = -248.2 chips. Risks 1,000 to win 30. Raising by 980 puts your whole remaining stack in. A caller needs 48.8% equity to break even on the extra 980. To stop a raise this size profiting as a bluff, they have to keep playing at least 2.9% of their range.',
             foldEquityAssumed: 0.35,
             potShareIfCalled: 0.29949999999999993,
             allIn: true,
@@ -359,7 +359,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           spr: 33.333333333333336,
           potOddsOfferedByPotSizedBet: 0.3333333333333333,
           explanation:
-            'Chips already bet this street are still in play. The deepest opponent has 990 behind and 10 more than you in front of them, so 1000 can still come against you. Yours is the shorter stack: you have 1000 and the deepest opponent has 1000, so at most 1000 can change hands with any one opponent. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 1000 is the largest of them, and the most you can lose. SPR = effective stack / pot = 1000 / 30 = 33.33. There are 33.33 pots behind, which is the "very-high" band. Almost all of the money is still behind. A later mistake can cost far more than what is in the pot now. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
+            'Chips already bet this street are still in play. The deepest opponent has 990 behind and 10 more than you in front of them, so 1,000 can still come against you. Yours is the shorter stack: you have 1,000 and the deepest opponent has 1,000, so at most 1,000 can change hands with any one opponent. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 1,000 is the largest of them, and the most you can lose. SPR = effective stack / pot = 1,000 / 30 = 33.33. There are 33.33 pots behind, which is the "very-high" band. Almost all of the money is still behind. A later mistake can cost far more than what is in the pot now. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
         },
         assumptions: [
           'The starting guide assumes each of the 2 other players holds any two cards.',
@@ -934,7 +934,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 660,
             ev: 1009.8958333333333,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.3073 x 720 + 0.6927 x [ 0.9774 x (720 + 200 + 2 x 460) - 660 ] = 221.25 + 788.65 = 1009.9 chips. Risks 660 to win 720. Raising by 460 is the ½-pot size: 50% of the 920 in the middle once you call. A caller needs 25% equity to break even on the extra 460. To stop a raise this size profiting as a bluff, they have to keep playing at least 52.2% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.3073 x 720 + 0.6927 x [ 0.9774 x (720 + 200 + 2 x 460) - 660 ] = 221.25 + 788.65 = 1,009.9 chips. Risks 660 to win 720. Raising by 460 is the ½-pot size: 50% of the 920 in the middle once you call. A caller needs 25% equity to break even on the extra 460. To stop a raise this size profiting as a bluff, they have to keep playing at least 52.2% of their range.',
             foldEquityAssumed: 0.30729166666666663,
             potShareIfCalled: 0.9774436090225563,
             continuingShare: 0.6927083333333334,
@@ -945,7 +945,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 745,
             ev: 1053.3463541666665,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.3307 x 720 + 0.6693 x [ 0.9767 x (720 + 200 + 2 x 545) - 745 ] = 238.12 + 815.22 = 1053.35 chips. Risks 745 to win 720. Raising by 545 puts your whole remaining stack in. A caller needs 27.1% equity to break even on the extra 545. To stop a raise this size profiting as a bluff, they have to keep playing at least 49.1% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.3307 x 720 + 0.6693 x [ 0.9767 x (720 + 200 + 2 x 545) - 745 ] = 238.12 + 815.22 = 1,053.35 chips. Risks 745 to win 720. Raising by 545 puts your whole remaining stack in. A caller needs 27.1% equity to break even on the extra 545. To stop a raise this size profiting as a bluff, they have to keep playing at least 49.1% of their range.',
             foldEquityAssumed: 0.33072916666666663,
             potShareIfCalled: 0.9766536964980544,
             continuingShare: 0.6692708333333334,
@@ -963,7 +963,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           reason:
             'Raising is ahead by 347.7 units over calling. Called only by the strongest 67%, raising to 745 is worth 512.4 units more than calling.',
           whatWouldChangeIt: [
-            'This assumes a raise to 745 is called by the strongest 67% of the range on this board, and the rest fold. If every hand called, it would be worth 1233.6 units instead of 1053.3.',
+            'This assumes a raise to 745 is called by the strongest 67% of the range on this board, and the rest fold. If every hand called, it would be worth 1,233.6 units instead of 1,053.3.',
             'Being raised is not modelled here, so treat the figure as optimistic.',
           ],
         },
@@ -1202,7 +1202,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
             cost: 1000,
             ev: -248.20325000000008,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2995 x (30 + 20 + 2 x 980) - 1000 ] = 10.5 + (-258.7) = -248.2 chips. Risks 1000 to win 30. Raising by 980 puts your whole remaining stack in. A caller needs 48.8% equity to break even on the extra 980. To stop a raise this size profiting as a bluff, they have to keep playing at least 2.9% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2995 x (30 + 20 + 2 x 980) - 1,000 ] = 10.5 + (-258.7) = -248.2 chips. Risks 1,000 to win 30. Raising by 980 puts your whole remaining stack in. A caller needs 48.8% equity to break even on the extra 980. To stop a raise this size profiting as a bluff, they have to keep playing at least 2.9% of their range.',
             foldEquityAssumed: 0.35,
             potShareIfCalled: 0.29949999999999993,
             allIn: true,
@@ -1228,7 +1228,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
           spr: 33.333333333333336,
           potOddsOfferedByPotSizedBet: 0.3333333333333333,
           explanation:
-            'Chips already bet this street are still in play. The deepest opponent has 990 behind and 10 more than you in front of them, so 1000 can still come against you. Yours is the shorter stack: you have 1000 and the deepest opponent has 1000, so at most 1000 can change hands with any one opponent. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 1000 is the largest of them, and the most you can lose. SPR = effective stack / pot = 1000 / 30 = 33.33. There are 33.33 pots behind, which is the "very-high" band. Almost all of the money is still behind. A later mistake can cost far more than what is in the pot now. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
+            'Chips already bet this street are still in play. The deepest opponent has 990 behind and 10 more than you in front of them, so 1,000 can still come against you. Yours is the shorter stack: you have 1,000 and the deepest opponent has 1,000, so at most 1,000 can change hands with any one opponent. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 1,000 is the largest of them, and the most you can lose. SPR = effective stack / pot = 1,000 / 30 = 33.33. There are 33.33 pots behind, which is the "very-high" band. Almost all of the money is still behind. A later mistake can cost far more than what is in the pot now. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
         },
         assumptions: [
           'The starting guide assumes each of the 2 other players holds any two cards.',

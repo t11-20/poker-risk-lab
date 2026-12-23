@@ -1209,7 +1209,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         cost: 900,
         ev: -316.2162162162162,
         derivation:
-          'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.3243 x 900 + 0.6757 x [ 0 x (900 + 540 + 2 x 360) - 900 ] = 291.89 + (-608.11) = -316.22 chips. Risks 900 to win 900. Raising by 360 is the smallest raise allowed: 25% of the 1440 in the middle once you call. A caller needs 16.7% equity to break even on the extra 360. To stop a raise this size profiting as a bluff, they have to keep playing at least 50% of their range. That is also your whole stack.',
+          'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.3243 x 900 + 0.6757 x [ 0 x (900 + 540 + 2 x 360) - 900 ] = 291.89 + (-608.11) = -316.22 chips. Risks 900 to win 900. Raising by 360 is the smallest raise allowed: 25% of the 1,440 in the middle once you call. A caller needs 16.7% equity to break even on the extra 360. To stop a raise this size profiting as a bluff, they have to keep playing at least 50% of their range. That is also your whole stack.',
         foldEquityAssumed: 0.32432432432432434,
         potShareIfCalled: 0,
         continuingShare: 0.6756756756756757,
@@ -1231,7 +1231,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       spr: 1,
       potOddsOfferedByPotSizedBet: 0.3333333333333333,
       explanation:
-        'Chips already bet this street are still in play. The deepest opponent has 540 behind and 540 more than you in front of them, so 1080 can still come against you. Yours is the shorter stack: you have 900 and the deepest opponent has 1080, so at most 900 can change hands. SPR = effective stack / pot = 900 / 900 = 1. There are 1 pots behind, which is the "low" band. One or two called bets put the stacks in, each pot-sized or an all-in for less. The question on this street is whether you are committing. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
+        'Chips already bet this street are still in play. The deepest opponent has 540 behind and 540 more than you in front of them, so 1,080 can still come against you. Yours is the shorter stack: you have 900 and the deepest opponent has 1,080, so at most 900 can change hands. SPR = effective stack / pot = 900 / 900 = 1. There are 1 pots behind, which is the "low" band. One or two called bets put the stacks in, each pot-sized or an all-in for less. The question on this street is whether you are committing. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
     },
     assumptions: [
       'Your share assumes no more betting before the showdown.',

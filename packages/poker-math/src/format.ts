@@ -16,9 +16,21 @@ function atMostTwoDecimals(value: number): string {
   return trimZeros(safe.toFixed(2));
 }
 
+/** Digits grouped in thousands, as `formatUnits` groups the figures shown beside this text. */
+export function grouped(text: string): string {
+  return text.replace(/^(-?)(\d+)/, (_, sign: string, whole: string) => {
+    return `${sign}${whole.replace(/\B(?=(\d{3})+$)/g, ',')}`;
+  });
+}
+
 /** Chips, to at most 2 decimal places. Bets are whole chips, but an EV or an average is not. */
 export function chips(value: number): string {
-  return atMostTwoDecimals(value);
+  return grouped(atMostTwoDecimals(value));
+}
+
+/** A gap or a worth in chips, always to one decimal place. */
+export function chipsToOne(value: number): string {
+  return grouped(value.toFixed(1));
 }
 
 export function capitalised(text: string): string {

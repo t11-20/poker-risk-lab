@@ -197,7 +197,7 @@ test('a size past the pot is still set aside, and the report says what its figur
   assert.deepEqual(report.suggestion.sizeRange, { min: 100, max: 100 });
   assert.match(
     report.suggestion.reason,
-    /Betting 1000 shows a higher figure, but only on a guess about how often a bet that large is called\. The reading stops at a pot-sized bet/,
+    /Betting 1,000 shows a higher figure, but only on a guess about how often a bet that large is called\. The reading stops at a pot-sized bet/,
   );
   const stated = report.assumptions.filter((line) => line.startsWith('Bet and raise figures assume'));
   assert.equal(stated.length, 1);
@@ -290,7 +290,7 @@ test('a reading behind a raise it set aside for its size says so, never a margin
   assert.equal(report.suggestion.confidence, 'low');
   assert.match(
     report.suggestion.reason,
-    /^Calling is the reading only because raising to 1000 is more than the pot\. Raising to 1000 \(both against the hands that call it\) is ahead by 31\.5 units\./,
+    /^Calling is the reading only because raising to 1,000 is more than the pot\. Raising to 1,000 \(both against the hands that call it\) is ahead by 31\.5 units\./,
   );
   const said = [report.suggestion.reason, ...report.suggestion.whatWouldChangeIt].join(' ');
   assert.doesNotMatch(said, /only -\d|The gap to/);

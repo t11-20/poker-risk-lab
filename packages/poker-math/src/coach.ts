@@ -39,7 +39,7 @@ import {
   evOfRaise,
   foldRateReaching,
 } from './ev.ts';
-import { capitalised, chips, frac, percent, signedChips } from './format.ts';
+import { capitalised, chips, chipsToOne, frac, percent, signedChips } from './format.ts';
 import {
   maximumOutsForRuleOf24,
   potOdds,
@@ -1423,7 +1423,7 @@ function foldRateNote(row: ActionCandidate, reading: ActionCandidate, input: Coa
     const folds = `the weakest ${shareOf(1 - (row.continuingShare ?? 1))} of the range folds`;
     // "Only because" is true only where every hand calling would leave it behind too.
     if (byAll < reading.ev) return ` ${line} looks better only because it assumes ${folds}. That is a guess.`;
-    const [shown, bar] = [row.ev.toFixed(1), reading.ev.toFixed(1)];
+    const [shown, bar] = [chipsToOne(row.ev), chipsToOne(reading.ev)];
     const more =
       shown === bar ? 'a fraction of a unit more in the table' : `more in the table, ${shown} against ${bar}`;
     return ` ${line} shows ${more}. That figure assumes ${folds}.`;
@@ -1451,7 +1451,7 @@ function aheadOfCallersNote(
   if (ahead < 0) {
     throw new CoachError(`internal: ${lineName(best)} is the reading but is ${-ahead} behind ${bar.name}.`);
   }
-  const by = ahead.toFixed(1) === '0.0' ? 'no less than' : `${ahead.toFixed(1)} units more than`;
+  const by = ahead.toFixed(1) === '0.0' ? 'no less than' : `${chipsToOne(ahead)} units more than`;
   return ` Called only by the strongest ${shareOf(share)}, ${lineName(best)} is worth ${by} ${bar.name}.`;
 }
 
@@ -1594,7 +1594,7 @@ function readsCloserNote(
   if (best.ev - byAll >= rival.gap) {
     return ` ${capitalised(lineName(shown))} looks closer in the table only because it assumes ${folds}.`;
   }
-  return ` ${capitalised(lineName(shown))} shows ${shown.ev.toFixed(1)} in the table, but that figure assumes ${folds}.`;
+  return ` ${capitalised(lineName(shown))} shows ${chipsToOne(shown.ev)} in the table, but that figure assumes ${folds}.`;
 }
 
 /**
@@ -1637,7 +1637,7 @@ function cappedAheadOf(
   if (margin >= 0 || rival === undefined || setAside.get(rival.row) !== 'above-pot') return null;
   return (
     `${ACTION_GERUND[best.action]} is the reading only because ${lineName(rival.row)} is more than the pot. ` +
-    `${capitalised(nameOfRival(rival))} is ahead by ${(-margin).toFixed(1)} units.`
+    `${capitalised(nameOfRival(rival))} is ahead by ${chipsToOne(-margin)} units.`
   );
 }
 
@@ -1647,7 +1647,7 @@ function cappedAheadOf(
  */
 function sameHandsBehind(best: ActionCandidate, rival: Rival, by: number, measuredBest: number): string {
   const callers = `the strongest ${shareOf(rival.row.continuingShare ?? 1)}, the hands that call it`;
-  const units = by < 0.05 ? 'under 0.05 units' : `${by.toFixed(1)} units`;
+  const units = by < 0.05 ? 'under 0.05 units' : `${chipsToOne(by)} units`;
   const behind = `Against ${callers}, ${lineName(rival.row)} is ahead by ${units} over ${lineName(best)}.`;
   if (best.ev < measuredBest) return behind;
   return `${behind} ${ACTION_GERUND[best.action]} is worth the most of the choices that need no guess about folds.`;
@@ -1760,7 +1760,7 @@ function foldRateCaveat(best: ActionCandidate, input: CoachInput, split: PotSpli
   const { whenCalled, whenFolded, byAll } = branchesOf(best, input, split);
   if (best.continuingShare !== undefined && best.continuingShare < 1) {
     const size = `${best.action === 'bet' ? 'a bet of' : 'a raise to'} ${chips(best.to ?? best.cost)}`;
-    const [all, priced] = [byAll.toFixed(1), best.ev.toFixed(1)];
+    const [all, priced] = [chipsToOne(byAll), chipsToOne(best.ev)];
     return (
       `This assumes ${size} is called by the strongest ${shareOf(best.continuingShare)} of the range ` +
       'on this board, and the rest fold. If every hand called, it would be worth ' +
@@ -1956,7 +1956,7 @@ function buildSuggestion(
   // does not repeat it. The fold-rate note, when there is one, says why a higher row is not the reading.
   const actionWord = ACTION_GERUND[best.action];
   const setAside = best.action === top.action ? '' : foldRateNote(top, best, input, split);
-  const ahead = `${actionWord} is ahead by ${margin.toFixed(1)} units over ${rivalName}.`;
+  const ahead = `${actionWord} is ahead by ${chipsToOne(margin)} units over ${rivalName}.`;
   const byMargin = (): string => {
     if (margin < 0 && rival?.byCallers === true) return sameHandsBehind(best, rival, -margin, measuredBest);
     if (plainCase.kind === 'players-behind') return ahead;
@@ -1968,7 +1968,7 @@ function buildSuggestion(
     if (intervalPoints === 0 || overtaker === undefined) return ahead;
     return (
       `${ahead} At the ${overtaker.end} end of your share, ±${intervalPoints.toFixed(2)} points, ` +
-      `${nameOfRival(overtaker)} is ahead by ${overtaker.ahead.toFixed(1)} units.`
+      `${nameOfRival(overtaker)} is ahead by ${chipsToOne(overtaker.ahead)} units.`
     );
   };
   const reason =
@@ -2587,7 +2587,7 @@ function onlyUnits(margin: number): string {
 
 /** A small gap in units, said as under 0.05 where one decimal would print it as nothing at all. */
 function gapUnits(margin: number): string {
-  return Math.abs(margin) < 0.05 ? 'under 0.05 units' : `${margin.toFixed(1)} units`;
+  return Math.abs(margin) < 0.05 ? 'under 0.05 units' : `${chipsToOne(margin)} units`;
 }
 
 /** Whole percents, except where that would round part of the range to all of it or none. */

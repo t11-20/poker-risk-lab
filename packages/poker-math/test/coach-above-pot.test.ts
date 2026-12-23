@@ -40,7 +40,7 @@ test('a bet reading stops at pot, though the all-in row reads higher on the tabl
   assert.equal(
     report.suggestion.reason,
     'Betting is ahead by 65.0 units over checking. ' +
-      'Betting 1000 shows a higher figure only because it assumes the same hands call any size. ' +
+      'Betting 1,000 shows a higher figure only because it assumes the same hands call any size. ' +
       'Real opponents fold more of the hands you beat as bets grow. The reading stops at a ' +
       'pot-sized bet, or an all-in up to twice the pot.',
   );
@@ -56,7 +56,7 @@ test('a raise reading stops at the pot after the call', () => {
   assert.match(report.suggestion.reason, /^Raising is ahead by 130\.0 units over calling\. /);
   assert.match(
     report.suggestion.reason,
-    /Raising to 1000 shows a higher figure .* stops at a pot-sized raise, or an all-in up to twice the pot\./,
+    /Raising to 1,000 shows a higher figure .* stops at a pot-sized raise, or an all-in up to twice the pot\./,
   );
 });
 

@@ -125,5 +125,6 @@ describe('the survival choice', () => {
   it('is passed its reason by the screen', () => {
     const stage = readFileSync(new URL('../src/components/ScenarioStage.tsx', import.meta.url), 'utf8');
     assert.match(stage, /beyondReason=\{scenario\.beyondTheCount\?\.reason\}/u);
+    assert.match(stage, /<CoachPanel[^>]*uncounted=\{scenario\.beyondTheCount\?\.reason\}/u);
   });
 });

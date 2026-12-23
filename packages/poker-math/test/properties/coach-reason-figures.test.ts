@@ -14,7 +14,7 @@ import {
   deriveLegalActions,
 } from '../../src/coach.ts';
 import { parseRange } from '../../src/ranges.ts';
-import { bundledScenarios } from './coach-grade-oracle.ts';
+import { bundledScenarios, ungrouped } from './coach-grade-oracle.ts';
 import { scenarioInput } from './scenario-input.ts';
 
 interface Pinned {
@@ -126,7 +126,7 @@ test('no gap to another line is printed below zero, where the reason already say
   let behindNow = 0;
   for (const { where, report } of reports) {
     for (const line of report.suggestion.whatWouldChangeIt) {
-      const m = /^The gap to .+? is (?:only )?(-?[\d.]+) units/u.exec(line);
+      const m = /^The gap to .+? is (?:only )?(-?[\d.]+) units/u.exec(ungrouped(line));
       if (m !== null) assert.ok(Number(m[1]) >= 0, `${where}: ${line}`);
     }
     if (

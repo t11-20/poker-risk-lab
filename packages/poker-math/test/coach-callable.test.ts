@@ -55,7 +55,7 @@ test('a shove bigger than the opponent can call is priced on the 370 they can ca
   assertChips(report.equity.heroEquity, 37 / 44, 'hero equity');
   assertChips(row.ev, 214.18636364, 'EV of the all-in bet');
   assert.equal(row.cost, 370, 'only what can be called is at risk');
-  assert.match(row.derivation, /Only 370 of the 2589 bet can be called/);
+  assert.match(row.derivation, /Only 370 of the 2,589 bet can be called/);
   // A size the opponent can cover is unchanged: 19.6 + 0.65 x [ (37/44) x 168 - 56 ] = 75.0272727.
   assertChips(rowAt(setVersusDraw(), 56).row.ev, 75.02727273, 'EV of the pot-sized bet');
   assert.equal(repriceAtFoldEquity(report, 0.5).kind, 'available', 'the Lab can still re-price it');

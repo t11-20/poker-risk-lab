@@ -8,6 +8,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { parseCards } from '@prl/poker-engine';
 import { showdownScore } from './showdown-oracle.ts';
 
+/** The text with no thousands commas, so a `\d+` in a check reads the whole figure and not its last group. */
+export function ungrouped(text: string): string {
+  return text.replace(/(?<=\d),(?=\d{3})/gu, '');
+}
+
 /** mulberry32: small, seedable and stable across Node versions, so a failing seed replays exactly. */
 export function seeded(seed: number): () => number {
   let state = seed >>> 0;

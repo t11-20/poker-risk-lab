@@ -587,7 +587,12 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
           {/* Folds move only raise rows here, and a scenario that sets raising aside judges none of them. */}
           {scenario.actionsSetAside?.includes('raise') ? null : <FoldEquityControl report={analysis} />}
 
-          <CoachPanel report={analysis} title="The analysis in full" unnestOnPhone />
+          <CoachPanel
+            report={analysis}
+            title="The analysis in full"
+            unnestOnPhone
+            uncounted={scenario.beyondTheCount?.reason}
+          />
 
           {glossary.length === 0 ? null : (
             <Panel title="Terms used here" headingLevel={2}>

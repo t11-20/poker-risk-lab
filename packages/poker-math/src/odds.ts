@@ -10,6 +10,7 @@
  */
 
 import { DECK_SIZE } from '@prl/poker-engine';
+import { grouped } from './format.ts';
 
 export class OddsError extends Error {
   override readonly name = 'OddsError';
@@ -56,7 +57,7 @@ function requireCardsToCome(cardsToCome: number): 1 | 2 {
 }
 
 function units(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(2);
+  return grouped(Number.isInteger(value) ? String(value) : value.toFixed(2));
 }
 
 /** 0.33333 becomes "33.3%". */
