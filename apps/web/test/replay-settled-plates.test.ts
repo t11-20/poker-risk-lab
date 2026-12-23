@@ -42,8 +42,8 @@ describe('the replay’s settled plates', () => {
   it('say each seat still in its net, and folded for one that folded', () => {
     assert.deepEqual(plates(REVIEW_HAND_SHOWDOWN, last), {
       Ledger: 'folded',
-      Quartile: 'net -755',
-      You: 'net +765',
+      Quartile: 'net -762',
+      You: 'net +772',
     });
   });
 
@@ -68,7 +68,7 @@ describe('the replay’s settled plates', () => {
       reordered.seats.every((seat, index) => seat.seat !== index),
       'every listed seat sits at an index other than its chair',
     );
-    assert.deepEqual(plates(reordered, last), { Ledger: 'folded', Quartile: 'net 0', You: 'net +765' });
+    assert.deepEqual(plates(reordered, last), { Ledger: 'folded', Quartile: 'net 0', You: 'net +772' });
   });
 
   it('say no net on a frame before the end', () => {

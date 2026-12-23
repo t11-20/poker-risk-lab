@@ -12,7 +12,7 @@ import { buildHandReplay, type HandReplay } from '../src/lib/hand-replay.ts';
 import { worthALook } from '../src/lib/worth-a-look.ts';
 import { importPage, markup } from './page-render.ts';
 
-/** The reader's decisions in hand 0042, whose blinds are 10 and 20, so the rule's allowance is 5 units. */
+/** The reader's decisions in hand 0042, whose blinds are 10 and 20, so half a big blind is 10 units. */
 const OWN = [0, 4, 6, 8] as const;
 
 type Row = readonly [action: ActionCandidate['action'], ev: number, to?: number, folds?: number];
@@ -22,23 +22,37 @@ interface Spot {
   readonly rows: readonly Row[];
   readonly guide?: true;
   readonly automatic?: true;
+  readonly confidence?: CoachReport['suggestion']['confidence'];
+  /** The sizes the panel suggests, when more than the one. */
+  readonly range?: { readonly min: number; readonly max: number };
 }
 
 const flop = REVIEW_HAND_SHOWDOWN.decisions[4]?.analysis as CoachReport;
 
-function reportOf({ rows, guide }: Spot): CoachReport {
+/** The suggestion follows the rows as the Coach's does: the highest that does not count on folds. */
+function reportOf({ rows, guide, confidence, range }: Spot): CoachReport {
   const { basis: _basis, sizeRange: _range, ...suggestion } = flop.suggestion;
+  const candidates = rows.map(([action, ev, to, folds]) => ({
+    action,
+    ev,
+    cost: 10,
+    derivation: 'test row',
+    ...(to === undefined ? {} : { to }),
+    ...(folds === undefined ? {} : { foldEquityAssumed: folds }),
+  }));
+  const measured = candidates.filter((row) => row.foldEquityAssumed === undefined);
+  const best = measured.reduce((high, row) => (row.ev > high.ev ? row : high));
+  const sizeRange = range ?? (best.to === undefined ? undefined : { min: best.to, max: best.to });
   return {
     ...flop,
-    candidates: rows.map(([action, ev, to, folds]) => ({
-      action,
-      ev,
-      cost: 10,
-      derivation: 'test row',
-      ...(to === undefined ? {} : { to }),
-      ...(folds === undefined ? {} : { foldEquityAssumed: folds }),
-    })),
-    suggestion: { ...suggestion, action: 'fold', ...(guide ? { basis: 'starting-guide' as const } : {}) },
+    candidates,
+    suggestion: {
+      ...suggestion,
+      action: best.action,
+      confidence: confidence ?? 'reasonable',
+      ...(sizeRange === undefined ? {} : { sizeRange }),
+      ...(guide ? { basis: 'starting-guide' as const } : {}),
+    },
   };
 }
 
@@ -81,11 +95,11 @@ describe('the decision worth a look', () => {
   });
 
   it('is the one furthest behind, counted among the reader’s own', () => {
-    assert.deepEqual(worthALook(replayOf(call(-10), fine, call(-269.7), call(-1348.46))), {
+    assert.deepEqual(worthALook(replayOf(call(-20), fine, call(-269.7), call(-1348.46))), {
       index: 8,
       sentence: 'Decision 4 is worth a look: folding was ahead by 1,348.5 units.',
     });
-    assert.equal(worthALook(replayOf(call(-10), call(-300), call(-269.7), fine))?.index, 4);
+    assert.equal(worthALook(replayOf(call(-20), call(-300), call(-269.7), fine))?.index, 4);
   });
 
   it('is the earlier of two level ones', () => {
@@ -111,9 +125,61 @@ describe('the decision worth a look', () => {
     assert.equal(worthALook(replayOf(fine, fine, fine, fine)), null);
   });
 
-  it('says nothing inside the rule’s allowance, and speaks just past it', () => {
-    assert.equal(worthALook(replayOf(call(-5), null, null, null)), null);
-    assert.equal(worthALook(replayOf(call(-5.1), null, null, null))?.index, 0);
+  it('names the free check a bet gave up, not the fold nobody had to make (REGRESSION)', () => {
+    // Measured against folding, this read "folding was ahead by 30.8 units" above a panel saying to check.
+    const bet: Spot = {
+      action: 'bet',
+      to: 200,
+      rows: [
+        ['check', 77],
+        ['fold', 0],
+        ['bet', 23.1, 100],
+        ['bet', -30.8, 200],
+      ],
+    };
+    assert.equal(
+      worthALook(replayOf(bet, null, null, null))?.sentence,
+      'Decision 1 is worth a look: checking was ahead by 107.8 units.',
+    );
+  });
+
+  it('names the size of a bet or raise the panel suggests, and an all-in as one', () => {
+    const sized = (action: 'bet' | 'raise', to: number): string | undefined => {
+      const spot: Spot = { ...fine, rows: [...fine.rows, [action, 90, to]] };
+      return worthALook(replayOf(spot, null, null, null))?.sentence;
+    };
+    assert.equal(sized('bet', 1200), 'Decision 1 is worth a look: betting 1,200 was ahead by 50.0 units.');
+    assert.equal(sized('raise', 90), 'Decision 1 is worth a look: raising to 90 was ahead by 50.0 units.');
+    assert.equal(
+      worthALook(buildHandReplay(REVIEW_HAND_SHOWDOWN))?.sentence,
+      'Decision 4 is worth a look: raising to 745, all in, was ahead by 127.1 units.',
+    );
+  });
+
+  it('says nothing within half a big blind, and speaks just past it', () => {
+    assert.equal(worthALook(replayOf(call(-10), null, null, null)), null);
+    assert.equal(worthALook(replayOf(call(-10.1), null, null, null))?.index, 0);
+  });
+
+  it('says nothing about a size the panel itself suggests', () => {
+    const raised = (to: number): Spot => ({
+      action: 'raise',
+      to,
+      rows: [
+        ['fold', 0],
+        ['raise', 60, 80],
+        ['raise', 75, 120],
+        ['raise', 60, 200],
+      ],
+      range: { min: 80, max: 120 },
+    });
+    assert.equal(worthALook(replayOf(raised(80), null, null, null)), null);
+    assert.equal(worthALook(replayOf(raised(200), null, null, null))?.index, 0);
+  });
+
+  it('says nothing where the report calls its own reading close', () => {
+    assert.equal(worthALook(replayOf({ ...call(-300), confidence: 'low' }, null, null, null)), null);
+    assert.equal(worthALook(replayOf({ ...call(-300), confidence: 'moderate' }, null, null, null))?.index, 0);
   });
 
   it('says nothing about folding for free when checking was worth no more', () => {
@@ -124,7 +190,7 @@ describe('the decision worth a look', () => {
         ['fold', 0],
       ],
     });
-    assert.equal(worthALook(replayOf(level(0), level(4), null, null)), null);
+    assert.equal(worthALook(replayOf(level(0), level(10), null, null)), null);
     assert.equal(worthALook(replayOf(level(0), level(30), null, null))?.index, 4);
   });
 
@@ -150,13 +216,26 @@ describe('the decision worth a look', () => {
     assert.equal(worthALook(replayOf({ ...call(-300), automatic: true }, null, null, null)), null);
   });
 
-  it('says nothing when the blind is unknown, since the allowance is a share of it', () => {
-    const replay = replayOf(call(-300), null, null, null);
-    const steps = replay.steps.map((step) => ({
-      ...step,
-      view: { ...step.view, config: { ...step.view.config, bigBlind: 0 } },
-    }));
-    assert.equal(worthALook({ steps }), null);
+  it('says nothing when the big blind was all in from posting, since it may have posted less', () => {
+    // Read as the blind, those 4 units would make half a blind 2, and a 9-unit gap worth a look.
+    const review = handOf([call(-9), call(-300), null, null]);
+    const posting = (stack: number, amount: number): HandReplay =>
+      buildHandReplay({
+        ...review,
+        seats: review.seats.map((seat) => (seat.seat === 2 ? { ...seat, startingStack: stack } : seat)),
+        forcedBets: [0, 10, amount].map((posted, seat) => ({ seat, amount: posted })),
+      });
+    assert.equal(posting(4, 4).bigBlind, null);
+    assert.equal(worthALook(posting(4, 4)), null);
+    assert.equal(posting(1000, 20).bigBlind, 20);
+    assert.equal(worthALook(posting(1000, 20))?.index, 4);
+  });
+
+  it('says nothing when the review sends no posts and they can only be estimated', () => {
+    const { forcedBets: _posts, ...review } = handOf([call(-300), null, null, null]);
+    const split = review.seats.map((seat) => ({ ...seat, net: 5 }));
+    assert.equal(buildHandReplay({ ...review, seats: split }).forcedBetsApproximate, true);
+    assert.equal(worthALook(buildHandReplay({ ...review, seats: split })), null);
   });
 
   it('judges the decision and not the result', () => {
@@ -165,14 +244,14 @@ describe('the decision worth a look', () => {
     assert.ok((won.hand.heroNet ?? 0) > 0, 'hand 0042 is a win');
     assert.equal(worthALook(buildHandReplay(won))?.index, 4);
     assert.deepEqual(worthALook(buildHandReplay(lost)), worthALook(buildHandReplay(won)));
-    const lostWell = { ...REVIEW_HAND_SHOWDOWN, hand: { ...REVIEW_HAND_SHOWDOWN.hand, heroNet: -765 } };
+    const playedWell = handOf([fine, fine, fine, fine]);
+    const lostWell = { ...playedWell, hand: { ...playedWell.hand, heroNet: -765 } };
     assert.equal(worthALook(buildHandReplay(lostWell)), null);
   });
 
-  it('says nothing on either bundled sample, whose every priced decision stands', () => {
-    for (const review of [REVIEW_HAND_SHOWDOWN, REVIEW_HAND_FOLDED]) {
-      assert.equal(worthALook(buildHandReplay(review)), null, review.hand.id);
-    }
+  it('speaks on the sample every browser gate opens, and not on the one the starting guide reads', () => {
+    assert.equal(worthALook(buildHandReplay(REVIEW_HAND_SHOWDOWN))?.index, 8);
+    assert.equal(worthALook(buildHandReplay(REVIEW_HAND_FOLDED)), null);
   });
 });
 
@@ -192,7 +271,7 @@ describe('the replay’s pointer', async () => {
         ...(at === undefined ? {} : { initialStepIndex: at }),
       }),
     );
-  const review = handOf([call(-10), fine, call(-1269.74), fine]);
+  const review = handOf([call(-20), fine, call(-1269.74), fine]);
   const pointer = (html: string): string =>
     /<div class="prl-replay__worth">.*?<\/div>/u.exec(html)?.[0] ?? '';
 
@@ -215,6 +294,6 @@ describe('the replay’s pointer', async () => {
   });
 
   it('is absent when nothing is worth a look', () => {
-    assert.equal(pointer(render(REVIEW_HAND_SHOWDOWN)), '');
+    assert.equal(pointer(render(handOf([fine, fine, fine, fine]))), '');
   });
 });

@@ -705,6 +705,9 @@ span.prl-review-table__cell-label {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-8);
   margin-block: var(--prl-space-8);
+  /* A jump swaps a short panel for the long analysis above the timeline. Anchored to the timeline, Chrome
+     scrolled a 390px phone 2,979px past that analysis. */
+  overflow-anchor: none;
 }
 
 /* 60rem holds two 19rem Coach columns. Full width at 1440 left each prose box more than half empty. */
@@ -993,8 +996,6 @@ span.prl-review-table__cell-label {
     grid-auto-flow: row dense;
     align-items: start;
     gap: var(--prl-space-5) var(--prl-space-6);
-    /* A jump swaps a short panel for the long analysis, and Chrome's anchoring then moved the page 561px. */
-    overflow-anchor: none;
   }
 
   .prl-replay-head + .prl-replay {
@@ -1145,6 +1146,8 @@ span.prl-review-table__cell-label {
     justify-self: end;
     align-self: center;
     inline-size: calc(100% - 4 * var(--prl-space-16) - var(--prl-space-7));
+    /* Its own fill, so the stage scrolling under the sentence can never show through it. */
+    background-color: var(--prl-surface-page);
   }
 }
 

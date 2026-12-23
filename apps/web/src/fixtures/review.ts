@@ -18,6 +18,9 @@
  *
  * The index rows with no matching review make the list longer than one page, and opening one lands on
  * the not-found state.
+ *
+ * The river raise in `hand-0042` is the table's third-of-the-pot size, which the Coach prices. That gives
+ * the review a decision to point to, and the browser gates a row to measure.
  */
 
 import type { HandListResponse, HandReviewResponse, HandSummary } from '@prl/contracts';
@@ -34,9 +37,9 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
     startedAt: '2026-08-17T18:42:11.000Z',
     completedAt: '2026-08-17T18:43:58.000Z',
     board: ['Ah', '5h', '2c', '7d', 'Kh'],
-    heroNet: 765,
+    heroNet: 772,
     endedByFold: false,
-    potTotal: 1520,
+    potTotal: 1534,
   },
   commitmentRoot: '9e1f07f25216506575ad44f62e0827411aadb092a9a1fe5352df3b69045b1612',
   commitmentContext: 'room-lab-01:42:hand-0042',
@@ -193,7 +196,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
       displayName: 'You',
       isBot: false,
       startingStack: 1000,
-      net: 765,
+      net: 772,
       holeCards: ['9h', '8h'],
       showedDown: true,
     },
@@ -211,7 +214,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
       displayName: 'Quartile',
       isBot: true,
       startingStack: 1000,
-      net: -755,
+      net: -762,
       holeCards: ['As', 'Kd'],
       showedDown: true,
     },
@@ -847,8 +850,8 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
       street: 'river',
       seat: 0,
       action: 'raise',
-      to: 500,
-      amountPaid: 500,
+      to: 507,
+      amountPaid: 507,
       potBefore: 720,
       wasAutomatic: false,
       automaticReason: null,
@@ -1000,9 +1003,9 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
       street: 'river',
       seat: 2,
       action: 'call',
-      to: 500,
-      amountPaid: 300,
-      potBefore: 1220,
+      to: 507,
+      amountPaid: 307,
+      potBefore: 1227,
       wasAutomatic: false,
       automaticReason: null,
       analysis: null,

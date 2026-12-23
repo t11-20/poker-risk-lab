@@ -13,6 +13,8 @@ import {
   ConsistencyError,
   consistencyMarginUnits,
   judgeConsistency,
+  READING_MARGIN_BIG_BLINDS,
+  withinReadingMargin,
 } from '../src/consistency.ts';
 
 function candidate(input: {
@@ -409,5 +411,14 @@ describe('actions a scenario sets aside', () => {
       true,
       'control: without the set-aside the raise to 40 is graded',
     );
+  });
+});
+
+describe('the reading margin', () => {
+  it('takes a gap of exactly half a big blind as agreement, and nothing past it', () => {
+    assert.equal(READING_MARGIN_BIG_BLINDS, 0.5);
+    // 0.1 + 0.4 style drift lands a hair over the edge and is still the edge.
+    assert.equal(withinReadingMargin(0.5 + 1e-12), true);
+    assert.equal(withinReadingMargin(0.501), false);
   });
 });
