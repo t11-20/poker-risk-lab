@@ -407,6 +407,10 @@
       "notation": "22+, A2s+, A2o+, K2s+, K7o+, Q5s+, Q9o+, J7s+, JTo, T7s, T9s, 98s, 87s, 76s, 65s, 54s",
       "label": "a wide small-blind shoving range at twelve big blinds"
     },
+    "beyondTheCount": {
+      "actions": ["fold"],
+      "reason": "what a finishing place is worth"
+    },
     "assumptions": [
       "The small blind goes all in with the wide range of hands shown, at twelve big blinds with four players left. A tighter range removes the chip edge entirely.",
       "Every figure here is chip expected value: the average result, counted in chips. It ignores what a finishing place is worth, so it answers half the question.",

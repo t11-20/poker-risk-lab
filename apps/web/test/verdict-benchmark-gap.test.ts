@@ -63,27 +63,24 @@ describe('the distance from the benchmark', () => {
     assert.ok(priced >= 15, `only ${priced} priced action(s); a sweep of nothing is not a pass`);
   });
 
-  it('says "within the allowance" exactly when the verdict is consistent', () => {
-    let priced = 0;
+  it('is close exactly when it is above zero and fits the allowance', () => {
+    const seen = { close: 0, notClose: 0 };
     for (const { label, verdict } of everyJudgement()) {
-      if (verdict.chosenEv === null) continue;
-      priced += 1;
-      assert.equal(verdict.withinAllowance, verdict.consistent, `${label}: allowance and verdict disagree`);
-      assert.equal(
-        verdict.withinAllowance,
-        (verdict.behindBenchmarkUnits ?? Number.NaN) <= verdict.toleranceUnits,
-        `${label}: "within" does not follow from the two figures printed beside it`,
-      );
+      const behind = verdict.behindBenchmarkUnits;
+      if (behind === null) continue;
+      assert.equal(verdict.close, behind > 0 && behind <= verdict.toleranceUnits, label);
+      assert.ok(verdict.consistent || !verdict.close, `${label}: close and not consistent`);
+      seen[verdict.close ? 'close' : 'notClose'] += 1;
     }
-    assert.ok(priced >= 15, `only ${priced} priced action(s); a sweep of nothing is not a pass`);
+    assert.ok(seen.close > 0 && seen.notClose >= 15, JSON.stringify(seen));
   });
 
-  it('has neither figure for an action the analysis did not price', () => {
+  it('is absent for an action the analysis did not price', () => {
     const report = LAB_SCENARIO_ANALYSIS[LAB_SCENARIOS[0]?.id ?? ''];
     assert.ok(report !== undefined, 'the first fixture scenario has no analysis');
     const unpriced = judgeConsistency(report, 'raise', 999_999, LAB_SCENARIOS[0]?.bigBlind);
     assert.notEqual(unpriced.pricing, 'priced');
     assert.equal(unpriced.behindBenchmarkUnits, null);
-    assert.equal(unpriced.withinAllowance, null);
+    assert.equal(unpriced.close, false);
   });
 });

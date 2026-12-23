@@ -52,6 +52,7 @@ export interface ScenarioData {
     | { readonly kind: 'notation'; readonly notation: string }
     | { readonly kind: 'topPercent'; readonly percent: number };
   readonly actionsSetAside?: readonly string[];
+  readonly beyondTheCount?: { readonly actions: readonly string[]; readonly reason: string };
   readonly wholeRangeContinues?: boolean;
   readonly assumedFoldEquity?: number;
 }
@@ -177,6 +178,7 @@ export interface ExpectedVerdict {
   readonly pricing: 'priced' | 'action-not-priced' | 'sizing-not-priced';
   readonly chosen: Row | null;
   readonly consistent: boolean;
+  readonly close: boolean;
   readonly shortfall: number;
   readonly supported: readonly string[];
   readonly available: readonly string[];
@@ -186,8 +188,9 @@ export interface ExpectedVerdict {
 
 /**
  * The grading rule in a player's words. A set-aside action has no rows at all. A size is read only off
- * its own row. Anything but a fold stands if it loses no more than a big blind against folding; a fold
- * stands if checking is not free and no line that needs no assumed fold rate beats it by more than that.
+ * its own row. Anything but a fold stands if it loses no more than a quarter of a big blind against
+ * folding; a fold stands if checking is not free and no line that needs no assumed fold rate beats it by
+ * more than that. One that stands while behind is close.
  */
 export function expectedVerdict(
   rows: readonly Row[],
@@ -197,7 +200,7 @@ export function expectedVerdict(
   setAside: readonly string[],
 ): ExpectedVerdict {
   const kept = rows.filter((row) => !setAside.includes(row.action));
-  const allowance = Math.max(1, bigBlind);
+  const allowance = Math.max(1, bigBlind) / 4;
   const byAction = new Map<string, Row[]>();
   for (const row of kept) byAction.set(row.action, [...(byAction.get(row.action) ?? []), row]);
   const measured = kept.filter((row) => !((row.foldEquityAssumed ?? 0) > 0));
@@ -225,7 +228,7 @@ export function expectedVerdict(
   const base = { supported, available: [...byAction.keys()], measuredBestEv, measuredBest };
   if (chosen === null) {
     const pricing = ofAction.length > 0 ? 'sizing-not-priced' : 'action-not-priced';
-    return { ...base, pricing, chosen, consistent: false, shortfall: 0 };
+    return { ...base, pricing, chosen, consistent: false, close: false, shortfall: 0 };
   }
   const consistent = stands(chosen);
   const behindBy = chosen.action === 'fold' ? measuredBestEv : -chosen.ev;
@@ -234,6 +237,7 @@ export function expectedVerdict(
     pricing: 'priced',
     chosen,
     consistent,
+    close: consistent && behindBy > 0,
     shortfall: consistent ? 0 : Math.max(0, behindBy),
   };
 }

@@ -289,6 +289,11 @@ export interface Scenario {
    * supports an action the learner was told is out of scope. `validate.ts` holds the two together.
    */
   readonly actionsSetAside?: readonly ('call' | 'bet' | 'raise')[];
+  /**
+   * The fold rests on something chips do not count, named by `reason`, so the verdict does not judge it.
+   * `reason` is printed at the end of a sentence, without its own full stop.
+   */
+  readonly beyondTheCount?: { readonly actions: readonly ['fold']; readonly reason: string };
   /** Assumptions the analysis depends on, shown next to every number. */
   readonly assumptions: readonly string[];
   /** The reasoning the learner should arrive at, in prose. */

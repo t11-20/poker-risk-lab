@@ -376,6 +376,7 @@ test(`P09 / inv 23: the grader reads only the submitted size, every whole chip f
         if (verdict.pricing !== want.pricing || !sameRow(verdict.chosen, want.chosen)) {
           assert.fail(`${where}: graded ${verdict.pricing} on ${JSON.stringify(verdict.chosen)}`);
         }
+        assert.equal(verdict.close, want.close, `${where}: close`);
         if (verdict.consistent !== want.consistent || verdict.shortfallUnits !== want.shortfall) {
           assert.fail(`${where}: consistent ${verdict.consistent} short ${verdict.shortfallUnits}`);
         }
@@ -405,11 +406,12 @@ test(`P09 / inv 23: the grader reads only the submitted size, every whole chip f
           `${where}: judged on ${JSON.stringify(verdict.chosen)}`,
         );
         assert.equal(verdict.consistent, want.consistent, `${where}: consistent`);
+        assert.equal(verdict.close, want.close, `${where}: close`);
         assert.equal(verdict.shortfallUnits, want.shortfall, `${where}: shortfall`);
       }
     }
     const check = report.candidates.find((row) => row.action === 'check');
-    if (check !== undefined && check.ev <= Math.max(1, ledger.bigBlind)) freeCheckFolds += 1;
+    if (check !== undefined && check.ev <= Math.max(1, ledger.bigBlind) / 4) freeCheckFolds += 1;
   }
   t.diagnostic(
     `sized submissions on a priced row: ${onGrid}; off the grid: ${offGrid}; folds beside a cheap free check: ${freeCheckFolds}`,
@@ -417,7 +419,7 @@ test(`P09 / inv 23: the grader reads only the submitted size, every whole chip f
   assert.ok(onGrid >= 150 && offGrid >= 100_000, `on ${onGrid}, off ${offGrid}`);
   assert.ok(
     freeCheckFolds >= 100,
-    `only ${freeCheckFolds} spots where checking is free and worth under a big blind`,
+    `only ${freeCheckFolds} spots where checking is free and worth under a quarter of a big blind`,
   );
 });
 

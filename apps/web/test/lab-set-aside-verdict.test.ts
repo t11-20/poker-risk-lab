@@ -50,7 +50,7 @@ describe('a set-aside action on the Lab screen', () => {
 
   it('is passed by the screen', () => {
     const stage = readFileSync(join(SRC, 'components', 'ScenarioStage.tsx'), 'utf8');
-    assert.match(stage, /bigBlind,\s*scenario\.actionsSetAside,\s*\)/);
+    assert.match(stage, /bigBlind,\s*scenario\.actionsSetAside,\s*scenario\.beyondTheCount\?\.actions,\s*\)/);
     assert.match(stage, /this scenario does not evaluate that action/);
     assert.match(stage, /judgement\.setAside \? 'not evaluated in this scenario'/);
   });

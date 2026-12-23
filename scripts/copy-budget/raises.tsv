@@ -5,13 +5,13 @@ lesson/all-ins-and-side-pots	725	0	Says layers the same players can win are one 
 lesson/betting-actions	626	0	All-in leaves the action list; its rule moves into the opening prose
 page/apps/web/src/app/legends/[profileId]/page.tsx	738	0	The bet-size note says it covers bets and raises after the flop, as measured
 page/apps/web/src/app/play/LiveTable.tsx	550	0	Says why no hand is dealt once nobody else at the table has units
+page/apps/web/src/components/ScenarioStage.tsx	354	0	Says when a choice is close and when chips cannot judge it; verdict-rule.ts fell by 23 words
 page/apps/web/src/lib/deck-proof.ts	211	0	Names the button the shown hands are placed from, or says the review sent none
 page/apps/web/src/lib/hand-story.ts	108	0	Says whose hand was better when the reader's units came from a fold or a side pot
 page/apps/web/src/lib/learn-calculations.ts	838	6	A clean card wins at least 9 in 10, not every time
 page/apps/web/src/lib/learn-data.ts	100	0	A 429 serves the bundled copy, so each notice has a busy twin that says to reload
 page/apps/web/src/lib/legends-data.ts	280	0	A 429 serves the bundled samples, so each notice has a busy twin that says to reload
 page/apps/web/src/lib/tour.ts	352	0	Five guides, one per kind of page, replace one Lab guide; a reader sees one at a time
-page/apps/web/src/lib/verdict-rule.ts	148	0	The Lab's plain result sentence; ScenarioStage and the Lab index fell by 53 words
 page/packages/ui/src/components/CoachPanel.tsx	976	5	A dirty card after which you lead says a hand can beat or tie you, not that the river takes the pot
 profile/foundational-reader	185	0	Says a slightly bigger bet still means a stronger hand, as it measures
 profile/old-school-pressure	174	0	Says a slightly bigger bet still means a stronger hand, as it measures
@@ -19,3 +19,4 @@ profile/patient-technician	181	0	Later-card advice now says when a bet works, wi
 profile/range-narrator	183	0	The bet size quoted is the one the profile page prints
 profile/vocal-aggressor	199	0	Says what its narrow sizes reveal instead of claiming steadiness reads easier
 quiz/quiz-all-ins-and-side-pots	737	0	The unmatched 80 is a pot only the bettor can win, as pots.ts forms it
+scenario/rk-when-survival-outweighs-chip-ev	493	0	Names what the fold rests on that the app does not count

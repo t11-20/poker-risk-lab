@@ -25,6 +25,7 @@ import {
   scenarios,
 } from '@prl/content';
 import type {
+  ActionCandidate,
   CoachReport,
   ContentId,
   GlossaryResponse,
@@ -49,6 +50,7 @@ import type {
 import { withinTolerance } from '@prl/contracts';
 import { type Card, parseCards } from '@prl/poker-engine';
 import {
+  type ConsistencyVerdict,
   computeOuts,
   deriveContestablePot,
   deriveLegalActions,
@@ -545,29 +547,55 @@ interface Consistency {
   /** Exactly one action is defensible. `matched_expected` is stored only when this holds, else NULL. */
   readonly claimsOneAction: boolean;
   /**
-   * The analysis has a row for the submitted action and sizing. When false, `consistent` means
-   * "not established", and `matched_expected` is stored as NULL rather than recording a wrong answer.
+   * The verdict judged this action at this sizing. When false, `consistent` means "not established",
+   * and `matched_expected` is stored as NULL rather than recording a wrong answer.
    */
-  readonly priced: boolean;
+  readonly judged: boolean;
+}
+
+const GERUND: Readonly<Record<ActionCandidate['action'], string>> = {
+  fold: 'folding',
+  check: 'checking',
+  call: 'calling',
+  bet: 'betting',
+  raise: 'raising',
+};
+
+/** Said in place of a verdict when the scenario folds for something chips do not count. */
+function beyondTheCountReasoning(
+  verdict: Pick<ConsistencyVerdict, 'measuredBest' | 'measuredBestEv'>,
+  reason: string,
+): string {
+  const ahead = GERUND[verdict.measuredBest?.action ?? 'fold'];
+  const by = verdict.measuredBestEv.toLocaleString('en-US', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  return (
+    `The chip count cannot judge this choice. In chips, ${ahead} is ahead by ${by} units. ` +
+    `This scenario folds for something the app does not count: ${reason}.`
+  );
 }
 
 /**
  * The rule is `judgeConsistency` in `@prl/poker-math`, shared with `apps/web`. Only the wording is here.
- * `bigBlind` comes from the scenario because the margin is in big blinds, not a pot fraction.
- * `setAside` is required so that no caller can leave out what a scenario says is not being evaluated.
+ * The scenario is passed whole, so no caller can leave out its stakes, what it says is not being
+ * evaluated, or what it says chips cannot decide.
  */
 export function consistencyOf(
   report: CoachReport,
   action: string,
   to: number | undefined,
-  bigBlind: number,
-  setAside: readonly string[],
+  scenario: Pick<Scenario, 'bigBlind' | 'actionsSetAside' | 'beyondTheCount'>,
 ): Consistency {
+  const { actionsSetAside = [], beyondTheCount = { actions: [], reason: '' } } = scenario;
+  const setAside: readonly string[] = actionsSetAside;
   const verdict = judgeConsistency({
     report,
     action,
-    bigBlind,
+    bigBlind: scenario.bigBlind,
     setAside,
+    beyondTheCount: beyondTheCount.actions,
     ...(to === undefined ? {} : { to }),
   });
   const { claimsOneAction } = verdict;
@@ -579,7 +607,7 @@ export function consistencyOf(
         `This scenario does not evaluate ${action}: its assumptions set it aside, so there is nothing ` +
         `here to judge it against. It evaluated: ${verdict.availableActions.join(', ')}.`,
       claimsOneAction,
-      priced: false,
+      judged: false,
     };
   }
 
@@ -599,7 +627,7 @@ export function consistencyOf(
         'not a statement that your size is wrong; it is a statement that this analysis does not ' +
         'cover it.',
       claimsOneAction,
-      priced: false,
+      judged: false,
     };
   }
 
@@ -610,10 +638,19 @@ export function consistencyOf(
         `${action} is not one of the actions available in this spot, so there is nothing for the ` +
         `analysis to compare it with. It evaluated: ${verdict.availableActions.join(', ')}.`,
       claimsOneAction,
-      priced: false,
+      judged: false,
     };
   }
   const chosen = verdict.chosen;
+
+  if (verdict.pricing === 'beyond-the-count') {
+    return {
+      consistent: false,
+      reasoning: beyondTheCountReasoning(verdict, beyondTheCount.reason),
+      claimsOneAction,
+      judged: false,
+    };
+  }
 
   const alternatives = verdict.supportedActions.filter((candidate) => candidate !== action);
   const alsoSupported =
@@ -637,7 +674,7 @@ export function consistencyOf(
       consistent: true,
       reasoning: `${action} is consistent with this analysis. ${chosen.derivation}${alsoSupported}${sizing}`,
       claimsOneAction,
-      priced: true,
+      judged: true,
     };
   }
   // Folding when a check is free is refused outright, not on a margin, so it gets its own sentence.
@@ -650,10 +687,10 @@ export function consistencyOf(
         'and costs nothing, so it is never behind folding however thin the hand is. What the ' +
         `range assumption changes is whether betting would beat checking, not this.${supportedInstead}`,
       claimsOneAction,
-      priced: true,
+      judged: true,
     };
   }
-  const margin = `${verdict.marginUnits.toFixed(1)} chips (one big blind)`;
+  const margin = `${verdict.marginUnits.toFixed(1)} chips (a quarter of a big blind)`;
   const caveat =
     ' That is a statement about the stated range assumption, and a different assumption could change it.';
   // A fold's shortfall is `measuredBestEv`, so the row it is behind is named, not folding itself.
@@ -673,7 +710,7 @@ export function consistencyOf(
         `not rest on an assumed fold rate, more than the ${margin} this spot treats as indifferent.` +
         `${supportedInstead}${caveat}${sizing}`,
       claimsOneAction,
-      priced: true,
+      judged: true,
     };
   }
   return {
@@ -684,8 +721,13 @@ export function consistencyOf(
       `chips behind, more than the ${margin} this spot treats as indifferent.${supportedInstead}` +
       `${caveat}${sizing}`,
     claimsOneAction,
-    priced: true,
+    judged: true,
   };
+}
+
+/** What `matched_expected` stores. NULL when the action was not judged, or more than one is defensible. */
+export function matchedExpectedOf(outcome: Omit<Consistency, 'reasoning'>): boolean | null {
+  return outcome.judged && outcome.claimsOneAction ? outcome.consistent : null;
 }
 
 function lessonSummary(lesson: Lesson, completed: ReadonlySet<string>): LessonSummary {
@@ -769,13 +811,7 @@ async function gradeQuestion(
     });
   }
   const report = await reportFor(deps.pool, scenario);
-  const consistency = consistencyOf(
-    report,
-    answer.action,
-    undefined,
-    scenario.bigBlind,
-    scenario.actionsSetAside ?? [],
-  );
+  const consistency = consistencyOf(report, answer.action, undefined, scenario);
   return { correct: consistency.consistent, explanation: `${question.explanation} ${consistency.reasoning}` };
 }
 
@@ -1016,24 +1052,17 @@ const contentRoutes: FastifyPluginAsync = (app) => {
       requireSizing(request.body);
       requirePayableSizing(scenario, request.body);
       const analysis = await reportFor(currentPool(), scenario);
-      const consistency = consistencyOf(
-        analysis,
-        request.body.action,
-        request.body.to,
-        scenario.bigBlind,
-        scenario.actionsSetAside ?? [],
-      );
+      const consistency = consistencyOf(analysis, request.body.action, request.body.to, scenario);
 
       const userId = callerUserId(request);
       let recorded = false;
       if (userId !== null) {
-        // NULL also when the analysis has no row for the learner's action.
         await recordScenarioAttempt(getSql(), {
           userId,
           scenarioId: scenario.id,
           action: request.body.action,
           ...(request.body.to === undefined ? {} : { to: request.body.to }),
-          matchedExpected: consistency.priced && consistency.claimsOneAction ? consistency.consistent : null,
+          matchedExpected: matchedExpectedOf(consistency),
         });
         recorded = true;
       }

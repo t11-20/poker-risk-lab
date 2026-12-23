@@ -51,7 +51,12 @@ import {
 } from '../lib/consistency.ts';
 import { writeToken } from '../lib/guest-session.ts';
 import { decidedView } from '../lib/scenario-view.ts';
-import { fallsShort, resultSentence, verdictRuleSentence } from '../lib/verdict-rule.ts';
+import {
+  allowanceUnits,
+  beyondTheCountNote,
+  resultSentence,
+  verdictRuleSentence,
+} from '../lib/verdict-rule.ts';
 import { FoldEquityControl } from './FoldEquityControl.tsx';
 import { GlossaryMeaning } from './GlossaryMeaning.tsx';
 
@@ -60,7 +65,7 @@ export interface ScenarioStageProps {
   readonly analysis: CoachReport;
   /**
    * Required, because `judgeConsistency` measures its margin in big blinds and a `CoachReport` does
-   * not carry the stakes. Without it the verdict would use a one-chip margin while the server used 20.
+   * not carry the stakes. Without it the verdict would use the margin for a one-chip blind.
    */
   readonly bigBlind: number;
   readonly view: PlayerView;
@@ -107,7 +112,7 @@ function toCommitted(action: TableAction): Committed {
   return { action: action.type, to: null };
 }
 
-/** The benchmark rows of the Verdict panel, or nothing for an unpriced action. See the call site. */
+/** The benchmark rows of the Verdict panel, or nothing for an action not judged. See the call site. */
 function BenchmarkRows({
   judgement,
   action,
@@ -115,8 +120,8 @@ function BenchmarkRows({
   readonly judgement: Consistency;
   readonly action: ScenarioAction;
 }): ReactElement | null {
-  const { behindBenchmarkUnits: behind, withinAllowance: within } = judgement;
-  if (behind === null || within === null) return null;
+  const { behindBenchmarkUnits: behind } = judgement;
+  if (behind === null) return null;
   const distance = Number(Math.abs(behind).toFixed(1));
   return (
     <>
@@ -144,13 +149,12 @@ function BenchmarkRows({
           </dd>
         )}
       </div>
-      {/* Only for a choice behind its benchmark: "within the allowance" after a gain reads as a slight. */}
-      {fallsShort(judgement) ? (
+      {/* Only where it decided the verdict. */}
+      {judgement.close ? (
         <div className="prl-stage__ev-row">
           <dt className="prl-label">Allowance</dt>
-          <dd className="prl-stage__ev-value">
-            <span className="prl-stage__ev-words">{`${within ? 'within' : 'outside'} the allowance of`}</span>{' '}
-            {formatUnits(judgement.toleranceUnits)}
+          <dd className="prl-stage__ev-value prl-stage__ev-words">
+            {`Close means within ${allowanceUnits(judgement)}, a quarter of a big blind.`}
           </dd>
         </div>
       ) : null}
@@ -165,6 +169,7 @@ function chosenWorth(judgement: Consistency): string {
 }
 
 function unpricedChip(judgement: Consistency): string {
+  if (judgement.pricing === 'beyond-the-count') return 'The chip count cannot judge this choice';
   if (judgement.setAside) return 'this scenario does not evaluate that action';
   return judgement.pricing === 'sizing-not-priced'
     ? 'this analysis did not price that size'
@@ -177,54 +182,73 @@ function unpricedNote(judgement: Consistency): string {
     : 'The analysis has no figure for your size, so there is nothing to compare it with. This is not a judgement on your decision.';
 }
 
+/** What became of the choice: kept, not kept, or still being sent. */
+function serverNote(judgement: Consistency, server: ServerVerdict): string | null {
+  if (server.state === 'pending') {
+    return 'Checking your action. The figures below are the same rule, worked out in your browser.';
+  }
+  if (server.state === 'unavailable') {
+    return 'Your decision could not be sent, so nothing was recorded. Your browser worked out this verdict by the same rule.';
+  }
+  if (!server.recorded) return 'Nothing was recorded, because a guest session could not be started.';
+  if (judgement.pricing === 'priced') return 'This verdict is the one kept on your record.';
+  // Its own note, which is always shown, says why there is no verdict.
+  return judgement.pricing === 'beyond-the-count' ? null : unpricedNote(judgement);
+}
+
 /** The rule in words with this action's numbers, so the figures do not read as contradictions. */
 function VerdictRule(props: {
   readonly judgement: Consistency;
   readonly action: ScenarioAction;
+  readonly report: CoachReport;
 }): ReactElement | null {
-  const rule = verdictRuleSentence(props.judgement, props.action);
+  const rule = verdictRuleSentence(props.judgement, props.action, props.report);
   return rule === null ? null : <p className="prl-prose prl-stage__verdict-rule">{rule}</p>;
 }
 
 /** The chip and what was recorded, under the result sentence. */
-function VerdictChip({
+export function VerdictChip({
   judgement,
   action,
   server,
+  beyondReason,
 }: {
   readonly judgement: Consistency;
   readonly action: ScenarioAction;
   readonly server: ServerVerdict;
+  /** What the scenario's fold rests on that chips do not count, when it says so. */
+  readonly beyondReason?: string | undefined;
 }): ReactElement {
   // The server's answer wins when there is one, because it is the verdict that was recorded.
   const consistent = server.state === 'live' ? server.consistent : judgement.consistent;
+  const beyond =
+    judgement.pricing === 'beyond-the-count' && beyondReason !== undefined
+      ? beyondTheCountNote(judgement, beyondReason)
+      : null;
+  const note = serverNote(judgement, server);
   return (
     <>
       <div className="prl-stage__verdict">
         {/*
-        Three states. An unpriced size or action gets an `info` chip, because the Coach prices
-        discrete rungs and had no opinion about it. Not a caution, because the learner made no mistake.
+        An action the verdict does not judge gets an `info` chip, and so does a close one. Neither is a
+        caution, because the learner made no mistake.
       */}
         {judgement.pricing !== 'priced' ? (
           <Chip tone="info" glyph="?">
             {unpricedChip(judgement)}
+          </Chip>
+        ) : consistent && judgement.close ? (
+          <Chip tone="info" glyph="≈">
+            Close either way
           </Chip>
         ) : (
           <Chip tone={consistent ? 'accent' : 'caution'} glyph={consistent ? '=' : '≠'}>
             {consistent ? 'Consistent with the analysis' : 'Not the line the analysis leans towards'}
           </Chip>
         )}
-        <span className="prl-note">
-          {server.state === 'live'
-            ? server.recorded
-              ? judgement.pricing !== 'priced'
-                ? unpricedNote(judgement)
-                : 'This verdict is the one kept on your record.'
-              : 'Nothing was recorded, because a guest session could not be started.'
-            : server.state === 'pending'
-              ? 'Checking your action. The figures below are the same rule, worked out in your browser.'
-              : 'Your decision could not be sent, so nothing was recorded. Your browser worked out this verdict by the same rule.'}
-        </span>
+        {/* Shown whatever the server said, because no result sentence stands above it. */}
+        {beyond === null ? null : <span className="prl-note">{beyond}</span>}
+        {note === null ? null : <span className="prl-note">{note}</span>}
       </div>
 
       {/* Beside the "did not price that size" chip, the next step. Only a typed or dragged total reaches this. */}
@@ -239,9 +263,11 @@ function VerdictChip({
 export function Verdict({
   judgement,
   action,
+  report,
 }: {
   readonly judgement: Consistency;
   readonly action: ScenarioAction;
+  readonly report: CoachReport;
 }): ReactElement {
   return (
     <>
@@ -271,12 +297,12 @@ export function Verdict({
         {/*
           The rule asks whether the action beats folding, so the benchmark rows show it. The distance
           is `behindBenchmarkUnits`, not `shortfallUnits`, which is zero for a consistent action. None
-          render for an unpriced action.
+          render for an action the verdict does not judge.
         */}
         <BenchmarkRows judgement={judgement} action={action} />
       </dl>
 
-      <VerdictRule judgement={judgement} action={action} />
+      <VerdictRule judgement={judgement} action={action} report={report} />
     </>
   );
 }
@@ -420,6 +446,7 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
           committed.to === null ? undefined : committed.to,
           bigBlind,
           scenario.actionsSetAside,
+          scenario.beyondTheCount?.actions,
         );
   const result =
     judgement === null || committed === null
@@ -514,7 +541,12 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
 
           <Panel title="What your choice was worth" headingLevel={2}>
             {result === null ? null : <p className="prl-prose prl-stage__result">{result}</p>}
-            <VerdictChip judgement={judgement} action={committed.action} server={server} />
+            <VerdictChip
+              judgement={judgement}
+              action={committed.action}
+              server={server}
+              beyondReason={scenario.beyondTheCount?.reason}
+            />
           </Panel>
 
           <Panel title="The reasoning" className="prl-stage__half" headingLevel={2}>
@@ -534,7 +566,7 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
           </Panel>
 
           <Panel title="How the verdict works" headingLevel={2}>
-            <Verdict judgement={judgement} action={committed.action} />
+            <Verdict judgement={judgement} action={committed.action} report={analysis} />
 
             <Callout tone="note" title="This is a comparison, not a mark">
               {foldAssumptionSentence(analysis)}
