@@ -17,7 +17,7 @@ import { type AppConfig, type EnvRecord, loadConfig } from '../src/config.ts';
 import { closeDatabase, configureDatabase, type DatabaseHandle, getSql } from '../src/db.ts';
 import { isAppError } from '../src/errors.ts';
 import { newLessonProgressId, newUserId } from '../src/repositories/ids.ts';
-import contentRoutes, { consistencyOf, expectedValueFor } from '../src/routes/content.ts';
+import contentRoutes, { consistencyOf, expectedValueFor, matchedExpectedOf } from '../src/routes/content.ts';
 import progressRoutes from '../src/routes/progress.ts';
 import { closeSharedPool, WorkerPool } from '../src/workers/pool.ts';
 import { databaseSkip, TEST_DATABASE_URL } from './helpers/database.ts';
@@ -870,12 +870,14 @@ describe('POST /content/scenarios/:id/attempt', () => {
       );
       const stored = scenarioById(id);
       assert.ok(stored !== null);
-      // `judged` is what sends NULL to `matched_expected`.
-      const { judged, consistent } = consistencyOf(analysis, 'fold', undefined, stored);
-      assert.deepEqual({ judged, consistent }, { judged: false, consistent: false });
+      const fold = consistencyOf(analysis, 'fold', undefined, stored);
+      assert.deepEqual([fold.judged, fold.consistent], [false, false]);
+      assert.equal(matchedExpectedOf(fold), null, 'nothing is stored for it');
+      assert.equal(matchedExpectedOf(consistencyOf(analysis, 'call', undefined, stored)), true);
       const { beyondTheCount: _field, ...without } = stored;
       const control = consistencyOf(analysis, 'fold', undefined, without);
       assert.equal(control.judged, true, 'control: without the field the fold is judged');
+      assert.equal(matchedExpectedOf(control), false);
       assert.match(control.reasoning, /^fold is not consistent/);
     });
 

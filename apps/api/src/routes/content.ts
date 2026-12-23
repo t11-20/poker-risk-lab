@@ -725,6 +725,11 @@ export function consistencyOf(
   };
 }
 
+/** What `matched_expected` stores. NULL when the action was not judged, or more than one is defensible. */
+export function matchedExpectedOf(outcome: Omit<Consistency, 'reasoning'>): boolean | null {
+  return outcome.judged && outcome.claimsOneAction ? outcome.consistent : null;
+}
+
 function lessonSummary(lesson: Lesson, completed: ReadonlySet<string>): LessonSummary {
   return {
     id: lesson.id,
@@ -1052,13 +1057,12 @@ const contentRoutes: FastifyPluginAsync = (app) => {
       const userId = callerUserId(request);
       let recorded = false;
       if (userId !== null) {
-        // NULL also when the learner's action was not judged.
         await recordScenarioAttempt(getSql(), {
           userId,
           scenarioId: scenario.id,
           action: request.body.action,
           ...(request.body.to === undefined ? {} : { to: request.body.to }),
-          matchedExpected: consistency.judged && consistency.claimsOneAction ? consistency.consistent : null,
+          matchedExpected: matchedExpectedOf(consistency),
         });
         recorded = true;
       }
