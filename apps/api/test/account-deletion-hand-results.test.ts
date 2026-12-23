@@ -497,14 +497,22 @@ async function everyRead(instance: FastifyInstance, caller: Caller, handIds: rea
 /**
  * The detachment `hand_seats.user_id` already causes, applied to the earlier reads, so a difference
  * left over can only come from the stored result. Bob sits in seat 1, which the review labels from one.
+ * The Coach's analysis names opponents too, in sentences and as an equity `label`, which is lower case.
  */
 function withSeatDetached(value: unknown, userId: string, displayName: string): unknown {
   if (value === userId) return 'seat-1';
   if (value === displayName) return 'Seat 2';
+  if (typeof value === 'string') {
+    if (value.startsWith(displayName)) return `Seat 2${value.slice(displayName.length)}`;
+    return value.replaceAll(displayName, 'seat 2');
+  }
   if (Array.isArray(value)) return value.map((item) => withSeatDetached(item, userId, displayName));
   if (typeof value === 'object' && value !== null) {
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, withSeatDetached(item, userId, displayName)]),
+      Object.entries(value).map(([key, item]) => [
+        key,
+        key === 'label' && item === displayName ? 'seat 2' : withSeatDetached(item, userId, displayName),
+      ]),
     );
   }
   return value;
@@ -592,6 +600,7 @@ describe('a scrubbed hand still reads', dbOptions, () => {
       assert.equal(await handsNaming(pool, bob.userId), 0, 'a committed erasure left the id in a hand');
 
       const afterwards = await everyRead(instance, alice, handIds);
+      assert.ok(!JSON.stringify(afterwards).includes(bobName), 'an erased name is still in a review');
       assert.deepEqual(afterwards, withSeatDetached(before, bob.userId, bobName));
     } finally {
       const room = roomId;

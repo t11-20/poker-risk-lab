@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { PlayerView } from '@prl/poker-engine';
+import { coachSpotForView, LIVE_COACH_POLICY } from '@prl/poker-math';
+import { coachTaskForSpot } from '../src/workers/coach-task.ts';
 import type { CoachTask } from '../src/workers/equity-worker.ts';
 import { type CoachForViewOptions, coachTaskForView } from '../src/ws/router.ts';
 
@@ -32,3 +34,13 @@ for (const pinned of PINNED) {
     assert.equal(JSON.stringify(coachTaskForView(pinned.view, pinned.options)), JSON.stringify(pinned.task));
   });
 }
+
+// The review and the live table both build their task here, so a field missed here is missed by both.
+test('a field added to the spot reaches the task without being listed', () => {
+  const [pinned] = PINNED;
+  assert.ok(pinned !== undefined);
+  const reading = coachSpotForView(pinned.view, LIVE_COACH_POLICY);
+  assert.ok(reading.kind === 'spot');
+  const task: object = coachTaskForSpot(Object.assign({ laterField: true }, reading.spot));
+  assert.equal(Reflect.get(task, 'laterField'), true);
+});

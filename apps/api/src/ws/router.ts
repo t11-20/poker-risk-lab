@@ -22,7 +22,7 @@ import type {
 } from '@prl/contracts';
 import { ERROR_MESSAGES, WS_CLOSE, WS_LIMITS, WS_PROTOCOL_VERSION, wsCloseForError } from '@prl/contracts';
 import type { PlayerView } from '@prl/poker-engine';
-import { type CoachRefusal, coachSpotForView, LIVE_COACH_POLICY, rangeNameOf } from '@prl/poker-math';
+import { type CoachRefusal, coachSpotForView, LIVE_COACH_POLICY } from '@prl/poker-math';
 import { STRENGTH_TABLE_ALLOWANCE_MS } from '../calc/parse.ts';
 import type { AppConfig } from '../config.ts';
 import { AppError, isAppError } from '../errors.ts';
@@ -33,6 +33,7 @@ import type { LiveRoom, RoomRegistry } from '../rooms/registry.ts';
 import { toRoomSummary } from '../rooms/registry.ts';
 import type { TableNotice } from '../rooms/table.ts';
 import type { Clock, ScheduledTask } from '../rooms/timers.ts';
+import { coachTaskForSpot } from '../workers/coach-task.ts';
 import type { CoachTask } from '../workers/equity-worker.ts';
 import { getSharedPool } from '../workers/pool.ts';
 
@@ -788,31 +789,7 @@ export function coachTaskForView(view: PlayerView, options: CoachForViewOptions)
   if (reading.kind === 'refused') throw refusalError(reading.refusal);
   const { spot } = reading;
   if (range.kind === 'notation') assumedRange(range, [...spot.heroCards, ...spot.board]);
-  return {
-    kind: 'coach',
-    spec: {
-      heroLabel: 'you',
-      heroCards: spot.heroCards,
-      board: spot.board,
-      opponents: spot.opponents.map(({ label, range: assumed }) =>
-        assumed.kind === 'topPercent'
-          ? { kind: 'topPercent', label, percent: assumed.percent, ...rangeNameOf(assumed) }
-          : { kind: 'notation', label, notation: assumed.notation },
-      ),
-    },
-    street: spot.street,
-    pot: spot.pot,
-    contestablePot: spot.contestablePot,
-    toCall: spot.toCall,
-    heroCommittedThisStreet: spot.heroCommittedThisStreet,
-    heroStack: spot.heroStack,
-    opponentStacks: spot.opponentStacks,
-    bigBlind: spot.bigBlind,
-    minimumRaiseTo: spot.minimumRaiseTo,
-    legalActions: spot.legalActions,
-    samples: spot.samples,
-    seed: spot.seed,
-  };
+  return coachTaskForSpot(spot);
 }
 
 /**
