@@ -153,6 +153,15 @@ describe('styleHabit', () => {
     assert.ok(said.above >= 20 && said.below >= 20, JSON.stringify(said));
   });
 
+  it('says nothing for a gap too small to notice', () => {
+    const [profile] = profiles;
+    assert.ok(profile !== undefined);
+    const at = (aggressionFrequency: number) => ({ ...profile.traits, aggressionFrequency });
+    const said = (own: number, other: number) => styleHabit(at(own), [at(other)], 'raise', 'flop')?.fits;
+    assert.deepEqual([said(0.64, 0.62), said(0.62, 0.64)], [undefined, undefined]);
+    assert.deepEqual([said(0.6, 0.55), said(0.55, 0.6)], [true, false]);
+  });
+
   it('says nothing for a style in the middle, or an action it has no setting for', () => {
     const [profile] = profiles;
     assert.ok(profile !== undefined);

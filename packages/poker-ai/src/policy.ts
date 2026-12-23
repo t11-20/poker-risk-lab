@@ -1219,19 +1219,32 @@ function readiness(factor: number): string {
   return factor === 1 ? 'as ready as usual' : `${num(factor)} times as ready as usual`;
 }
 
+function depthCounterfactual(context: ScoreContext): string {
+  const { stackDepthAdjustment } = context.input.traits;
+  const depth = context.situation.effectiveStackBb;
+  // `planEntry` never reads the depth factor, so quoting it there would claim an effect it does not have.
+  if (context.entry !== null) {
+    return (
+      `Stack depth: at ${num(depth)} big blinds effective, its stack-depth setting of ` +
+      `${num(stackDepthAdjustment)} does not affect its first choice before the flop.`
+    );
+  }
+  const reference = depth > 40 ? SHORT_STACK_REFERENCE_BB : DEEP_STACK_REFERENCE_BB;
+  return (
+    `Stack depth: at ${num(depth)} big blinds effective, it is ${readiness(context.depthFactor)} to put ` +
+    `chips in. At ${num(reference)} big blinds it would be ` +
+    `${readiness(stackDepthCommitmentMultiplier(context.input.traits, reference))}. Its stack-depth ` +
+    `setting is ${num(stackDepthAdjustment)}.`
+  );
+}
+
 /** Counterfactuals name a concrete alternative and compute what it would have done. */
 function whatChangedItFor(context: ScoreContext, chosen: Scored): string[] {
-  const { input, situation } = context;
+  const { input } = context;
   const traits = input.traits;
   const out: string[] = [positionCounterfactual(context)];
 
-  const reference = situation.effectiveStackBb > 40 ? SHORT_STACK_REFERENCE_BB : DEEP_STACK_REFERENCE_BB;
-  out.push(
-    `Stack depth: at ${num(situation.effectiveStackBb)} big blinds effective, it is ` +
-      `${readiness(context.depthFactor)} to put chips in. At ${num(reference)} big blinds it would be ` +
-      `${readiness(stackDepthCommitmentMultiplier(traits, reference))}. Its stack-depth setting is ` +
-      `${num(traits.stackDepthAdjustment)}.`,
-  );
+  out.push(depthCounterfactual(context));
   out.push(priceCounterfactual(context));
   out.push(readCounterfactual(context));
 
@@ -1289,15 +1302,15 @@ function modelPreferenceFor(
     );
   const chance = pct(chosen.probability);
   if (rival === null || chosen.probability > rival.probability) {
-    return `This model prefers to ${described} here. Its settings give that a ${chance} chance each time. ${rates}`;
+    return `This model prefers to ${described} here. This time that had a ${chance} chance. ${rates}`;
   }
   // The likelier action is named with its figure, because "another one" read as denying the bar above it.
   const other = describedAction(rival);
   const odds =
     rival.probability > chosen.probability
-      ? `Its settings give that a ${chance} chance each time, and give ${other} a higher one, ` +
+      ? `This time that had a ${chance} chance, and ${other} had a higher one, ` +
         `${pct(rival.probability)}. It picks at random, so the likelier action does not always come up.`
-      : `Its settings give that and ${other} the same chance, ${chance}, and it picks at random.`;
+      : `This time that and ${other} had the same chance, ${chance}, and it picks at random.`;
   return `This model chose to ${described} here. ${odds} ${rates}`;
 }
 

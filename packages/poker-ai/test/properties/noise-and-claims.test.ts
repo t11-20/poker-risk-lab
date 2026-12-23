@@ -664,8 +664,8 @@ test(`what a decision says is what it did: the named action, its printed share, 
     const prefers = chosen.probability > Math.max(0, ...others);
     const said = (
       prefers
-        ? /^This model prefers to (fold|check|call|bet to ([\d,]+)|raise to ([\d,]+)) here\. Its settings give that a (\d+\.\d)% chance each time\. It rates/u
-        : /^This model chose to (fold|check|call|bet to ([\d,]+)|raise to ([\d,]+)) here\. Its settings give that (?:a (\d+\.\d)% chance each time, and give (fold|check|call|bet to [\d,]+|raise to [\d,]+) a higher one, (\d+\.\d)%\. It picks at random, so the likelier action does not always come up|and (fold|check|call|bet to [\d,]+|raise to [\d,]+) the same chance, (\d+\.\d)%, and it picks at random)\. It rates/u
+        ? /^This model prefers to (fold|check|call|bet to ([\d,]+)|raise to ([\d,]+)) here\. This time that had a (\d+\.\d)% chance\. It rates/u
+        : /^This model chose to (fold|check|call|bet to ([\d,]+)|raise to ([\d,]+)) here\. This time that (?:had a (\d+\.\d)% chance, and (fold|check|call|bet to [\d,]+|raise to [\d,]+) had a higher one, (\d+\.\d)%\. It picks at random, so the likelier action does not always come up|and (fold|check|call|bet to [\d,]+|raise to [\d,]+) had the same chance, (\d+\.\d)%, and it picks at random)\. It rates/u
     ).exec(decision.modelPreference);
     assert.ok(said, `${label}: the headline does not name an action: ${decision.modelPreference}`);
     const action = said[1] ?? '';

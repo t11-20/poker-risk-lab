@@ -60,7 +60,7 @@ describe('the reader’s record is in the navigation', () => {
   }
 });
 
-it('opens at the reset from every link that promises one (REGRESSION)', () => {
+it('opens at the reset from the home and footer links that promise one (REGRESSION)', () => {
   // The top of /record is 2,335px above the button on a 390px phone.
   assert.equal(RESET_PATH, '/record#reset-units');
   assert.match(code('app/record/page.tsx'), /<section className="prl-stack" id=\{RESET_ID\}>/u);

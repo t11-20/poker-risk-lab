@@ -84,9 +84,12 @@ export interface StyleHabit {
   readonly words: string;
 }
 
+/** Settings closer than this are not worth a sentence: 0.62 and 0.64 would read as opposites. */
+const NOTABLE_GAP = 0.05;
+
 /**
- * How this style is set, against the others, on the one setting the policy scores this action by. A
- * comparison of declared settings, never a cause. Null when it sits in the middle.
+ * How this style is set, against the others, on a setting the policy scores this action by. A
+ * comparison of declared settings, never a cause. Null when it is not clearly apart from most.
  */
 export function styleHabit(
   traits: LegendTraits,
@@ -98,8 +101,10 @@ export function styleHabit(
   const words = (street === 'preflop' ? BEFORE_THE_FLOP : AFTER_THE_FLOP)[verb];
   if (words === undefined) return null;
   const own = traits[words.trait];
-  const lower = others.filter((other) => other[words.trait] < own).length;
-  const higher = others.filter((other) => other[words.trait] > own).length;
+  // Settings have two decimals, and 0.6 - 0.55 falls just short of 0.05 in binary.
+  const above = others.map((other) => Number((own - other[words.trait]).toFixed(4)));
+  const lower = above.filter((gap) => gap >= NOTABLE_GAP).length;
+  const higher = above.filter((gap) => gap <= -NOTABLE_GAP).length;
   if (lower * 2 > others.length) return { fits: words.raisesIt, words: words.above };
   if (higher * 2 > others.length) return { fits: !words.raisesIt, words: words.below };
   return null;

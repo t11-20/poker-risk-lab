@@ -5,6 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
+import type { LegendTraits } from '@prl/contracts';
 import { DIFFICULTY_SETTINGS, decide, OpponentModel, PROFILES } from '@prl/poker-ai';
 import { parseCards, redactFor } from '@prl/poker-engine';
 import {
@@ -16,7 +17,15 @@ import {
 
 const { styleHabit } = (await import(
   new URL('../../web/src/lib/compare-summary.ts', import.meta.url).href
-)) as typeof import('../../web/src/lib/compare-summary.ts');
+)) as {
+  // Written out, because a type import would pull web files into this package's typecheck.
+  styleHabit(
+    traits: LegendTraits,
+    others: readonly LegendTraits[],
+    action: string,
+    street: string,
+  ): { readonly fits: boolean; readonly words: string } | null;
+};
 
 const STACKS = { heroStack: 900, opponentStack: 900, bigBlind: 10 } as const;
 const FLOP = { board: parseCards('Kd 7h 2h'), street: 'flop', pot: 210, ...STACKS } as const;
