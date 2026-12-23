@@ -136,7 +136,7 @@ page/apps/web/src/app/learn/[lessonId]/page.tsx	109	0
 page/apps/web/src/app/learn/glossary/page.tsx	46	0
 page/apps/web/src/app/learn/page.tsx	147	0
 page/apps/web/src/app/legends/[profileId]/page.tsx	738	0
-page/apps/web/src/app/legends/compare/page.tsx	348	0
+page/apps/web/src/app/legends/compare/page.tsx	317	0
 page/apps/web/src/app/legends/hand-review/demo/page.tsx	71	0
 page/apps/web/src/app/legends/hand-review/page.tsx	267	1
 page/apps/web/src/app/legends/page.tsx	177	2
@@ -198,6 +198,7 @@ page/apps/web/src/lib/busy-signup.ts	51	0
 page/apps/web/src/lib/checks.ts	238	0
 page/apps/web/src/lib/coach-body.ts	119	0
 page/apps/web/src/lib/compare-scenario.ts	195	0
+page/apps/web/src/lib/compare-summary.ts	66	0
 page/apps/web/src/lib/consistency.ts	151	0
 page/apps/web/src/lib/csp.ts	35	0
 page/apps/web/src/lib/decision-pot-note.ts	38	0
