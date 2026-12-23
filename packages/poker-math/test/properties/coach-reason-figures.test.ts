@@ -13,7 +13,7 @@ import {
   deriveContestablePot,
   deriveLegalActions,
 } from '../../src/coach.ts';
-import { parseRange } from '../../src/ranges.ts';
+import { exactRange, parseRange } from '../../src/ranges.ts';
 import { bundledScenarios, ungrouped } from './coach-grade-oracle.ts';
 import { scenarioInput } from './scenario-input.ts';
 
@@ -21,6 +21,8 @@ interface Pinned {
   readonly hero: string;
   readonly board: string;
   readonly range: string;
+  /** Single hands added to `range`, which the notation cannot name. */
+  readonly and?: readonly string[];
   readonly pot: number;
   readonly toCall: number;
   readonly heroCommitted: number;
@@ -39,12 +41,14 @@ function inputOf(spot: Pinned): CoachInput {
     heroStack: spot.heroStack,
     opponentStacks: [{ behind: spot.behind, committedThisStreet: spot.committed }],
   };
+  const range = parseRange(spot.range, [...heroCards, ...board]);
+  const added = (spot.and ?? []).flatMap((cards) => exactRange(parseCards(cards)).combos);
   return {
     ...priced,
     heroCards,
     board,
     street: board.length === 3 ? 'flop' : board.length === 4 ? 'turn' : 'river',
-    opponents: [{ label: 'opponent', range: parseRange(spot.range, [...heroCards, ...board]) }],
+    opponents: [{ label: 'opponent', range: { ...range, combos: [...range.combos, ...added] } }],
     pot: spot.pot,
     contestablePot: deriveContestablePot({ pot: spot.pot, ...priced }),
     bigBlind: spot.bigBlind,
@@ -91,6 +95,41 @@ const BEHIND_ON_CALLERS: Pinned = {
   committed: 28,
   bigBlind: 2,
 };
+
+/** Sentences about a bet that no bundled scenario prints with four digits, each with a spot that does. */
+const BETS: readonly { readonly says: string; readonly spot: Pinned }[] = [
+  {
+    says: 'Betting 6,000 looks better only if the weaker hands fold as assumed.',
+    spot: {
+      hero: '5h 4h',
+      board: 'Kh 9h 2c',
+      range: '33',
+      and: ['Ah Qh', 'Ah Jh', 'Ah Th'],
+      pot: 100,
+      toCall: 0,
+      heroCommitted: 0,
+      heroStack: 300,
+      behind: 300,
+      committed: 0,
+      bigBlind: 10,
+    },
+  },
+  {
+    says: 'The ½-pot bet of 1,000 risks 1,000 to win 2,000.',
+    spot: {
+      hero: 'Kc Qh',
+      board: 'Ks 9d 5c 2h 2s',
+      range: 'AA,99,55',
+      pot: 100,
+      toCall: 0,
+      heroCommitted: 0,
+      heroStack: 990,
+      behind: 990,
+      committed: 0,
+      bigBlind: 10,
+    },
+  },
+];
 
 function bundledReports(): { readonly where: string; readonly report: CoachReport }[] {
   const reports = bundledScenarios().map((scenario) => ({
@@ -147,18 +186,25 @@ function sentencesOf(value: unknown, path: string): (readonly [string, string])[
   return Object.entries(value).flatMap(([key, inner]) => sentencesOf(inner, `${path}.${key}`));
 }
 
-test('no chip figure of four digits is printed without its comma (exhaustive over the bundled scenarios at 1, 2 and 20 times their chips)', () => {
-  const COUNTED = /\d{4,} (?:two-card combinations|combinations|boards|run-outs|showdowns)/gu;
+test('no chip figure of four digits is printed without its comma (exhaustive over the bundled scenarios and two bets at 1, 2 and 20 times their chips)', () => {
   const BARE = /(?<![\d.,])\d{4,}/u;
   const grouped = new Set<string>();
-  for (const scenario of bundledScenarios()) {
+  const spots = [
+    ...bundledScenarios().map((scenario) => ({ id: scenario.id, input: scenarioInput(scenario) })),
+    ...BETS.map(({ says, spot }) => ({ id: says, input: inputOf(spot) })),
+  ];
+  for (const { id, input } of spots) {
     for (const times of [1, 2, 20]) {
-      const report = buildCoachReport(atTimes(scenarioInput(scenario), times));
+      const report = buildCoachReport(atTimes(input, times));
       for (const [path, text] of sentencesOf(report, 'report')) {
-        assert.doesNotMatch(text.replace(COUNTED, ''), BARE, `${scenario.id} x${times} ${path}: ${text}`);
+        assert.doesNotMatch(text, BARE, `${id} x${times} ${path}: ${text}`);
         if (/\d,\d{3}/u.test(text)) grouped.add(path.replace(/\d+/gu, 'n'));
       }
     }
+  }
+  for (const { says, spot } of BETS) {
+    const said = JSON.stringify(buildCoachReport(atTimes(inputOf(spot), 20)));
+    assert.ok(said.includes(says), `no report says "${says}"`);
   }
   for (const path of [
     'suggestion.reason',

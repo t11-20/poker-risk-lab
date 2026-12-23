@@ -566,6 +566,13 @@ const whole = (value: number): string => value.toLocaleString('en-US');
 const toOne = (value: number): string =>
   value.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
+/** The row a fold is behind, with the size where it has one. */
+function lineOf(best: ActionCandidate | null): string {
+  if (best === null) return 'the best measured alternative';
+  const sized = best.action === 'bet' || best.action === 'raise';
+  return sized ? `${best.action} to ${whole(best.to ?? best.cost)}` : best.action;
+}
+
 /** Said in place of a verdict when the scenario folds for something chips do not count. */
 function beyondTheCountReasoning(
   verdict: Pick<ConsistencyVerdict, 'measuredBest' | 'measuredBestEv'>,
@@ -698,18 +705,11 @@ export function consistencyOf(
     ' That is a statement about the stated range assumption, and a different assumption could change it.';
   // A fold's shortfall is `measuredBestEv`, so the row it is behind is named, not folding itself.
   if (chosen.action === 'fold') {
-    const best = verdict.measuredBest;
-    const benchmark =
-      best === null
-        ? 'the best measured alternative'
-        : best.action === 'bet' || best.action === 'raise'
-          ? `${best.action} to ${whole(best.to ?? best.cost)}`
-          : best.action;
     return {
       consistent: false,
       reasoning:
         `fold is not consistent with this analysis. ${chosen.derivation} Folding gives up about ` +
-        `${toOne(verdict.shortfallUnits)} chips against ${benchmark}, the best alternative that does ` +
+        `${toOne(verdict.shortfallUnits)} chips against ${lineOf(verdict.measuredBest)}, the best alternative that does ` +
         `not rest on an assumed fold rate, more than the ${margin} this spot treats as indifferent.` +
         `${supportedInstead}${caveat}${sizing}`,
       claimsOneAction,
