@@ -4,7 +4,14 @@
  */
 
 import type { CreateRoomRequest, RoomSummary } from '@prl/contracts';
-import { BOT_TABLE_REQUEST, botsOutOfUnits, type LegendMatch, runningLegendMatchOf } from './table-rooms.ts';
+import {
+  BOT_TABLE_REQUEST,
+  botsOutOfUnits,
+  chooseRoom,
+  isRunningMatch,
+  type LegendMatch,
+  runningLegendMatchOf,
+} from './table-rooms.ts';
 
 export type PracticeTableKind = 'botTable' | 'legendMatch';
 
@@ -52,6 +59,24 @@ export function practiceTableToRetire(
       : { roomId: room.id, kind: 'legendMatch', stack, match: runningLegendMatchOf(room, userId) };
   }
   return null;
+}
+
+/**
+ * The room "Deal me in" reuses here, and the table it would close. The page load and the press both
+ * read it, so the warning on arrival is the one the press would give.
+ */
+export function tablesAPressMeets(
+  rooms: readonly RoomSummary[],
+  userId: string,
+  legendMatch: LegendMatch | undefined,
+  rememberedId: string | null,
+): { readonly reused: RoomSummary | null; readonly closes: PracticeTableInPlay | null } {
+  // A Legends page reuses only its own match, and only while it can still deal.
+  const reused =
+    legendMatch === undefined
+      ? chooseRoom(rooms, userId, rememberedId)
+      : (rooms.find((room) => isRunningMatch(room, userId, legendMatch)) ?? null);
+  return { reused, closes: practiceTableToRetire(rooms, userId, reused) };
 }
 
 /**
