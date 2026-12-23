@@ -2327,16 +2327,26 @@ async function auditLessonReadRecording(page, recorded) {
   await page.goto(url);
   await waitForLearnState(page, `location.href === ${JSON.stringify(url)}`, 'the lesson navigation');
   await focusLearnControl(page, '.prl-learn-read button');
+  const next = await page.evaluate(`(() => {
+    const note = document.querySelector(${JSON.stringify(READ_STATUS)});
+    window.prlReadReceipt = null;
+    const look = () => {
+      if (!note.textContent.includes(${JSON.stringify(LESSON_READ_CONFIRMATION)})) return;
+      window.prlReadReceipt = { focused: document.activeElement === note };
+    };
+    new MutationObserver(look).observe(note, { childList: true, subtree: true });
+    note.addEventListener('focus', look);
+    return document.querySelector('.prl-learn-read__skip')?.pathname ?? null;
+  })()`);
+  if (next === null) throw new Error('the unread lesson offers no plain link to the next one');
   await page.press('Enter');
   const note = `document.querySelector(${JSON.stringify(READ_STATUS)})`;
   if (recorded) {
-    await waitForLearnState(
-      page,
-      `${note}?.textContent.includes(${JSON.stringify(LESSON_READ_CONFIRMATION)})`,
-      'the completion receipt',
-    );
-    await waitForLearnState(page, `document.activeElement === ${note}`, 'focus on the completion status');
-    ok('Lesson read: pressing Enter and recording completion moves focus to its status');
+    await waitForLearnState(page, `location.pathname === ${JSON.stringify(next)}`, 'the next lesson');
+    // The receipt is on screen only until the next lesson commits, so it was noted as it appeared.
+    const receipt = await page.evaluate('window.prlReadReceipt');
+    if (receipt?.focused) ok('Lesson read: Enter records it, moves focus to the receipt, then goes on');
+    else bad('Lesson read', `went on to ${next} with receipt ${JSON.stringify(receipt)}`);
   } else {
     await waitForLearnState(
       page,
@@ -2349,7 +2359,11 @@ async function auditLessonReadRecording(page, recorded) {
     await focusLearnControl(page, '.prl-learn-read button');
     await page.press('Enter');
     await waitForLearnState(page, `${sent} > ${String(before)}`, 'a second request to record the lesson');
-    ok('Lesson read: a completion that was not recorded can be pressed again');
+    const stayed = await page.evaluate(
+      `location.pathname === ${JSON.stringify(RECORDING_LESSON)} && document.querySelector('.prl-learn-read__skip')?.pathname === ${JSON.stringify(next)}`,
+    );
+    if (stayed) ok('Lesson read: one that was not recorded stays put, can be pressed again, and keeps Next');
+    else bad('Lesson read', 'left the lesson, or lost its Next link, though nothing was recorded');
   }
 }
 

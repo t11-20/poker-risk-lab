@@ -118,7 +118,7 @@ lesson/hand-flow	520	0
 lesson/position-basics	506	0
 lesson/pot-odds	715	0
 lesson/ranges-and-combos	748	1
-lesson/reading-the-board	663	0
+lesson/reading-the-board	682	0
 lesson/rule-of-2-and-4	595	0
 lesson/sample-size-and-risk-of-ruin	905	2
 lesson/stack-to-pot-ratio	693	0
@@ -132,7 +132,7 @@ page/apps/web/src/app/lab/page.tsx	129	0
 page/apps/web/src/app/lab/spots/edit/page.tsx	55	0
 page/apps/web/src/app/lab/spots/page.tsx	55	0
 page/apps/web/src/app/layout.tsx	43	0
-page/apps/web/src/app/learn/[lessonId]/page.tsx	110	0
+page/apps/web/src/app/learn/[lessonId]/page.tsx	109	0
 page/apps/web/src/app/learn/glossary/page.tsx	46	0
 page/apps/web/src/app/learn/page.tsx	147	0
 page/apps/web/src/app/legends/[profileId]/page.tsx	738	0
@@ -170,8 +170,8 @@ page/apps/web/src/components/LegendDifficultyScope.tsx	1	0
 page/apps/web/src/components/LegendQuickStart.tsx	18	0
 page/apps/web/src/components/LessonBlockRenderer.tsx	9	0
 page/apps/web/src/components/LessonContents.tsx	3	0
-page/apps/web/src/components/LessonRead.tsx	7	0
-page/apps/web/src/components/LiveCalculation.tsx	128	1
+page/apps/web/src/components/LessonRead.tsx	13	0
+page/apps/web/src/components/LiveCalculation.tsx	107	1
 page/apps/web/src/components/MobileNav.tsx	8	0
 page/apps/web/src/components/NumbersGlance.tsx	2	0
 page/apps/web/src/components/Onboarding.tsx	225	1
@@ -212,13 +212,13 @@ page/apps/web/src/lib/hole-card-entitlement.ts	49	1
 page/apps/web/src/lib/home-spot.ts	7	0
 page/apps/web/src/lib/lab-labels.ts	1	0
 page/apps/web/src/lib/lab-scenario-titles.ts	3	0
-page/apps/web/src/lib/learn-calculations.ts	838	6
+page/apps/web/src/lib/learn-calculations.ts	832	6
 page/apps/web/src/lib/learn-curriculum.ts	124	0
 page/apps/web/src/lib/learn-data.ts	100	0
 page/apps/web/src/lib/legend-links.ts	93	0
 page/apps/web/src/lib/legend-match-copy.ts	86	0
 page/apps/web/src/lib/legends-data.ts	265	0
-page/apps/web/src/lib/lesson-reads.ts	45	0
+page/apps/web/src/lib/lesson-reads.ts	37	0
 page/apps/web/src/lib/nav.ts	92	0
 page/apps/web/src/lib/navigation-pending.ts	29	0
 page/apps/web/src/lib/post-hand-labels.ts	34	0
@@ -262,7 +262,8 @@ page/packages/ui/src/components/CoachJumpBar.tsx	4	0
 page/packages/ui/src/components/CoachPanel.tsx	972	3
 page/packages/ui/src/components/EquityBar.tsx	4	0
 page/packages/ui/src/components/HandGlance.tsx	4	0
-page/packages/ui/src/components/HandRankings.tsx	8	0
+page/packages/ui/src/components/HandRankingList.tsx	5	0
+page/packages/ui/src/components/HandRankings.tsx	3	0
 page/packages/ui/src/components/Metric.tsx	2	0
 page/packages/ui/src/components/PlayingCard.tsx	4	0
 page/packages/ui/src/components/PokerTable.tsx	40	0
@@ -275,7 +276,6 @@ page/packages/ui/src/components/TurnTimer.tsx	4	0
 page/packages/ui/src/components/UncertaintyNote.tsx	98	0
 page/packages/ui/src/components/UnitsBadge.tsx	41	0
 page/packages/ui/src/format.ts	117	0
-page/packages/ui/src/hand-rankings.ts	73	0
 page/packages/ui/src/motion/reduced-motion.ts	2	0
 page/packages/ui/src/narrow-text.ts	2	0
 page/packages/ui/src/net-words.ts	4	0

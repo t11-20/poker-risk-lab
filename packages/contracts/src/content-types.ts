@@ -84,6 +84,8 @@ export type LessonBlock =
       /** This instance's own heading, when a lesson shows one kind of calculation more than once. */
       readonly title?: string;
     }
+  /** The chart of `HAND_RANKINGS`. It carries no words, so no lesson can hold a second copy. */
+  | { readonly kind: 'handRankings' }
   | { readonly kind: 'scenarioLink'; readonly scenarioId: ContentId; readonly prompt: string };
 
 /** A calculation a lesson or scenario asks the app to perform. Only the situation is stored. */

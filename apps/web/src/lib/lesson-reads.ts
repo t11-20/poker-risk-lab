@@ -25,12 +25,24 @@ export function shouldFocusLessonReadStatus(outcome: LessonReadOutcome, buttonHa
   return buttonHasFocus && outcome.state === 'recorded';
 }
 
+/**
+ * Only a stored read goes on. Any other answer keeps the reader here, beside the note that says why.
+ * A reader who chose another way out while the answer was coming keeps that choice.
+ */
+export function hrefAfterReading(
+  outcome: LessonReadOutcome,
+  nextHref: string | null,
+  choseAnotherWay: boolean,
+): string | null {
+  return outcome.state === 'recorded' && !choseAnotherWay ? nextHref : null;
+}
+
 /** `completed: false` is valid on the wire, and this client never sends it. */
 export const LESSON_READ_BODY: LessonReadRequest = Object.freeze({ completed: true });
 
 /** The fallback for a guest that could not be minted. */
 export const LESSON_READ_GUEST_NOTE =
-  'Nothing was recorded, because a guest session could not be started. Pressing the button again is safe.';
+  'Nothing was recorded, because a guest session could not be started; pressing again is safe.';
 
 export const LESSON_READ_CONFIRMATION = 'Read.';
 
@@ -63,7 +75,7 @@ export async function submitLessonRead(
 }
 
 /**
- * A function so each failure sentence keeps "nothing was recorded". `'idle'` is empty because the
+ * A function so no failure sentence claims a read. `'idle'` is empty because the
  * live region is in the DOM from the first render.
  */
 export function lessonReadNote(outcome: Exclude<LessonReadOutcome, { state: 'recorded' }>): string {
@@ -75,9 +87,7 @@ export function lessonReadNote(outcome: Exclude<LessonReadOutcome, { state: 'rec
     case 'anonymous':
       return LESSON_READ_GUEST_NOTE;
     case 'unavailable':
-      return (
-        'That could not be sent, so nothing was recorded. Nothing else about this lesson ' +
-        'changed, and pressing the button again is safe.'
-      );
+      // "May", because a lost answer can follow a read the server did store.
+      return 'That could not be confirmed, so this lesson may still be unread; pressing again is safe.';
   }
 }

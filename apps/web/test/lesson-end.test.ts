@@ -46,7 +46,7 @@ it('boxes the quiz and nothing else after the lesson text', async () => {
 
 it('runs what to remember, the quiz, the actions, then the words used', async () => {
   const end = await renderEnd();
-  const order = ['</ul>', 'prl-learn-quiz"', 'prl-learn-read"', '>Next: ', '>Mark as read<', '>Words used:'];
+  const order = ['</ul>', 'prl-learn-quiz"', 'prl-learn-read"', '>Mark as read', '>Next: ', '>Words used:'];
   const found = order.map((part) => end.indexOf(part));
   assert.ok(!found.includes(-1), `missing ${String(order[found.indexOf(-1)])}`);
   assert.deepEqual(
@@ -56,15 +56,16 @@ it('runs what to remember, the quiz, the actions, then the words used', async ()
   assert.doesNotMatch(end.slice(0, end.indexOf('</ul>')), /prl-index|<ol/u, 'the list carries no numbers');
 });
 
-it('puts Next and "Mark as read" in one row, and names the lesson in the button', async () => {
+it('makes marking the main button of an unread lesson, beside a plain link that goes on without it', async () => {
   const end = await renderEnd();
   const row = /<div class="prl-btn-row">((?:(?!<\/div>).)*?Mark as read.*?)<\/div>/u.exec(end)?.[1] ?? '';
-  assert.match(row, /^<a class="prl-btn prl-btn--primary[^"]*" href="\/learn\/[^"]+">Next: /u);
-  const button =
-    /<button[^>]*class="prl-btn prl-btn--secondary[^"]*"[^>]*>.*<\/button>$/u.exec(row)?.[0] ?? '';
+  const [, button = '', title] =
+    /^(<button[^>]*class="prl-btn prl-btn--primary[^"]*"[^>]*>.*<\/button>)<a class="prl-learn-read__skip" href="\/learn\/expected-value">Next: ([^<]+)<\/a>$/u.exec(
+      row,
+    ) ?? [];
+  assert.ok(title !== undefined, row);
   // The visible words come first, so speech input that says them finds the button (WCAG 2.5.3).
-  assert.equal(words(button), `Mark as read: ${potOdds.lesson.title}`);
-  assert.match(button, />Mark as read<span class="prl-visually-hidden">: Pot odds[^<]*<\/span>/u);
+  assert.equal(words(button), `Mark as read and continue: ${title}`);
 });
 
 it('says the words used in one line of glossary links', async () => {
@@ -83,12 +84,12 @@ it('says the words used in one line of glossary links', async () => {
 it('leaves out the quiz or the words where there are none, and ends the last lesson in the Lab', async () => {
   const bare = await renderEnd({ ...potOdds, quiz: null, glossary: [] });
   assert.doesNotMatch(bare, /prl-panel|Words used/u);
-  assert.match(bare, />Mark as read</u);
+  assert.match(bare, />Mark as read and continue</u);
 
   const lastId = lessonsInReadingOrder().at(-1)?.id ?? '';
   const last = await renderEnd({ ...potOdds, lesson: { ...potOdds.lesson, id: lastId } }, lastId);
   assert.match(last, /href="\/lab">Next: Practise in the Lab<\/a>/u);
-  assert.match(last, />Mark as read</u);
+  assert.match(last, />Mark as read and continue<span class="prl-visually-hidden">: Practise in the Lab</u);
 });
 
 it('keeps the unboxed end on the text edge of the sheet above it, under one line', () => {

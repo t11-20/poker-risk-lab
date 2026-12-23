@@ -636,19 +636,11 @@
         "text": "What beats what"
       },
       {
-        "kind": "list",
-        "ordered": true,
-        "items": [
-          "Straight flush: five ranks in a row, all one suit.",
-          "Four of a kind: all four cards of one rank.",
-          "Full house: three of one rank and a pair of another.",
-          "Flush: five cards of one suit, not in a row.",
-          "Straight: five ranks in a row. The ace plays high (ten to ace) or low (ace to five), but a straight never wraps round.",
-          "Three of a kind.",
-          "Two pair.",
-          "One pair.",
-          "High card: no pair, no straight, no flush."
-        ]
+        "kind": "handRankings"
+      },
+      {
+        "kind": "prose",
+        "text": "In a straight the ace plays high (ten to ace) or low (ace to five), but a straight never wraps round."
       },
       {
         "kind": "prose",

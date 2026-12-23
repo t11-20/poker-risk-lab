@@ -603,14 +603,17 @@ function resolveEquity(calculation: Extract<LiveCalculation, { kind: 'equity' }>
     method:
       result.method === 'exact-enumeration'
         ? {
-            label: 'exact enumeration',
+            label: 'exact count',
             glyph: '=',
-            note: `Every showdown was played out (${formatChips(result.trials)} ${result.trials === 1 ? 'showdown' : 'showdowns'}), so there is no sampling error.`,
+            note:
+              result.trials === 1
+                ? 'Only one ending is possible.'
+                : `All ${formatChips(result.trials)} possible endings were counted.`,
           }
         : {
             label: 'Monte Carlo sampling',
             glyph: '≈',
-            note: `${formatChips(result.trials)} random run-outs from a fixed seed, so every learner reproduces this figure exactly.`,
+            note: `${formatChips(result.trials)} random deals, the same ones for every reader.`,
           },
     formula: null,
     derivation: null,

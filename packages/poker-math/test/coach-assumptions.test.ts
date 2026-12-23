@@ -103,14 +103,14 @@ test('pooled shards keep one sampling note, and so does a pooled result pooled a
   assert.ok(first.assumptions.includes(samplingAssumption(first.trials)), 'a shard carries its own note');
   const byWording = [
     ...first.assumptions.filter((note) => !note.startsWith('Estimated by sampling')),
-    'Estimated by sampling 2,000 random run-outs across 2 independent shards.',
+    'Estimated by sampling 2,000 random deals, in 2 separate runs.',
   ];
   assert.deepEqual(pooled.assumptions, byWording);
   assert.equal(pooled.assumptions.filter((note) => note.startsWith('Estimated by sampling')).length, 1);
   const again = combineMonteCarlo([pooled, pooled]);
   assert.deepEqual(
     again.assumptions.filter((note) => note.startsWith('Estimated by sampling')),
-    ['Estimated by sampling 4,000 random run-outs across 2 independent shards.'],
+    ['Estimated by sampling 4,000 random deals, in 2 separate runs.'],
   );
 });
 

@@ -293,7 +293,7 @@ describe('tap targets (Minor 1)', () => {
   it('gives every standalone link the 44px floor', () => {
     const floor = rule(
       learnCss,
-      '.prl-learn-lesson__prereq a,\n.prl-learn-lesson__back,\n.prl-learn-words a',
+      '.prl-learn-lesson__prereq a,\n.prl-learn-lesson__back,\n.prl-learn-read__skip,\n.prl-learn-words a',
     );
     assert.match(floor, /min-block-size: var\(--prl-target-min\);/u);
     assert.match(floor, /display: inline-flex;/u);

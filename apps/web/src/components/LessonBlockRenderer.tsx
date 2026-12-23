@@ -6,7 +6,7 @@
  */
 
 import type { GlossaryEntry, LessonBlock, LiveCalculation as LessonCalculationSpec } from '@prl/contracts';
-import { Callout, Formula, formatIndex, withKeys } from '@prl/ui';
+import { Callout, Formula, formatIndex, HandRankingList, withKeys } from '@prl/ui';
 import Link from 'next/link';
 import type { ReactElement, ReactNode } from 'react';
 import { GlossaryTerm, type RelatedTerm } from '@/components/GlossaryTerm.tsx';
@@ -40,6 +40,8 @@ function digestOf(block: LessonBlock): string {
       return `callout:${block.title}`;
     case 'liveCalculation':
       return `calc:${block.calculation.kind}:${block.caption.slice(0, 32)}`;
+    case 'handRankings':
+      return 'hand-rankings';
     case 'scenarioLink':
       return `scenario:${block.scenarioId}`;
     default: {
@@ -234,6 +236,8 @@ export function LessonBlockRenderer(props: LessonBlockRendererProps): ReactEleme
             />
           );
         }
+
+        if (block.kind === 'handRankings') return <HandRankingList key={key} />;
 
         return (
           <div className="prl-learn-scenario" key={key}>

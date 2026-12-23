@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { lessonById, lessonsInReadingOrder, quizForLesson } from '@prl/content';
-import type { Lesson, LessonBlock } from '@prl/contracts';
+import { HAND_RANKINGS, type Lesson, type LessonBlock } from '@prl/contracts';
 import { calculate } from '../src/learn.ts';
 import { FINISH_HAND_FIRST_LESSON, lessonPages, PAGE_BUDGET, paginate } from '../src/lesson.ts';
 import { GONE } from '../src/quiz.ts';
@@ -30,6 +30,8 @@ function fragmentsOf(block: LessonBlock): string[] {
       return [block.title, block.text];
     case 'liveCalculation':
       return [block.caption];
+    case 'handRankings':
+      return HAND_RANKINGS.map((row, index) => `${index + 1}. ${row.name}: ${row.meaning}`);
     case 'scenarioLink':
       return [block.prompt];
   }
