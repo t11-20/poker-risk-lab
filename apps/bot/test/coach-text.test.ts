@@ -9,6 +9,8 @@ import {
   redactFor,
   startHand,
 } from '@prl/poker-engine';
+import { plainLineOf } from '@prl/poker-math';
+import { cardNotationText } from '../src/cards.ts';
 import {
   COACH_DISCLAIMER,
   type CoachReading,
@@ -90,12 +92,26 @@ describe('the Coach in chat', () => {
       const why = coachWhy(reading);
       if (reading.kind !== 'report') continue;
       assert.match(why, /One reading: /);
+      const plain = plainLineOf(reading.report);
+      assert.ok(plain !== null, 'this Coach writes the plain line');
+      assert.ok(why.includes(` confidence).\n${cardNotationText(plain)}\n`), 'right under the reading');
       assert.ok(why.includes(COACH_DISCLAIMER), 'the disclaimer is in the Why? text');
       assert.ok(reading.report.assumptions.length > 0);
       for (const assumption of coachAssumptions(reading.report))
         assert.ok(why.includes(assumption), assumption);
       for (const limit of reading.report.uncertainty.limitations) assert.ok(why.includes(limit), limit);
     }
+  });
+
+  test('a report from before the plain line prints its reason alone', () => {
+    const [report] = reports;
+    assert.ok(report);
+    const { plain, ...older } = report.suggestion;
+    const suggestion = older as CoachReport['suggestion'];
+    const why = coachWhy({ kind: 'report', at: 'x', report: { ...report, suggestion } });
+    assert.doesNotMatch(why, /undefined/);
+    assert.ok(!why.includes(plain));
+    assert.ok(why.includes(cardNotationText(older.reason)));
   });
 
   test('the one-liner carries figures with method and interval, and no suggestion', () => {
