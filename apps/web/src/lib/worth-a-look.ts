@@ -13,20 +13,30 @@ import {
 import { formatChips, formatUnits } from '@prl/ui/format';
 import type { HandReplay, ReplayStep } from './hand-replay.ts';
 
+const isSized = ({ action }: ActionCandidate): boolean => action === 'bet' || action === 'raise';
+
 /** What one point of the reader's share is worth to a row: the pot it plays for when called, over 100. */
-function unitsPerPoint({ equity, potOdds }: CoachReport, row: ActionCandidate): number {
+function unitsPerPoint({ pot, toCall }: CoachReport['potOdds'], row: ActionCandidate): number {
   if (row.action === 'fold') return 0;
-  const folds = row.foldEquityAssumed ?? 0;
-  const whenCalled = row.ev - folds * potOdds.pot + (1 - folds) * row.cost;
-  return whenCalled / (row.potShareIfCalled ?? equity.heroEquity) / 100;
+  const callerAdds = isSized(row) ? row.cost - toCall : 0;
+  return ((1 - (row.foldEquityAssumed ?? 0)) * (pot + row.cost + callerAdds)) / 100;
+}
+
+/**
+ * An opponent all in splits the pot, so the row has several shares and the Coach publishes none. A check
+ * is left in, because its pots add up to the one `unitsPerPoint` counts.
+ */
+function hasNoOneShare({ potOdds }: CoachReport, row: ActionCandidate): boolean {
+  return potOdds.splitAcrossPots === true || (isSized(row) && row.potShareIfCalled === undefined);
 }
 
 /** True where the sampling error could close the gap, or where split pots leave no one share to move. */
 function insideTheError(report: CoachReport, chosen: ActionCandidate, reading: ActionCandidate): boolean {
   const { method, confidenceHalfWidthPoints: points } = report.equity;
   if (method === 'exact-enumeration') return false;
-  if (points === null || report.potOdds.splitAcrossPots === true) return true;
-  const moved = points * Math.abs(unitsPerPoint(report, reading) - unitsPerPoint(report, chosen));
+  if (points === null || hasNoOneShare(report, chosen) || hasNoOneShare(report, reading)) return true;
+  const { potOdds } = report;
+  const moved = points * Math.abs(unitsPerPoint(potOdds, reading) - unitsPerPoint(potOdds, chosen));
   // Written this way round so a figure that is not a number stays silent.
   return !(reading.ev - chosen.ev > moved);
 }
@@ -39,6 +49,14 @@ function suggestsSize({ suggestion }: CoachReport, action: string, to: number): 
   );
 }
 
+/**
+ * Low confidence usually means the two best lines are close, which excuses neither a fold nor a shove far
+ * behind both. Before the flop, and on a fold others may still call, it doubts the figures themselves.
+ */
+function doubtsItsOwnReading({ street, suggestion }: CoachReport): boolean {
+  return suggestion.confidence === 'low' && (street === 'preflop' || suggestion.action === 'fold');
+}
+
 /** How far a decision was behind the reading, or `null` where nothing may be said. */
 function gapOf(
   step: ReplayStep,
@@ -47,8 +65,7 @@ function gapOf(
   const { decision, analysis } = step;
   // The server's fold for a reader whose clock ran out was not their choice.
   if (decision === null || analysis === null || !step.isViewerDecision || decision.wasAutomatic) return null;
-  // Low confidence is the report's own word that its reading is too close to call.
-  if (readsFromStartingGuide(analysis) || analysis.suggestion.confidence === 'low') return null;
+  if (readsFromStartingGuide(analysis) || doubtsItsOwnReading(analysis)) return null;
 
   const { action, to } = decision;
   let size: number | undefined;

@@ -30,7 +30,7 @@ interface Spot {
 const flop = REVIEW_HAND_SHOWDOWN.decisions[4]?.analysis as CoachReport;
 
 /** The suggestion follows the rows as the Coach's does: the highest that does not count on folds. */
-function reportOf({ rows, guide, confidence, range }: Spot): CoachReport {
+function reportOf({ rows, guide, confidence, range }: Spot, street: CoachReport['street']): CoachReport {
   const { basis: _basis, sizeRange: _range, ...suggestion } = flop.suggestion;
   const candidates = rows.map(([action, ev, to, folds]) => ({
     action,
@@ -45,6 +45,7 @@ function reportOf({ rows, guide, confidence, range }: Spot): CoachReport {
   const sizeRange = range ?? (best.to === undefined ? undefined : { min: best.to, max: best.to });
   return {
     ...flop,
+    street,
     candidates,
     suggestion: {
       ...suggestion,
@@ -68,7 +69,7 @@ function handOf(spots: readonly (Spot | null)[]): HandReviewResponse {
       action: spot.action,
       to: spot.to ?? null,
       wasAutomatic: spot.automatic === true,
-      analysis: reportOf(spot),
+      analysis: reportOf(spot, decision.street as CoachReport['street']),
     };
   });
   return { ...REVIEW_HAND_SHOWDOWN, decisions };
@@ -177,9 +178,31 @@ describe('the decision worth a look', () => {
     assert.equal(worthALook(replayOf(raised(200), null, null, null))?.index, 0);
   });
 
-  it('says nothing where the report calls its own reading close', () => {
-    assert.equal(worthALook(replayOf({ ...call(-300), confidence: 'low' }, null, null, null)), null);
-    assert.equal(worthALook(replayOf({ ...call(-300), confidence: 'moderate' }, null, null, null))?.index, 0);
+  it('still names a fold far behind two lines that are close to each other (REGRESSION)', () => {
+    // The Coach calls this reading low, because checking and betting 20 are 1.2 units apart.
+    const folded: Spot = {
+      action: 'fold',
+      rows: [
+        ['check', 97.3],
+        ['bet', 96.1, 20],
+        ['fold', 0],
+      ],
+      confidence: 'low',
+    };
+    assert.equal(
+      worthALook(replayOf(null, folded, null, null))?.sentence,
+      'Decision 2 is worth a look: checking was ahead by 97.3 units.',
+    );
+  });
+
+  it('says nothing where the report doubts its own figures', () => {
+    // A fold others may still call, and any low reading before the flop, whose share ignores later bets.
+    const low = (spot: Spot): Spot => ({ ...spot, confidence: 'low' });
+    const missed: Spot = { action: 'fold', rows: call(300).rows };
+    assert.equal(worthALook(replayOf(null, low(call(-300)), null, null)), null, 'a fold');
+    assert.equal(worthALook(replayOf(low(missed), null, null, null)), null, 'before the flop');
+    assert.equal(worthALook(replayOf(null, low(missed), null, null))?.index, 4);
+    assert.equal(worthALook(replayOf(null, { ...call(-300), confidence: 'moderate' }, null, null))?.index, 4);
   });
 
   it('says nothing about folding for free when checking was worth no more', () => {
