@@ -104,6 +104,12 @@ export function readsFromStartingGuide(report: Pick<CoachReport, 'suggestion'>):
   return report.suggestion.basis === 'starting-guide';
 }
 
+/** Null for a report made before the field, or by an older API, whose `reason` then stands alone. */
+export function plainLineOf(report: Pick<CoachReport, 'suggestion'>): string | null {
+  const plain: unknown = report.suggestion.plain;
+  return typeof plain === 'string' && plain !== '' ? plain : null;
+}
+
 /**
  * Is this action defensible against the stated range? The test is against folding, which is
  * exactly zero, not against the highest-EV row.

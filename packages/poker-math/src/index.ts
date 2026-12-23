@@ -66,6 +66,7 @@ export {
   defensibleActions,
   isDefensible,
   judgeConsistency,
+  plainLineOf,
   pricedSizesFor,
   readsFromStartingGuide,
   restsOnAssumedFoldEquity,
