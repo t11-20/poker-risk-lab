@@ -2352,7 +2352,7 @@ const GLOSSARY = {
   smallBlindFirst: /small blind is first of all/,
   bigBlindTwoLeft: /two seats left of the button/,
   checkOnlyNoBet: /Checking is only available when no bet has been made/,
-  checkBigBlind: /includes the big blind preflop in an unraised pot/,
+  checkBigBlind: /The big blind can (?:never )?check preflop in an unraised pot/,
   cleanBar: /at or above (\d+)% against/,
   dirtyBars: /above (\d+)% and below the (\d+)%/,
   ruleOfTwo: /multiply your outs by two/,
@@ -2573,7 +2573,7 @@ test('what the glossary says about seats, blinds, checking and the outs bars is 
     ],
     [
       'the big blind check negated',
-      rewriteOnce('which includes the big blind preflop', 'which never includes the big blind preflop'),
+      rewriteOnce('The big blind can check preflop', 'The big blind can never check preflop'),
       /says "never" outside its claim/,
     ],
     [
