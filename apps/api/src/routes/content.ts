@@ -561,18 +561,19 @@ const GERUND: Readonly<Record<ActionCandidate['action'], string>> = {
   raise: 'raising',
 };
 
+/** Chips as the analysis sentences beside them print them: grouped, and a margin to one decimal. */
+const whole = (value: number): string => value.toLocaleString('en-US');
+const toOne = (value: number): string =>
+  value.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
 /** Said in place of a verdict when the scenario folds for something chips do not count. */
 function beyondTheCountReasoning(
   verdict: Pick<ConsistencyVerdict, 'measuredBest' | 'measuredBestEv'>,
   reason: string,
 ): string {
   const ahead = GERUND[verdict.measuredBest?.action ?? 'fold'];
-  const by = verdict.measuredBestEv.toLocaleString('en-US', {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
   return (
-    `The chip count cannot judge this choice. In chips, ${ahead} is ahead by ${by} units. ` +
+    `The chip count cannot judge this choice. In chips, ${ahead} is ahead by ${toOne(verdict.measuredBestEv)} units. ` +
     `This scenario folds for something the app does not count: ${reason}.`
   );
 }
@@ -617,11 +618,11 @@ export function consistencyOf(
     const whatWasPriced =
       verdict.pricedSizes.length === 0
         ? `The analysis priced ${action} with no sizing at all, because ${action} moves no chips`
-        : `The analysis priced ${action} to ${verdict.pricedSizes.join(', ')}`;
+        : `The analysis priced ${action} to ${verdict.pricedSizes.map(whole).join(', ')}`;
     return {
       consistent: false,
       reasoning:
-        `The analysis did not price ${action} to ${to}, so there is nothing here to judge that ` +
+        `The analysis did not price ${action} to ${whole(to)}, so there is nothing here to judge that ` +
         `decision against. ${whatWasPriced}, and a differently sized ${action} is a different decision — ` +
         'reporting it against one of those would be answering a question you did not ask. This is ' +
         'not a statement that your size is wrong; it is a statement that this analysis does not ' +
@@ -667,7 +668,9 @@ export function consistencyOf(
         : ` Against this range the analysis supports ${alternatives.join(' and ')} instead.`;
   // The evaluated size stated next to the learner's own, so their agreement is visible.
   const sizing =
-    to === undefined ? '' : ` You sized it to ${to}; the analysis priced ${chosen.to ?? chosen.cost}.`;
+    to === undefined
+      ? ''
+      : ` You sized it to ${whole(to)}; the analysis priced ${whole(chosen.to ?? chosen.cost)}.`;
 
   if (verdict.consistent) {
     return {
@@ -690,7 +693,7 @@ export function consistencyOf(
       judged: true,
     };
   }
-  const margin = `${verdict.marginUnits.toFixed(1)} chips (a quarter of a big blind)`;
+  const margin = `${toOne(verdict.marginUnits)} chips (a quarter of a big blind)`;
   const caveat =
     ' That is a statement about the stated range assumption, and a different assumption could change it.';
   // A fold's shortfall is `measuredBestEv`, so the row it is behind is named, not folding itself.
@@ -700,13 +703,13 @@ export function consistencyOf(
       best === null
         ? 'the best measured alternative'
         : best.action === 'bet' || best.action === 'raise'
-          ? `${best.action} to ${best.to}`
+          ? `${best.action} to ${whole(best.to ?? best.cost)}`
           : best.action;
     return {
       consistent: false,
       reasoning:
         `fold is not consistent with this analysis. ${chosen.derivation} Folding gives up about ` +
-        `${verdict.shortfallUnits.toFixed(1)} chips against ${benchmark}, the best alternative that does ` +
+        `${toOne(verdict.shortfallUnits)} chips against ${benchmark}, the best alternative that does ` +
         `not rest on an assumed fold rate, more than the ${margin} this spot treats as indifferent.` +
         `${supportedInstead}${caveat}${sizing}`,
       claimsOneAction,
@@ -717,7 +720,7 @@ export function consistencyOf(
     consistent: false,
     reasoning:
       `${action} is not consistent with this analysis. ${chosen.derivation} Measured against ` +
-      `folding — which is worth exactly zero — it comes out about ${verdict.shortfallUnits.toFixed(1)} ` +
+      `folding — which is worth exactly zero — it comes out about ${toOne(verdict.shortfallUnits)} ` +
       `chips behind, more than the ${margin} this spot treats as indifferent.${supportedInstead}` +
       `${caveat}${sizing}`,
     claimsOneAction,

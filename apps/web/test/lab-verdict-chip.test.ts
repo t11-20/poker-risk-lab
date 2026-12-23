@@ -112,6 +112,8 @@ describe('the survival choice', () => {
       assert.equal(resultSentence(judgement, action, report), null);
       const html = markup(Verdict({ judgement, action, report }));
       assert.match(html, /Your action is worth/u);
+      assert.match(html, /Counting chips only/u);
+      assert.doesNotMatch(html, /One reading of this spot/u);
       assert.doesNotMatch(html, /Judged against|Distance from that|Allowance|verdict-rule/u);
     }
   });
@@ -125,6 +127,8 @@ describe('the survival choice', () => {
   it('is passed its reason by the screen', () => {
     const stage = readFileSync(new URL('../src/components/ScenarioStage.tsx', import.meta.url), 'utf8');
     assert.match(stage, /beyondReason=\{scenario\.beyondTheCount\?\.reason\}/u);
+    const compare = readFileSync(new URL('../src/app/legends/compare/page.tsx', import.meta.url), 'utf8');
+    assert.match(compare, /<CoachPanel[^>]*uncounted=\{scenario\?\.beyondTheCount\?\.reason\}/u);
     assert.match(stage, /<CoachPanel[^>]*uncounted=\{scenario\.beyondTheCount\?\.reason\}/u);
   });
 });

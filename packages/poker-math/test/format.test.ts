@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chips, signedChips } from '../src/format.ts';
+import { chips, chipsToOne, signedChips } from '../src/format.ts';
 import { potOdds } from '../src/odds.ts';
 
 test('chips are grouped in thousands, and decimals and signs are left alone', () => {
@@ -16,9 +16,13 @@ test('chips are grouped in thousands, and decimals and signs are left alone', ()
     [1234567.89, '1,234,567.89'],
     [-1500, '-1,500'],
     [-150, '-150'],
+    [-0.001, '0'],
   ];
   for (const [value, text] of cases) assert.equal(chips(value), text);
   assert.equal(signedChips(-1500), '(-1,500)');
+  assert.equal(chipsToOne(4092.84), '4,092.8');
+  assert.equal(chipsToOne(-1000), '-1,000.0');
+  assert.equal(chipsToOne(-0.04), '0.0');
 });
 
 test('the price sentence groups its chips too', () => {

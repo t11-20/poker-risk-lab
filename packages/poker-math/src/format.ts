@@ -11,9 +11,14 @@ function trimZeros(text: string): string {
   return text.replace(/0+$/, '').replace(/\.$/, '');
 }
 
+/** `toFixed` with no sign on a value that rounds to zero. */
+function fixedText(value: number, places: number): string {
+  const text = value.toFixed(places);
+  return Number(text) === 0 ? text.replace('-', '') : text;
+}
+
 function atMostTwoDecimals(value: number): string {
-  const safe = value === 0 ? 0 : value;
-  return trimZeros(safe.toFixed(2));
+  return trimZeros(fixedText(value, 2));
 }
 
 /** Digits grouped in thousands, as `formatUnits` groups the figures shown beside this text. */
@@ -30,7 +35,7 @@ export function chips(value: number): string {
 
 /** A gap or a worth in chips, always to one decimal place. */
 export function chipsToOne(value: number): string {
-  return grouped(value.toFixed(1));
+  return grouped(fixedText(value, 1));
 }
 
 export function capitalised(text: string): string {

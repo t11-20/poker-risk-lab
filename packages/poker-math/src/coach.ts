@@ -1403,6 +1403,11 @@ function branchesOf(row: ActionCandidate, input: CoachInput, split: PotSplit) {
   };
 }
 
+/** The street total a bet or raise row reaches, as printed. */
+function sizeOf(row: ActionCandidate): string {
+  return chips(row.to ?? row.cost);
+}
+
 /**
  * Names the row the reading set aside and what overtaking the reading would take: a fold rate below the
  * assumed one, or, where the fold rate is the hands that do not call, what those that do are worth.
@@ -1411,7 +1416,7 @@ function foldRateNote(row: ActionCandidate, reading: ActionCandidate, input: Coa
   const { whenCalled, calledAtWorst, whenFolded, byAll } = branchesOf(row, input, split);
   // Not behind when called, so it was set aside for its size, and that note says so.
   if (calledAtWorst >= reading.ev) return '';
-  const line = row.action === 'bet' ? `Betting ${row.to}` : `Raising to ${row.to}`;
+  const line = row.action === 'bet' ? `Betting ${sizeOf(row)}` : `Raising to ${sizeOf(row)}`;
   if (whenCalled >= reading.ev) {
     return (
       ` ${line} looks better only if the weaker hands fold as assumed. Called by every hand, it is ` +
@@ -2541,7 +2546,7 @@ function halfPotBreakEven(
   if (row === undefined) throw new CoachError(`internal: the ½-pot size ${to} has no priced row`);
   const { whenCalled, whenFolded } = branchesOf(row, input, split);
   const breakEven = breakEvenFoldRate(whenFolded, whenCalled);
-  const sized = row.action === 'bet' ? `bet of ${to}` : `raise to ${to}`;
+  const sized = row.action === 'bet' ? `bet of ${sizeOf(row)}` : `raise to ${sizeOf(row)}`;
   // A capped size is not half the pot, so it is named as the all-in it is.
   const line =
     row.allIn === true

@@ -124,7 +124,7 @@ function RefusedFigure({ label, what }: RefusedFigureProps): ReactElement {
     <StatTile
       label={label}
       value={NOT_A_PROBABILITY}
-      note={`A probability has to sit between 0% and 100%. The value this report carried for ${what} does not, so this panel is not stating it.`}
+      note={`A probability has to sit between 0% and 100%. The value this report carried for ${what} does not, so it is not shown.`}
     />
   );
 }
@@ -591,7 +591,7 @@ function UncountedNote({ uncounted }: { readonly uncounted: string | undefined }
   if (uncounted === undefined) return null;
   return (
     <p className="prl-suggestion__plain">
-      {`This leaves out ${uncounted}, and that is why this scenario folds.`}
+      {`The scenario folds because of ${uncounted}, which this does not count.`}
     </p>
   );
 }
@@ -624,7 +624,7 @@ function SuggestionBlock({ id, suggestion, candidate, uncounted }: SuggestionBlo
                 : ` to ${formatChips(range.min)}–${formatUnits(range.max)}`}
         </p>
         <span className="prl-suggestion__confidence" data-confidence={suggestion.confidence}>
-          {CONFIDENCE_WORD[suggestion.confidence]}
+          {`${CONFIDENCE_WORD[suggestion.confidence]}${uncounted === undefined ? '' : ', in chips'}`}
         </span>
       </div>
 

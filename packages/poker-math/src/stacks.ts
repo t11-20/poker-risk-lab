@@ -280,7 +280,7 @@ export function stackInBigBlinds(
   const bb = stack / bigBlind;
   return {
     bb,
-    note: `${chips(stack)} with a big blind of ${chips(bigBlind)} is ${ratio(bb)} big blinds. Counting in big blinds rather than chips is what makes two stacks comparable across different blind levels: the same 2000 chips is a deep stack at 10/20 and a short one at 200/400.`,
+    note: `${chips(stack)} with a big blind of ${chips(bigBlind)} is ${ratio(bb)} big blinds. Counting in big blinds rather than chips is what makes two stacks comparable across different blind levels: the same 2,000 chips is a deep stack at 10/20 and a short one at 200/400.`,
   };
 }
 

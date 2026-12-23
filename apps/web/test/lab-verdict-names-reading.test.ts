@@ -58,7 +58,7 @@ describe('the Verdict panel names the reading, not a row the reading set aside',
       join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'components', 'ScenarioStage.tsx'),
       'utf8',
     );
-    assert.match(stage, /<dt className="prl-label">One reading of this spot<\/dt>/u);
+    assert.match(stage, /'beyond-the-count' \? 'Counting chips only' : 'One reading of this spot'/u);
     assert.doesNotMatch(stage, /Best row on the table/u);
     assert.match(stage, /judgement\.reading\.ev/u);
   });

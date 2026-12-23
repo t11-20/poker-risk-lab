@@ -284,7 +284,9 @@ export function Verdict({
         </div>
         {judgement.reading === null ? null : (
           <div className="prl-stage__ev-row">
-            <dt className="prl-label">One reading of this spot</dt>
+            <dt className="prl-label">
+              {judgement.pricing === 'beyond-the-count' ? 'Counting chips only' : 'One reading of this spot'}
+            </dt>
             <dd className="prl-stage__ev-value">
               {formatSignedUnits(judgement.reading.ev, { decimals: 1 })}{' '}
               <span className="prl-stage__ev-words">{`— ${judgement.reading.name}`}</span>
