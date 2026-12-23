@@ -81,7 +81,7 @@ export function resultSentence(
 function aboveReading(judgement: Consistency, figure: number): string {
   const { reading } = judgement;
   return reading !== null && figure - reading.ev >= LEVEL
-    ? ' The analysis in full, below, says why its reading is not the highest figure.'
+    ? ' The full analysis below says why its reading is lower.'
     : '';
 }
 

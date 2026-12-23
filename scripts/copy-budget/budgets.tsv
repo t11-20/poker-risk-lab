@@ -244,7 +244,7 @@ page/apps/web/src/lib/tips.ts	19	0
 page/apps/web/src/lib/tour.ts	352	0
 page/apps/web/src/lib/turn-warning.ts	8	0
 page/apps/web/src/lib/use-live-table.ts	409	1
-page/apps/web/src/lib/verdict-rule.ts	125	0
+page/apps/web/src/lib/verdict-rule.ts	135	0
 page/packages/ui/src/bet-sizing.ts	10	0
 page/packages/ui/src/card-picker.ts	29	0
 page/packages/ui/src/cards.ts	10	0
@@ -329,7 +329,7 @@ scenario/eq-second-pair-vs-wide-range	415	0
 scenario/eq-set-on-connected-flop-jam	477	0
 scenario/fl-big-blind-option-limped-pot	434	0
 scenario/fl-board-plays-itself-river	332	0
-scenario/fl-combo-draw-already-ahead	403	0
+scenario/fl-combo-draw-already-ahead	404	0
 scenario/fl-flush-draw-counting-outs	336	0
 scenario/fl-gutshot-facing-turn-bet	395	0
 scenario/fl-heads-up-blind-reversal	401	0

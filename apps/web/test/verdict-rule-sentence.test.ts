@@ -50,7 +50,7 @@ function said(id: string) {
 const VERB = '(?:Checking|Calling|Raising)';
 const UNITS = '[\\d,]+\\.\\d units?';
 // The panel shows the reading's figure, so a higher one under it says where to look.
-const POINTER = ' The analysis in full, below, says why its reading is not the highest figure.';
+const POINTER = ' The full analysis below says why its reading is lower.';
 const LOWER_READING = `(?:${POINTER.replaceAll('.', '\\.')})?`;
 const FORMS = {
   ahead: new RegExp(`^${VERB} is worth ${UNITS} more than folding\\.${LOWER_READING}$`, 'u'),
