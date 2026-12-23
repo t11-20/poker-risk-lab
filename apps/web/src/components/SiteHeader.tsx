@@ -14,7 +14,8 @@
  *
  * The units badge is never hidden at any width (a product guardrail) and links to `/record`. It
  * tracks a `UnitsReadout`, so a failed session read shows no figure instead of the starting balance.
- * It re-reads the session after any accepted mutation, so it never disagrees with another screen.
+ * It re-reads the session after any accepted mutation, so it never disagrees with another screen, and
+ * on a later return to the tab, because a browser that never reads it lets the guest cookie run out.
  * The active link carries a heavier weight as well as a fill, for WCAG 1.4.1.
  */
 
@@ -24,6 +25,7 @@ import { usePathname } from 'next/navigation';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { fetchSession, subscribeToAcceptedMutations } from '@/lib/api.ts';
 import { isCurrentDestination, NAV_DESTINATIONS, RECORD_DESTINATION } from '@/lib/nav.ts';
+import { keepSession, type SessionKeeper } from '@/lib/page-return.ts';
 import { MobileNav } from './MobileNav.tsx';
 import { NavigationPending } from './NavigationPending.tsx';
 import { ThemeToggle } from './ThemeToggle.tsx';
@@ -83,6 +85,7 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
   const [units, setUnits] = useState<UnitsReadout>({ state: 'assumed', units: fallbackUnits });
   // Busy from the first render, so the pre-fetch readout never looks settled before the read starts.
   const [reading, setReading] = useState(true);
+  const keeperRef = useRef<SessionKeeper | null>(null);
 
   useEffect(() => {
     const node = sentinelRef.current;
@@ -112,6 +115,7 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
       void read.then((result) => {
         // For the read already in flight at unmount.
         if (!mounted) return;
+        keeper.settled(result.ok);
         if (!result.ok) {
           // The failure is the answer. Keeping the starting balance here stated a figure nobody
           // confirmed for as long as the API was down.
@@ -125,15 +129,23 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
       });
     };
 
+    const keeper = keepSession(() => {
+      if (inFlight === 0) readSession();
+    });
+    keeperRef.current = keeper;
     readSession();
     // Re-read after any accepted mutation instead of trusting the echo.
     const unsubscribe = subscribeToAcceptedMutations(readSession);
     return () => {
       mounted = false;
       unsubscribe();
+      keeper.stop();
+      keeperRef.current = null;
       controller.abort();
     };
   }, [fallbackUnits]);
+
+  useEffect(() => keeperRef.current?.arrivedAt(pathname), [pathname]);
 
   const ctaCurrent = isCurrentDestination(CTA_DESTINATION.href, pathname);
 

@@ -1042,13 +1042,39 @@ describe('the session cookie ends when its row does', () => {
       },
     });
     const { app } = await harness({ store });
-    const session = seedPastHalfway(store);
-    assert.deepEqual(sessionCookies(await readSession(app, session)), []);
-    const next = sessionCookies(await readSession(app, session));
+    const answer = await readSession(app, seedPastHalfway(store));
     assert.deepEqual(
-      next.map(({ value, maxAge }) => [value, maxAge]),
+      sessionCookies(answer).map(({ value, maxAge }) => [value, maxAge]),
       [['', 0]],
     );
+    assert.equal(sessionBody(answer.json()).user, null);
+
+    const { token, cookie } = await csrfPair(app);
+    const write = await app.inject({
+      method: 'POST',
+      url: '/api/v1/me/delete',
+      payload: { confirm: ACCOUNT_DELETE_CONFIRMATION },
+      cookies: { prl_csrf: cookie, prl_session: app.signCookie(seedPastHalfway(store).token) },
+      headers: { 'x-csrf-token': token },
+    });
+    assert.equal(write.statusCode, 401, 'a revoked session acted once more');
+    assert.equal(errorCode(write.json()), 'session_expired');
+    await app.close();
+  });
+
+  it('hands the handler the moved expiry, which is what bounds a WebSocket', async () => {
+    const store = createFakeStore();
+    const app = await wholeApp(store);
+    app.get('/test/expiry', (request) => Promise.resolve({ at: request.session?.expiresAt.getTime() }));
+    const session = seedPastHalfway(store);
+    const before = session.expiresAt.getTime();
+    const answer = await app.inject({
+      method: 'GET',
+      url: '/test/expiry',
+      cookies: { prl_session: app.signCookie(session.token) },
+    });
+    assert.ok(session.expiresAt.getTime() > before, 'the row did not move');
+    assert.deepEqual(answer.json(), { at: session.expiresAt.getTime() });
     await app.close();
   });
 
@@ -1131,6 +1157,7 @@ describe('what a request carrying a session cookie gets back', () => {
       },
     };
     const app = await wholeApp({ ...fake, store: { ...fake.store, sessions } });
+    app.get('/test/unlimited', { config: { rateLimit: false } }, () => Promise.resolve({}));
     const cookies = { prl_session: app.signCookie(fake.seedSession(fake.seedUser().id).token) };
 
     const health = await app.inject({ method: 'GET', url: '/api/v1/health', cookies });
@@ -1141,6 +1168,10 @@ describe('what a request carrying a session cookie gets back', () => {
     const read = await app.inject({ method: 'GET', url: '/api/v1/auth/session', cookies });
     assert.equal(read.statusCode, 500, 'control: a route that needs the session fails without it');
     assert.equal(lookups, 1);
+
+    const unlimited = await app.inject({ method: 'GET', url: '/test/unlimited', cookies });
+    assert.equal(unlimited.statusCode, 500, 'having no rate limit also skipped the session');
+    assert.equal(lookups, 2);
     await app.close();
   });
 

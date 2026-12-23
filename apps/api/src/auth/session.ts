@@ -106,6 +106,11 @@ declare module 'fastify' {
     /** Session persistence. Decorated by `sessionPlugin`. */
     sessionStore: SessionStore;
   }
+
+  interface FastifyContextConfig {
+    /** Skips the session lookup. Only for a route that must answer while the database is down. */
+    sessionless?: true;
+  }
 }
 
 /** The idle window is constant, so `expiresAt` alone locates the refresh point. */
@@ -296,6 +301,12 @@ function logRefusedCookie(request: FastifyRequest, rejection: SessionRejection |
   request.log.warn({ sessionRejection: rejection }, 'session cookie refused: no live session');
 }
 
+/** Without the clear, the browser resends the dead cookie on every request, each costing a lookup. */
+function dropRefusedCookie(request: FastifyRequest, reply: FastifyReply): void {
+  clearSessionCookie(reply, request.server.appConfig);
+  logRefusedCookie(request, request.sessionRejection);
+}
+
 export interface SessionPluginOptions {
   readonly store: SessionStore;
 }
@@ -316,24 +327,27 @@ export const sessionPlugin: FastifyPluginAsync<SessionPluginOptions> = (app, opt
   app.decorate('sessionStore', options.store);
 
   app.addHook('preHandler', async (request, reply) => {
-    // Liveness answers from memory with no rate limit, so a cookie must not make it query the database.
-    if (request.routeOptions.config?.rateLimit === false) return;
+    if (request.routeOptions.config?.sessionless === true) return;
 
     const outcome = await resolveSession(request, options.store);
     request.session = outcome.session;
     request.sessionRejection = outcome.rejection;
 
     if (outcome.clear) {
-      // Otherwise the browser resends the dead cookie on every request, each costing a lookup.
-      clearSessionCookie(reply, request.server.appConfig);
-      logRefusedCookie(request, outcome.rejection);
+      dropRefusedCookie(request, reply);
       return;
     }
 
     const { session, token } = outcome;
     if (session === null || token === null) return;
     const expiresAt = await currentExpiry(request, options.store, session, token);
-    if (expiresAt === null) return;
+    if (expiresAt === null) {
+      // Revoked since the lookup, so the handler must not act for it.
+      request.session = null;
+      request.sessionRejection = 'unknown';
+      dropRefusedCookie(request, reply);
+      return;
+    }
     // The WebSocket upgrade bounds the socket by `request.session.expiresAt`, so it moves with the row.
     request.session = { ...session, expiresAt };
     // On every response, because a server render, an upgrade or an aborted read drops the one that says
