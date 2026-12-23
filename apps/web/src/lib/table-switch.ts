@@ -14,7 +14,7 @@ export type PracticeTableInPlay = {
   readonly stack: number | null;
 } & (
   | { readonly kind: 'botTable' }
-  /** Null where an older API does not name the match, so there is no page to go back to. */
+  /** Null when the match cannot be named, so there is no page to go back to. */
   | { readonly kind: 'legendMatch'; readonly match: LegendMatch | null }
 );
 
@@ -42,8 +42,10 @@ export function practiceTableToRetire(
     const reader = room.members.find((member) => member.userId === userId);
     const lostMatch =
       room.maxSeats === 2 && room.status !== 'playing' && reader?.seat != null && reader.stack <= 0;
-    // Nothing can be dealt there again, so closing it costs the reader nothing.
-    if (lostMatch || botsOutOfUnits(room, userId)) continue;
+    // A won table never deals again, and a lost match's page already calls it over. With nobody seated
+    // the server is still restoring the seats, so their zero stacks say nothing.
+    const seated = room.members.some((member) => member.seat !== null);
+    if (seated && (lostMatch || botsOutOfUnits(room, userId))) continue;
     const stack = reader === undefined || reader.seat === null ? null : reader.stack;
     return room.maxSeats === BOT_TABLE_REQUEST.maxSeats
       ? { roomId: room.id, kind: 'botTable', stack }
@@ -53,8 +55,8 @@ export function practiceTableToRetire(
 }
 
 /**
- * A match an older API does not name has no page to go back to, so its button only closes the warning
- * and must not promise to keep anything.
+ * A match that cannot be named has no page to go back to, so its button only closes the warning and
+ * must not promise to keep anything.
  */
 export function keepLabel(other: PracticeTableInPlay, starting: PracticeTableKind): string {
   if (other.kind === 'botTable') return 'Stay at my bot table';

@@ -284,6 +284,17 @@ describe('a room listed by an API that predates botDifficulty', () => {
     assert.equal(runningLegendMatchOf(old(match('room-old')), READER), null);
   });
 
+  it('is asked about before it is closed, with no match named', async () => {
+    const { opened, calls } = await press([old(match('room-old'))]);
+    assert.deepEqual(opened.kind === 'confirm' ? opened.other : opened.kind, {
+      roomId: 'room-old',
+      kind: 'legendMatch',
+      stack: 1_240,
+      match: null,
+    });
+    assert.deepEqual(calls, ['listRooms']);
+  });
+
   it('NEGATIVE CONTROL: the same room from a current API is the running match', () => {
     assert.deepEqual(runningLegendMatchOf(match('room-new'), READER), PAGE);
   });

@@ -417,7 +417,7 @@ function switchSentence(warning: SwitchWarning): string {
 /**
  * Only the text is the alert. An alert holding controls is an alertdialog, which would take focus,
  * and the rescue in `ConnectionControls` already puts it on the status line. A match still running is
- * gone back to on its own page, which reconnects to it. A finished one has nothing to go back to.
+ * gone back to on its own page, which reconnects to it. One that cannot be named has no page.
  */
 function SwitchTablesNotice({
   live,

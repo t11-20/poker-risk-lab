@@ -133,12 +133,21 @@ describe('the table a press would close', () => {
     const lost = room('room-lost', 2, 1, { readerStack: 0 });
     assert.equal(practiceTableToRetire([lost], READER, null), null, 'a lost match');
     assert.notEqual(practiceTableToRetire([{ ...lost, status: 'playing' }], READER, null), null);
-    // The bot table gives a reader with no units new ones, so it is still theirs to go back to.
+    // The bots still have units, and a reset gives the reader new ones to play on with.
     assert.notEqual(
       practiceTableToRetire([room('room-broke', 6, 5, { readerStack: 0 })], READER, null),
       null,
     );
     assert.equal(practiceTableToRetire([won(LEGEND_MATCH, 'open'), BOT_TABLE], READER, null)?.stack, 904);
+  });
+
+  it('is still a table whose seats are being restored, though every stack reads 0', () => {
+    for (const table of [BOT_TABLE, LEGEND_MATCH]) {
+      const members = table.members.map((entry) => ({ ...entry, seat: null, stack: 0 }));
+      const other = practiceTableToRetire([{ ...table, members }], READER, null);
+      assert.equal(other?.roomId, table.id, table.name);
+      assert.equal(other?.stack, null, table.name);
+    }
   });
 
   it('gives no figure for a reader who stood up, since a live table reports 0 for them', () => {
