@@ -7,7 +7,13 @@
  * `coachInputFor` expands them on the calculator thread that runs the analysis.
  */
 
-import { type Card, contestablePotFor, type PlayerView, type SeatIndex } from '@prl/poker-engine';
+import {
+  type Card,
+  contestablePotFor,
+  type PlayerView,
+  type SeatIndex,
+  type TableConfig,
+} from '@prl/poker-engine';
 import { type CoachAction, type CoachInput, opponentStackAt } from './coach.ts';
 import { topPercentRange } from './hand-ranking.ts';
 import { type ParsedRange, parseRange } from './ranges.ts';
@@ -31,6 +37,11 @@ export const LIVE_COACH_POLICY = {
   samples: 2_000,
   seed: 1,
 } as const satisfies CoachPolicy;
+
+/** A `PlayerView` less its turn clock, which the Coach never reads and an old stored hand may not have. */
+export type CoachView = Omit<PlayerView, 'config'> & {
+  readonly config: Omit<TableConfig, 'actionTimeoutSeconds'>;
+};
 
 /** `CoachInput` for one view's decision, with each opponent's range still described. */
 export interface CoachSpot
@@ -81,7 +92,7 @@ const GENERATED_LABEL = /^seat \d+$|\(seat \d+\)$/iu;
  * since they are still on a plate, and ignores case, since `holdsClause` capitalises.
  */
 function opponentLabels(
-  view: PlayerView,
+  view: CoachView,
   opponents: readonly { readonly seat: SeatIndex }[],
   nameOf: SeatNamer | undefined,
 ): readonly string[] {
@@ -102,11 +113,7 @@ function opponentLabels(
  * analyse an opponent's decision. `legalActions` comes from the view, filled only for the seat to
  * act, so an empty list is a refusal, never "everything is legal".
  */
-export function coachSpotForView(
-  view: PlayerView,
-  policy: CoachPolicy,
-  nameOf?: SeatNamer,
-): CoachSpotReading {
+export function coachSpotForView(view: CoachView, policy: CoachPolicy, nameOf?: SeatNamer): CoachSpotReading {
   const own = view.seats.find((seat) => seat.isSelf);
   const heroCards = own?.holeCards ?? null;
   if (own === undefined || heroCards === null) return refused({ kind: 'not-seated' });

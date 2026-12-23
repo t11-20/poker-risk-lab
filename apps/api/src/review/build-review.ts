@@ -7,12 +7,12 @@
  * The blinds are RECOVERED from the rows, never derived from the button. Under the dead-button rule
  * the small blind may be dead and the button in an empty chair, and deriving them made the pot
  * cross-check refuse every decision in such hands.
- * Only the viewer's own decisions are analysed. Opponents are modelled by `REVIEW_OPPONENT_RANGE`,
- * which the report states as an assumption.
+ * Only the viewer's own decisions are analysed. Each is rebuilt as the view its seat acted on and read
+ * under `LIVE_COACH_POLICY`, so the review says what the live Coach said.
  * Work is bounded by `maxAnalysedDecisions`, a fixed sample count and a wall-clock backstop. Coach
- * reports are 99.9% of the cost (156 ms against 0.2 ms for one hand), so `planAnalysis` decides here
- * and the reports run on a worker thread. `buildHandReview` computes locally for fixtures and tests,
- * and `buildHandReviewOn` is what the API serves.
+ * reports are nearly all of the cost, so `planAnalysis` decides here and the reports run on a worker
+ * thread. `buildHandReview` computes locally for fixtures and tests, and `buildHandReviewOn` is what the
+ * API serves.
  */
 
 import type {
@@ -28,30 +28,32 @@ import type {
 import { showdownWinners } from '@prl/contracts';
 import type {
   Action,
+  BettingState,
   Card,
   DeckCommitment,
   DeckReveal,
-  LegalAction,
   PlayerView,
   RevealedCard,
   SeatIndex,
   SeatStatus,
   SeatView,
-  TableConfig,
 } from '@prl/poker-engine';
 import {
+  amountToCall,
   COMMITMENT_VERSION,
   cardToString,
-  contestablePotFor,
   DECK_SIZE,
+  legalActions,
+  minimumRaiseTo,
   orderFrom,
   PROOF_LENGTH,
   parseCard,
   verifyDeckReveal,
 } from '@prl/poker-engine';
-import type { Street as BettingStreetName, CoachAction, OpponentStack, ParsedRange } from '@prl/poker-math';
-import { buildCoachReport, deriveLegalActions, opponentStackAt, parseRange } from '@prl/poker-math';
+import type { Street as BettingStreetName, CoachSpot, CoachView } from '@prl/poker-math';
+import { buildCoachReport, coachInputFor, coachSpotForView, LIVE_COACH_POLICY } from '@prl/poker-math';
 import { seatLabel } from '../rooms/seat-label.ts';
+import { coachTaskForSpot } from '../workers/coach-task.ts';
 import type { CoachTask } from '../workers/equity-worker.ts';
 
 /**
@@ -120,17 +122,6 @@ export interface HandActionRow {
   /** Null on a person's decision, and on an automatic row archived before migration 0009. */
   readonly automatic_reason: AutomaticReason | null;
 }
-
-/**
- * Written out, not a top percentage, so the learner sees the exact string. A middling, unadjusted range of about a fifth of all hands.
- */
-export const REVIEW_OPPONENT_RANGE = '22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo';
-
-/**
- * At this sample count the printed interval is about one percentage point. More samples would only
- * change the third digit of a number whose second digit is an assumption.
- */
-export const REVIEW_EQUITY_SAMPLES = 10_000;
 
 /** Hero decisions analysed per review. Beyond this the later ones report `analysis: null`. */
 export const MAX_ANALYSED_DECISIONS = 8;
@@ -495,6 +486,8 @@ interface ReplaySeat {
   readonly startingStack: number;
   stack: number;
   committedThisStreet: number;
+  /** The bet level when this seat last acted this street, or null. The engine's `mayRaise` reads it. */
+  lastActedAtBetLevel: number | null;
   folded: boolean;
   readonly dealtIn: boolean;
 }
@@ -503,6 +496,9 @@ interface ReplayState {
   readonly seats: Map<number, ReplaySeat>;
   potInMiddle: number;
   betLevel: number;
+  /** The last COMPLETE bet or raise, as `applyAction` tracks it. A short all-in moves neither. */
+  lastFullRaiseBetLevel: number;
+  lastFullRaiseIncrement: number;
   street: string;
 }
 
@@ -527,8 +523,8 @@ function previousDealt(from: number, maxSeats: number, dealt: readonly number[])
 
 /**
  * The engine opens preflop at `firstToActPreflopFor`, which is invertible, so the first action row
- * names the big blind without reference to a possibly dead button. An ante that puts the opener
- * all-in breaks this, and the pot check in `openReplay` then refuses the hand.
+ * names the big blind without reference to a possibly dead button. An ante can take a whole stack and
+ * so skip that seat. The forced pot then fits neither candidate, and `openReplay` refuses the hand.
  */
 function recoverBigBlindSeat(
   hand: HandRow,
@@ -561,12 +557,21 @@ function openTally(
       startingStack: seat.startingStack,
       stack: seat.startingStack,
       committedThisStreet: 0,
+      lastActedAtBetLevel: null,
       folded: false,
       dealtIn: seat.dealtIn,
     });
   }
 
-  const state: ReplayState = { seats: tally, potInMiddle: 0, betLevel: 0, street: 'preflop' };
+  const state: ReplayState = {
+    seats: tally,
+    potInMiddle: 0,
+    betLevel: 0,
+    // The big blind counts as a complete bet, as in `startHand`.
+    lastFullRaiseBetLevel: config.bigBlind,
+    lastFullRaiseIncrement: config.bigBlind,
+    street: 'preflop',
+  };
   const post = (target: number, amount: number, isLiveBet: boolean): void => {
     const seat = state.seats.get(target);
     if (seat === undefined) return;
@@ -600,8 +605,7 @@ function potTotal(state: ReplayState): number {
  * Opens the replay with the blinds the hand actually had. The first action names the big blind, and
  * the engine's pot before it decides between a live small blind and a dead one, the only two the
  * dead-button rule allows. Both candidates use the same `openTally`.
- * When neither matches, the first is returned anyway, so the pot cross-check refuses every decision
- * with a precise reason. `null` means there is no anchor at all.
+ * `null` when neither matches or there is no anchor, so no replay ever starts from a wrong pot.
  */
 function openReplay(
   hand: HandRow,
@@ -631,7 +635,7 @@ function openReplay(
   const candidates = smallBlindCandidates.map((smallBlindSeat) =>
     openTally(hand, seats, config, dealt, { smallBlindSeat, bigBlindSeat }),
   );
-  return candidates.find((state) => potTotal(state) === postedByForcedBets) ?? candidates[0] ?? null;
+  return candidates.find((state) => potTotal(state) === postedByForcedBets) ?? null;
 }
 
 /** Null unless the blinds explain the first recorded pot exactly. Read before any decision moves the state. */
@@ -648,80 +652,33 @@ function closeStreet(state: ReplayState, nextStreet: string): void {
   for (const seat of state.seats.values()) {
     state.potInMiddle += seat.committedThisStreet;
     seat.committedThisStreet = 0;
+    seat.lastActedAtBetLevel = null;
   }
   state.betLevel = 0;
+  state.lastFullRaiseBetLevel = 0;
+  state.lastFullRaiseIncrement = 0;
   state.street = nextStreet;
-}
-
-/** What one seat faced at the moment it acted. */
-interface Situation {
-  readonly street: BettingStreetName;
-  readonly potBefore: number;
-  /**
-   * The part of `potBefore` this seat could win. Lower when all-in for less than the bet. Grading
-   * against the whole middle scored a correct fold as a large error.
-   */
-  readonly contestablePot: number;
-  readonly toCall: number;
-  /** What this seat had already put out on the street, for a legal raise total. */
-  readonly committedThisStreet: number;
-  readonly heroStack: number;
-  readonly opponentStacks: readonly OpponentStack[];
-  readonly opponentCount: number;
 }
 
 function bettingStreetName(street: string): BettingStreetName | null {
   return BETTING_STREET_NAMES.find((candidate) => candidate === street) ?? null;
 }
 
-function situationBefore(state: ReplayState, action: HandActionRow): Situation | null {
-  const street = bettingStreetName(action.street);
-  const actor = state.seats.get(action.seat);
-  if (street === null || actor === undefined) return null;
-  // A folded or undealt seat cannot win, so the log is not replayable here. Checked before
-  // `contestablePotFor`, which may throw on such a seat.
-  if (replaySeatStatus(actor) !== 'active' && replaySeatStatus(actor) !== 'allIn') return null;
-
-  // A seat has put in its starting stack less what it has left.
-  const table = [...state.seats].map(([seat, entry]) => ({
-    seat,
-    committedTotal: entry.startingStack - entry.stack,
-    committedThisStreet: entry.committedThisStreet,
-    status: replaySeatStatus(entry),
-    stack: entry.stack,
-  }));
-  // All-in opponents still hold cards and can win the pot they paid for.
-  const opponentStacks: OpponentStack[] = [];
-  for (const [seat, entry] of state.seats) {
-    if (seat === action.seat || entry.folded || !entry.dealtIn) continue;
-    opponentStacks.push(opponentStackAt(table, seat));
-  }
-
-  const potBefore = potTotal(state);
-  const toCall = Math.max(0, Math.min(state.betLevel - actor.committedThisStreet, actor.stack));
-  // The engine's `contestablePotFor`, the same layering settlement uses. Only this street's
-  // commitments are passed. A seat to act has matched every earlier street's closing level, so
-  // `potInMiddle` needs no per-seat split.
-  const { contestable } = contestablePotFor({
-    seats: [...state.seats].map(([seat, entry]) => ({
-      seat,
-      committedThisStreet: entry.committedThisStreet,
-      status: replaySeatStatus(entry),
-    })),
-    heroSeat: action.seat,
-    callAmount: toCall,
-    potTotal: potBefore,
-  });
-
+/** The replayed table as the engine's own betting rules read it, with `seat` to act. */
+function bettingStateFor(state: ReplayState, seat: number, bigBlind: number): BettingState {
   return {
-    street,
-    potBefore,
-    contestablePot: contestable,
-    toCall,
-    committedThisStreet: actor.committedThisStreet,
-    heroStack: actor.stack,
-    opponentStacks,
-    opponentCount: opponentStacks.length,
+    config: { bigBlind },
+    toAct: seat,
+    betLevel: state.betLevel,
+    lastFullRaiseBetLevel: state.lastFullRaiseBetLevel,
+    lastFullRaiseIncrement: state.lastFullRaiseIncrement,
+    seats: [...state.seats].map(([index, entry]) => ({
+      seat: index,
+      status: replaySeatStatus(entry),
+      stack: entry.stack,
+      committedThisStreet: entry.committedThisStreet,
+      lastActedAtBetLevel: entry.lastActedAtBetLevel,
+    })),
   };
 }
 
@@ -739,17 +696,24 @@ function sumCommitted(state: ReplayState): number {
 }
 
 /**
- * `amount_paid` and `bet_level_after` are what the engine recorded, so no min-raise rule is
- * re-derived.
+ * `amount_paid` and `bet_level_after` are what the engine recorded. As in `applyAction`, only a raise of
+ * at least the last full increment, or one big blind, counts as complete.
  */
-function applyReplayAction(state: ReplayState, action: HandActionRow): void {
+function applyReplayAction(state: ReplayState, action: HandActionRow, bigBlind: number): void {
   const actor = state.seats.get(action.seat);
+  const betLevel = Math.max(state.betLevel, action.bet_level_after);
+  const increment = betLevel - state.betLevel;
   if (actor !== undefined) {
     actor.stack -= action.amount_paid;
     actor.committedThisStreet += action.amount_paid;
+    actor.lastActedAtBetLevel = betLevel;
     if (action.action_type === 'fold') actor.folded = true;
   }
-  state.betLevel = Math.max(state.betLevel, action.bet_level_after);
+  if (increment >= Math.max(state.lastFullRaiseIncrement, bigBlind)) {
+    state.lastFullRaiseBetLevel = betLevel;
+    state.lastFullRaiseIncrement = increment;
+  }
+  state.betLevel = betLevel;
 }
 
 /** Server-side only. It reaches the log, never the response. */
@@ -758,124 +722,33 @@ export interface SkippedAnalysis {
   readonly reason: string;
 }
 
-/**
- * FNV-1a over hand id and sequence, so a reloaded review reproduces every figure. It only picks the
- * sampled run-outs, never anything about dealing.
- */
-function seedFor(handId: string, sequence: number): number {
-  let hash = 0x811c9dc5;
-  for (const character of `${handId}:${sequence}`) {
-    hash = Math.imul(hash ^ (character.codePointAt(0) ?? 0), 0x01000193) >>> 0;
-  }
-  return (hash ^ sequence) >>> 0;
-}
-
-/** The one assumption the review adds on top of the Coach's own. */
-function reviewRangeAssumption(opponentCount: number): string {
-  const who = opponentCount === 1 ? 'The one opponent' : `Each of the ${opponentCount} opponents`;
+/** The one assumption the review adds. A function, so loading this module never reads the policy. */
+export function reviewAssumption(): string {
   return (
-    `${who} still in the hand is given the same fixed range of hands, "${REVIEW_OPPONENT_RANGE}". ` +
-    'This is an assumption, not a read of what they actually held. The range stays the same all hand, ' +
-    'and their cards stay hidden unless they showed down.'
+    'The review assumes what the live Coach assumed: each opponent holds one of the strongest ' +
+    `${LIVE_COACH_POLICY.range.percent}% of starting hands. That is a guess, not a read of their cards.`
   );
 }
 
 interface AnalysisRequest {
-  readonly handId: string;
   readonly sequence: number;
-  readonly heroCards: readonly Card[];
-  readonly board: readonly Card[];
-  readonly situation: Situation;
-  readonly bigBlind: number;
-  readonly samples: number;
-}
-
-/**
- * Derived from the situation, because a review never holds the `HandState`. An all-in opponent counts
- * as live with a zero stack, so "raise" is withheld against a table of all-in opponents. One function,
- * so the thread's task and the local report get the identical set.
- */
-function legalActionsFor(situation: Situation): readonly CoachAction[] {
-  return deriveLegalActions({
-    toCall: situation.toCall,
-    heroCommittedThisStreet: situation.committedThisStreet,
-    heroStack: situation.heroStack,
-    opponentStacks: situation.opponentStacks,
-  });
-}
-
-/**
- * Opponents go as the notation string, which `equity-worker.ts` expands with the same `parseRange`
- * call. Only the viewer's own cards, the board for that street and the chip counts cross. No deck, no
- * salt, no other seat's cards.
- */
-function coachTaskFor(request: AnalysisRequest): CoachTask {
-  const { situation } = request;
-  return {
-    kind: 'coach',
-    spec: {
-      heroLabel: 'you',
-      heroCards: request.heroCards,
-      board: request.board,
-      opponents: situation.opponentStacks.map((_stack, index) => ({
-        kind: 'notation',
-        label: `opponent ${index + 1}`,
-        notation: REVIEW_OPPONENT_RANGE,
-      })),
-    },
-    street: situation.street,
-    pot: situation.potBefore,
-    contestablePot: situation.contestablePot,
-    toCall: situation.toCall,
-    heroCommittedThisStreet: situation.committedThisStreet,
-    heroStack: situation.heroStack,
-    opponentStacks: situation.opponentStacks,
-    bigBlind: request.bigBlind,
-    legalActions: legalActionsFor(situation),
-    samples: request.samples,
-    seed: seedFor(request.handId, request.sequence),
-  };
+  readonly spot: CoachSpot;
 }
 
 /**
  * Appended, never replaced. Applied outside the analysis so threaded and local reports carry the
  * same list.
  */
-function withReviewAssumption(report: CoachReport, opponentCount: number): CoachReport {
-  return { ...report, assumptions: [...report.assumptions, reviewRangeAssumption(opponentCount)] };
+function withReviewAssumption(report: CoachReport): CoachReport {
+  return { ...report, assumptions: [...report.assumptions, reviewAssumption()] };
 }
 
 /**
- * The reference implementation, used by `buildHandReview`. NOT what `GET /hands/:handId` calls,
- * because one flop analysis measured 133 ms.
+ * The reference implementation, used by `buildHandReview`. NOT what `GET /hands/:handId` calls, because
+ * an analysis blocks the event loop.
  */
 function analyse(request: AnalysisRequest): CoachReport {
-  const { situation } = request;
-  const blockers = [...request.heroCards, ...request.board];
-  const range: ParsedRange = parseRange(REVIEW_OPPONENT_RANGE, blockers);
-  const opponents = situation.opponentStacks.map((_stack, index) => ({
-    label: `opponent ${index + 1}`,
-    range,
-  }));
-
-  const report = buildCoachReport({
-    heroCards: request.heroCards,
-    board: request.board,
-    street: situation.street,
-    opponents,
-    pot: situation.potBefore,
-    contestablePot: situation.contestablePot,
-    toCall: situation.toCall,
-    heroCommittedThisStreet: situation.committedThisStreet,
-    heroStack: situation.heroStack,
-    opponentStacks: situation.opponentStacks,
-    bigBlind: request.bigBlind,
-    legalActions: legalActionsFor(situation),
-    samples: request.samples,
-    seed: seedFor(request.handId, request.sequence),
-  });
-
-  return withReviewAssumption(report, opponents.length);
+  return withReviewAssumption(buildCoachReport(coachInputFor(request.spot)));
 }
 
 export interface BuildHandReviewInput {
@@ -890,6 +763,7 @@ export interface BuildHandReviewInput {
 export interface BuildHandReviewOptions {
   readonly budgetMs?: number;
   readonly maxAnalysedDecisions?: number;
+  /** For tests. Absent, the live Coach's own count. */
   readonly equitySamples?: number;
   /** Clock seam, so a test can prove the budget is respected without waiting for it. */
   readonly now?: () => number;
@@ -913,17 +787,16 @@ interface AnalysisBudget {
 function planAnalysis(
   action: HandActionRow,
   context: {
-    readonly hand: HandRow;
     readonly viewerSeat: number | null;
     readonly heroCards: readonly Card[] | null;
     readonly board: readonly Card[];
-    readonly bigBlind: number;
-    readonly situation: Situation | null;
+    readonly view: CoachView | null;
+    readonly seats: readonly ReviewSeat[];
     readonly persistedPotBefore: number;
     readonly budget: AnalysisBudget;
   },
 ): AnalysisRequest | null {
-  const { budget, situation } = context;
+  const { budget, view } = context;
   // Only the viewer's own seat, even for opponents who showed down. Their decision was made before
   // the cards were public.
   if (context.viewerSeat === null || action.seat !== context.viewerSeat) return null;
@@ -935,33 +808,26 @@ function planAnalysis(
 
   if (context.heroCards === null || context.heroCards.length !== 2)
     return skip('no hole cards for this seat');
-  if (situation === null) return skip('the situation could not be reconstructed');
-  if (situation.opponentCount < 1 || situation.opponentCount > 5) {
-    return skip(`the Coach handles 1 to 5 opponents, this spot had ${situation.opponentCount}`);
-  }
+  if (view === null) return skip('the situation could not be reconstructed');
   // The replay must agree with the engine's `pot_after` chain, or every derived figure is wrong.
-  if (situation.potBefore !== context.persistedPotBefore) {
+  if (view.potTotal !== context.persistedPotBefore) {
     return skip('the replayed pot disagrees with the persisted pot');
   }
-  const expectedBoard = BOARD_LENGTH_BY_STREET[situation.street];
+  const expectedBoard = BOARD_LENGTH_BY_STREET[view.street];
   if (expectedBoard === undefined || context.board.length < expectedBoard) {
-    return skip(
-      `the stored board has ${context.board.length} cards, ${situation.street} needs ${expectedBoard}`,
-    );
+    return skip(`the stored board has ${context.board.length} cards, ${view.street} needs ${expectedBoard}`);
   }
+  // The names the seat plates carry, as the live table passes them.
+  const reading = coachSpotForView(
+    view,
+    { ...LIVE_COACH_POLICY, samples: budget.samples },
+    (seat) => context.seats.find((entry) => entry.seat === seat)?.displayName,
+  );
+  if (reading.kind === 'refused') return skip(`the Coach has no decision here: ${reading.refusal.kind}`);
   if (budget.remaining <= 0) return skip('the per-review analysis cap was reached');
 
   budget.remaining -= 1;
-  return {
-    handId: context.hand.id,
-    sequence: action.sequence,
-    heroCards: context.heroCards,
-    // The board as it stood on that street, never the final one. See `boardForStreet`.
-    board: context.board.slice(0, expectedBoard),
-    situation,
-    bigBlind: context.bigBlind,
-    samples: budget.samples,
-  };
+  return { sequence: action.sequence, spot: reading.spot };
 }
 
 /**
@@ -1012,8 +878,8 @@ async function runAnalysisOn(
   const remainingMs = timeLeft(request, budget);
   if (remainingMs === null) return null;
   try {
-    const report = await analyseOffThread(coachTaskFor(request), remainingMs);
-    return withReviewAssumption(report, request.situation.opponentStacks.length);
+    const report = await analyseOffThread(coachTaskForSpot(request.spot), remainingMs);
+    return withReviewAssumption(report);
   } catch (error) {
     return failed(request, budget, error);
   }
@@ -1040,9 +906,10 @@ async function runPlannedAnalyses(
 
 interface DecisionContext {
   readonly hand: HandRow;
+  readonly seats: readonly ReviewSeat[];
   readonly viewer: ReviewSeat | null;
   readonly board: readonly Card[];
-  readonly bigBlind: number;
+  readonly config: TableConfigFields | null;
   /** Null when the situation could not be reconstructed; the actions are still reported. */
   readonly state: ReplayState | null;
   readonly budget: AnalysisBudget;
@@ -1057,10 +924,9 @@ interface PlannedDecision {
 /**
  * Walks the action log in order, reporting each action and planning the viewer's own. The situation
  * is read BEFORE the action is applied, because a decision is described by what the player faced.
- * The walk costs 0.2 ms against 156 ms for the hand's Coach reports, so only the reports leave.
  */
 function planDecisions(actions: readonly HandActionRow[], context: DecisionContext): PlannedDecision[] {
-  const { state } = context;
+  const { hand, seats, board, config, state } = context;
   const planned: PlannedDecision[] = [];
   let previousPotAfter: number | null = null;
 
@@ -1086,18 +952,20 @@ function planDecisions(actions: readonly HandActionRow[], context: DecisionConte
         analysis: null,
       },
       request: planAnalysis(action, {
-        hand: context.hand,
         viewerSeat: context.viewer === null ? null : context.viewer.seat,
         heroCards: context.viewer === null ? null : context.viewer.visibleCards,
-        board: context.board,
-        bigBlind: context.bigBlind,
-        situation: state === null ? null : situationBefore(state, action),
+        board,
+        view:
+          state === null || config === null
+            ? null
+            : viewAtDecision({ hand, config, seats, state, row: action, board }),
+        seats,
         persistedPotBefore,
         budget: context.budget,
       }),
     });
 
-    if (state !== null) applyReplayAction(state, action);
+    if (state !== null && config !== null) applyReplayAction(state, action, config.bigBlind);
     previousPotAfter = action.pot_after;
   }
 
@@ -1165,7 +1033,7 @@ export async function buildComparisonDecisions(input: {
     now,
     deadline: now() + Math.max(0, input.budgetMs),
     remaining: Math.max(0, input.maxAnalysedDecisions ?? MAX_ANALYSED_DECISIONS),
-    samples: input.equitySamples ?? REVIEW_EQUITY_SAMPLES,
+    samples: input.equitySamples ?? LIVE_COACH_POLICY.samples,
     onSkipped: input.onAnalysisSkipped ?? ((): void => undefined),
   };
 
@@ -1176,19 +1044,18 @@ export async function buildComparisonDecisions(input: {
   for (const row of actions) {
     if (row.street !== state.street) closeStreet(state, row.street);
     const persistedPotBefore = previousPotAfter ?? row.pot_after - row.amount_paid;
-    const situation = situationBefore(state, row);
+    const view = viewAtDecision({ hand, config, seats, state, row, board: parsedBoard.cards });
     const action = actionFromRow(row);
 
-    if (situation === null || action === null) return null;
+    if (view === null || action === null) return null;
 
-    // Planned during the walk, run after. `situationBefore` returns a snapshot, so deferring is safe.
+    // Planned during the walk, run after. The view is a snapshot, so deferring is safe.
     const request = planAnalysis(row, {
-      hand,
       viewerSeat: viewer === null ? null : viewer.seat,
       heroCards: viewer === null ? null : viewer.visibleCards,
       board: parsedBoard.cards,
-      bigBlind: config.bigBlind,
-      situation,
+      view,
+      seats,
       persistedPotBefore,
       budget,
     });
@@ -1198,22 +1065,12 @@ export async function buildComparisonDecisions(input: {
       sequence: row.sequence,
       seat: row.seat,
       action,
-      view: viewAtDecision({
-        hand,
-        config,
-        actionTimeoutSeconds,
-        seats,
-        state,
-        situation,
-        row,
-        action,
-        board: parsedBoard.cards,
-      }),
+      view: { ...view, config: { ...view.config, actionTimeoutSeconds } },
       // Permanently null. See the header of `build-comparison.ts`.
       decision: null,
     });
 
-    applyReplayAction(state, row);
+    applyReplayAction(state, row, config.bigBlind);
     previousPotAfter = row.pot_after;
   }
 
@@ -1256,104 +1113,77 @@ function boardForStreet(board: readonly Card[], street: string): readonly Card[]
 }
 
 /**
- * The view one seat acted on, rebuilt from the replay. Faithful in every field `buildHandComparison`
- * reads. Hole cards are only what `toReviewSeat` and the SQL let through. `pots`, `forcedBets` and
- * `actions` are empty because the rows do not record them, and `result` is null as in a live view.
- * `legalActions` is derived as `analyse` does, then the action actually taken is added. The row
- * proves the engine offered it, and the derivation can miss a raise when an opponent is all-in.
+ * The view one seat acted on, rebuilt from the replay, with its legal actions and minimum raise from the
+ * engine's own rules. Null when the row cannot be a decision this replay reached. Faithful in every field
+ * the Coach and `buildHandComparison` read.
+ * Hole cards are only what `toReviewSeat` and the SQL let through. `pots`, `forcedBets` and `actions` are
+ * empty because nothing reads them here, and `result` is null as in a live view.
  */
 function viewAtDecision(context: {
   readonly hand: HandRow;
   readonly config: TableConfigFields;
-  /** Resolved by the caller, which refuses the whole comparison when the row does not carry one. */
-  readonly actionTimeoutSeconds: number;
   readonly seats: readonly ReviewSeat[];
   readonly state: ReplayState;
-  readonly situation: Situation;
   readonly row: HandActionRow;
-  readonly action: Action;
   readonly board: readonly Card[];
-}): PlayerView {
-  const { config, situation, row, state } = context;
-
-  const derived = new Set<string>(
-    deriveLegalActions({
-      toCall: situation.toCall,
-      heroCommittedThisStreet: situation.committedThisStreet,
-      heroStack: situation.heroStack,
-      opponentStacks: situation.opponentStacks,
-    }),
-  );
-  derived.add(context.action.type);
-  const maxTo = situation.committedThisStreet + situation.heroStack;
-  const legalActions: LegalAction[] = [...derived].map((type) => {
-    if (type === 'bet' || type === 'raise') {
-      const minimum = Math.min(maxTo, state.betLevel + Math.max(config.bigBlind, state.betLevel));
-      return { type: type as Action['type'], minTo: minimum, maxTo, allInAtMax: true };
-    }
-    if (type === 'call') return { type: 'call', minTo: state.betLevel, costAtMin: situation.toCall };
-    return { type: type as Action['type'] };
-  });
+}): CoachView | null {
+  const { config, hand, row, state } = context;
+  const street = bettingStreetName(row.street);
+  const betting = bettingStateFor(state, row.seat, config.bigBlind);
+  const actor = betting.seats.find((seat) => seat.seat === row.seat);
+  if (street === null || actor?.status !== 'active') return null;
 
   return {
-    handId: context.hand.id,
-    roomId: context.hand.room_id,
-    handNumber: context.hand.hand_number,
+    handId: hand.id,
+    roomId: hand.room_id,
+    handNumber: hand.hand_number,
     config: {
       smallBlind: config.smallBlind,
       bigBlind: config.bigBlind,
       ante: config.ante,
       maxSeats: config.maxSeats,
-      actionTimeoutSeconds: context.actionTimeoutSeconds,
-    } satisfies TableConfig,
-    street: situation.street,
-    board: boardForStreet(context.board, situation.street),
-    buttonSeat: context.hand.button_seat as SeatIndex,
-    seats: context.seats.map((seat) => seatViewAt(seat, state, context.hand.button_seat, row.seat)),
+    },
+    street,
+    board: boardForStreet(context.board, street),
+    buttonSeat: hand.button_seat as SeatIndex,
+    seats: context.seats.map((seat) => seatViewAt(seat, state, hand.button_seat, row.seat)),
     toAct: row.seat as SeatIndex,
     betLevel: state.betLevel,
-    minimumRaiseTo: Math.min(maxTo, state.betLevel + Math.max(config.bigBlind, state.betLevel)),
-    potTotal: situation.potBefore,
+    minimumRaiseTo: minimumRaiseTo(betting),
+    potTotal: potTotal(state),
     pots: [],
     forcedBets: [],
     actions: [],
     actionSequence: row.sequence,
-    legalActions,
-    amountToCall: situation.toCall,
-    commitmentRoot: context.hand.commitment_root,
-    commitmentContext: context.hand.commitment_context,
+    legalActions: legalActions(betting, row.seat),
+    amountToCall: amountToCall(betting, actor),
+    commitmentRoot: hand.commitment_root,
+    commitmentContext: hand.commitment_context,
     result: null,
     viewerSeat: row.seat as SeatIndex,
     // The hand's own recorded provenance, never a default. See the column's note on `HandRow`.
-    randomSourceKind: context.hand.random_source_kind,
+    randomSourceKind: hand.random_source_kind,
     // `isSelf` is relative to the ACTING seat, which `validateRecorded` checks against `viewerSeat`.
-  } satisfies PlayerView;
+  };
 }
 
 function seatViewAt(seat: ReviewSeat, state: ReplayState, buttonSeat: number, actingSeat: number): SeatView {
   const tallied = state.seats.get(seat.seat);
-  const cards = seat.visibleCards;
+  // Other seats' cards were shown only at the end, so no earlier decision may carry them.
+  const cards = seat.seat === actingSeat ? seat.visibleCards : null;
   return {
     seat: seat.seat as SeatIndex,
     playerId: seat.userId ?? `seat-${seat.seat}`,
     stack: tallied?.stack ?? seat.startingStack,
     committedThisStreet: tallied?.committedThisStreet ?? 0,
-    // The replay tracks only the street, so that is the value actually known.
-    committedTotal: tallied?.committedThisStreet ?? 0,
-    status: seatStatusFor(seat, tallied),
+    committedTotal: tallied === undefined ? 0 : tallied.startingStack - tallied.stack,
+    status: tallied === undefined ? 'sittingOut' : replaySeatStatus(tallied),
     position: null,
     holeCards: cards !== null && cards.length === 2 ? ([cards[0], cards[1]] as [Card, Card]) : null,
     isSelf: seat.seat === actingSeat,
     isButton: seat.seat === buttonSeat,
     isToAct: seat.seat === actingSeat,
   };
-}
-
-function seatStatusFor(seat: ReviewSeat, tallied: ReplaySeat | undefined): SeatStatus {
-  if (!seat.dealtIn) return 'sittingOut';
-  if (tallied?.folded === true) return 'folded';
-  if (tallied !== undefined && tallied.stack === 0) return 'allIn';
-  return 'active';
 }
 
 /**
@@ -1374,7 +1204,7 @@ function planHandReview(input: BuildHandReviewInput, options: BuildHandReviewOpt
     now,
     deadline: now() + Math.max(0, options.budgetMs ?? DEFAULT_ANALYSIS_BUDGET_MS),
     remaining: Math.max(0, options.maxAnalysedDecisions ?? MAX_ANALYSED_DECISIONS),
-    samples: options.equitySamples ?? REVIEW_EQUITY_SAMPLES,
+    samples: options.equitySamples ?? LIVE_COACH_POLICY.samples,
     onSkipped: options.onAnalysisSkipped ?? ((): void => undefined),
   };
 
@@ -1391,9 +1221,10 @@ function planHandReview(input: BuildHandReviewInput, options: BuildHandReviewOpt
 
   const planned = planDecisions(actions, {
     hand,
+    seats,
     viewer,
     board: board === null ? [] : board.cards,
-    bigBlind: config === null ? 0 : config.bigBlind,
+    config,
     state: opened,
     budget,
   });
