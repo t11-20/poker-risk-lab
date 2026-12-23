@@ -156,7 +156,7 @@ describe('the units badge shows no figure when it has not been told one', () => 
   });
 
   it('re-reads the session when a mutation is accepted, instead of trusting the mutation', () => {
-    assert.match(code, /subscribeToAcceptedMutations\(readSession\)/u);
+    assert.match(code, /subscribeToAcceptedMutations\(\(\) => readSession\(false\)\)/u);
     // One authority for the figure, so two places on one screen cannot disagree.
     assert.doesNotMatch(code, /ResetUnitsResponse/u);
   });

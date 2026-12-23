@@ -151,11 +151,11 @@ function shownUnits(node: ReactNode): number | null {
 }
 
 describe('the header', () => {
-  async function openHeader(t: TestContext) {
+  async function openHeader(t: TestContext, up = true) {
     t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
     const fake = fakePage();
     stubBrowserGlobal(t, 'window', fake.page);
-    const api = { reads: 0, up: true };
+    const api = { reads: 0, up };
     t.mock.method(globalThis, 'fetch', () => {
       api.reads += 1;
       const user = { id: 'usr_reader', displayName: 'Guest', kind: 'guest', units: 4_321 };
@@ -171,7 +171,7 @@ describe('the header', () => {
       return tree;
     };
     await show('/');
-    assert.equal(shownUnits(await show('/')), 4_321);
+    assert.equal(shownUnits(await show('/')), up ? 4_321 : null);
     assert.equal(api.reads, 1);
     return {
       api,
@@ -205,6 +205,11 @@ describe('the header', () => {
     api.up = true;
     await show('/lab');
     assert.equal(api.reads, 3);
+  });
+
+  it('gives no figure when the first read fails', async (t) => {
+    const { api } = await openHeader(t, false);
+    assert.equal(api.up, false);
   });
 
   it('gives no figure when the read after a mutation fails', async (t) => {
