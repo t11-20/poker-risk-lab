@@ -226,11 +226,13 @@ export async function buildApp(overrides: BuildAppOptions = {}): Promise<Fastify
   registerErrorHandlers(app, { notFoundPreHandler: app.rateLimit() });
 
   /**
-   * Liveness answers from memory and is exempt from the rate limit. It must never read
-   * `app.appDatabase`, because a frozen database should drain the process, not restart it.
+   * Liveness answers from memory, exempt from the rate limit and the session lookup. It must never
+   * read `app.appDatabase`, because a frozen database should drain the process, not restart it.
    * Keep `RATE_LIMIT_MAX` above the `/ready` probe rate.
    */
-  app.get('/api/v1/health', { config: { rateLimit: false } }, async () => healthResponse());
+  app.get('/api/v1/health', { config: { rateLimit: false, sessionless: true } }, async () =>
+    healthResponse(),
+  );
 
   app.get('/api/v1/ready', async (_request, reply) => {
     // Under pool exhaustion `select 1` waits, so the duration is the saturation signal. It is

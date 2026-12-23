@@ -146,7 +146,7 @@ page/apps/web/src/app/play/EnrolmentRefusal.tsx	42	0
 page/apps/web/src/app/play/LiveTable.tsx	550	0
 page/apps/web/src/app/play/page.tsx	321	0
 page/apps/web/src/app/record/DeleteAccount.tsx	464	6
-page/apps/web/src/app/record/GuestRecordReach.tsx	36	0
+page/apps/web/src/app/record/GuestRecordReach.tsx	51	0
 page/apps/web/src/app/record/page.tsx	285	1
 page/apps/web/src/app/record/WorthAnotherLook.tsx	44	0
 page/apps/web/src/app/review/[handId]/error.tsx	40	0

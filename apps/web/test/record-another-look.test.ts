@@ -242,7 +242,8 @@ describe('coming back to the page', () => {
     assert.equal(firstShowing('two'), true);
     assert.equal(firstShowing('one'), false);
     const source = readFileSync(new URL('../src/app/record/FreshOnReturn.tsx', import.meta.url), 'utf8');
-    assert.match(source, /if \(!firstShowing\(renderId\)\) router\.refresh\(\);/u);
+    assert.match(source, /if \(firstShowing\(renderId\)\) return;/u);
+    assert.match(source, /return whenOnline\(\(\) => router\.refresh\(\)\);/u);
     const page = readFileSync(new URL('../src/app/record/page.tsx', import.meta.url), 'utf8');
     assert.match(page, /<FreshOnReturn renderId=\{crypto\.randomUUID\(\)\} \/>/u);
   });
@@ -260,12 +261,19 @@ function days(source: string, name: string): number {
 describe('how long a guest record can be reached', () => {
   const longest = days(api('auth/session.ts'), 'SESSION_ABSOLUTE_TTL_SECONDS');
   const shortest = days(api('repositories/sessions.ts'), 'SESSION_TTL_SECONDS');
+  const refreshAfter = Number(
+    /\bconst SESSION_REFRESH_AFTER = ([0-9.]+);/u.exec(api('auth/session.ts'))?.[1],
+  );
+  // A visit just before the refresh point moves nothing, so only what is left of the window is a safe gap.
+  const safeGap = shortest * (1 - refreshAfter);
+  const gap = safeGap === 7 ? 'a week' : `${safeGap} days`;
   const line =
-    `A guest record is tied to this browser. It can end ${shortest} days after it starts, and it always ` +
-    `ends by day ${longest}. Clearing this site’s cookies ends it at once. How long things are kept`;
+    'A guest record is tied to this browser. Come back every few days and it lasts up to ' +
+    `${longest} days from when it starts. A gap over ${gap} can end it, and ${shortest} days away ` +
+    'always does. Clearing this site’s cookies ends it at once. How long things are kept';
 
   it('is the first thing under "Your data", in every state, with the code’s own figures', async () => {
-    assert.ok(longest > shortest && shortest > 0);
+    assert.ok(longest > shortest && shortest > safeGap && safeGap > 0);
     for (const answer of [json(200, progressOf({})), signedOut(), outage()]) {
       const html = await renderRecord(answer);
       const data = html.slice(html.indexOf('>Your data</h2>') + 1);

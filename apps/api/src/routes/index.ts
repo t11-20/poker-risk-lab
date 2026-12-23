@@ -4,7 +4,6 @@
  * `sessionPlugin` is registered on the root because `decorateRequest` is scoped per instance. Inside
  * `routes/auth.ts` alone, every other module would see no `request.session`. The registrations in
  * auth, rooms and `ws/hub.ts` are no-ops once this one runs.
- * `/health` and `/ready` are added in `buildApp` before this, so they skip session resolution.
  * The registry is built here because its first `roomRegistry()` call fixes its dependencies, and
  * the bare default archives nothing.
  * ORDERING: run after `configureDatabase` and before anything else calls `roomRegistry()`.

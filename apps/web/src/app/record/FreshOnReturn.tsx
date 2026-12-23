@@ -8,11 +8,14 @@
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { firstShowing } from '@/lib/first-showing.ts';
+import { whenOnline } from '@/lib/page-return.ts';
 
 export function FreshOnReturn({ renderId }: { readonly renderId: string }): null {
   const router = useRouter();
   useEffect(() => {
-    if (!firstShowing(renderId)) router.refresh();
+    if (firstShowing(renderId)) return;
+    // Offline, a refresh becomes a full page load and fails, where the stored copy can still be read.
+    return whenOnline(() => router.refresh());
   }, [renderId, router]);
   return null;
 }
