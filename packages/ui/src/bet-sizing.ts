@@ -133,6 +133,23 @@ export function offeredPresets(context: SizingContext): readonly SizingPreset[] 
   );
 }
 
+/** Which size buttons give an amount in this range, in words, or null where none does. */
+export function sizeButtonsLine(
+  range: { readonly min: number; readonly max: number },
+  context: SizingContext,
+): string | null {
+  const names = offeredPresets(context)
+    .filter((preset) => {
+      const to = presetTotal(preset, context);
+      return to >= range.min && to <= range.max;
+    })
+    .map((preset) => preset.label);
+  if (names.length === 0) return null;
+  // Buttons never share an amount, so one figure has one button. "Range" is poker's word for hands.
+  if (range.min === range.max) return `The ${names.join('')} button sets this size.`;
+  return `Size ${names.length === 1 ? 'button that fits' : 'buttons that fit'}: ${names.join(', ')}.`;
+}
+
 /**
  * What an untouched sizer sends: half the pot where that is a legal size, else the minimum. A short
  * stack whose half pot is its whole stack or more starts at the minimum, so all in is never the default.

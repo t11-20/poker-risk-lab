@@ -10,6 +10,7 @@ const { TableStage } = await importWithClientHooks<{
   TableStage: (props: TableStageProps) => ReactElement;
 }>('../src/components/TableStage.tsx', '../../../packages/ui/src/focus-rescue.ts');
 const { FLOP_DECISION_REPORT, FLOP_DECISION_VIEW } = await import('../src/fixtures/table.ts');
+const { GLOSSARY_PATH } = await import('../src/lib/learn-data.ts');
 const failed = {
   status: 'ready',
   view: FLOP_DECISION_VIEW,
@@ -35,6 +36,43 @@ it('starts the play Coach jump links with Reading', () => {
     links.map((link) => link.inner),
     ['Reading', 'Equity', 'Price', 'Depth', 'Details'],
   );
+});
+
+it('names the size button for the Coach’s amount from the bar’s own buttons, and none without a bar', () => {
+  const sizeOf = (button: string) => Number(/— ([\d,]+) units/u.exec(button)?.[1]?.replace(',', ''));
+  const page = (view: NonNullable<TableStageProps['view']>, to: number) => {
+    const suggestion = { ...FLOP_DECISION_REPORT.suggestion, sizeRange: { min: to, max: to } };
+    const report = { ...FLOP_DECISION_REPORT, suggestion };
+    return markup(createElement(TableStage, { status: 'ready', view, report }));
+  };
+  const buttons = findAll(markupTree(page(FLOP_DECISION_VIEW, 1)), (element) =>
+    hasClass(element, 'prl-preset'),
+  ).map(({ inner }) => ({ to: sizeOf(inner), inner }));
+  assert.ok(buttons.length >= 4, `${buttons.length} size buttons`);
+  for (const { to, inner } of buttons) {
+    const name = /The ([^<]*) button sets this size\./u.exec(page(FLOP_DECISION_VIEW, to))?.[1];
+    assert.ok(name !== undefined && inner.includes(`</span>${name}<span`), `${to}: ${name} for ${inner}`);
+    assert.doesNotMatch(page(FLOP_DECISION_VIEW, to + 1), /button sets this size/u, `${to + 1}`);
+    assert.doesNotMatch(
+      page({ ...FLOP_DECISION_VIEW, legalActions: [] }, to),
+      /button sets this size/u,
+      'not your turn',
+    );
+  }
+});
+
+it('links the glossary beside the hand chart, in a new tab that the link’s own words announce', () => {
+  const table = markupTree(markup(createElement(TableStage, failed)));
+  const [band] = findAll(table, (element) => hasClass(element, 'prl-action-bar__note'));
+  assert.ok(band);
+  assert.match(band.inner, /What beats what/u);
+  const links = findAll(band, (element) => element.tag === 'a');
+  assert.equal(links.length, 1);
+  const [link] = links;
+  assert.equal(link?.attributes.get('href'), GLOSSARY_PATH);
+  assert.equal(link?.attributes.get('target'), '_blank', 'the same tab would leave the hand');
+  assert.equal(link?.attributes.get('aria-label'), undefined, 'the name is the text everybody reads');
+  assert.equal(link?.inner, 'Glossary (opens in a new tab)');
 });
 
 interface ElementProps {

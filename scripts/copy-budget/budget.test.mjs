@@ -311,7 +311,7 @@ describe('copy budgets', () => {
     const count = (prefix) => units.filter((unit) => unit.id.startsWith(prefix)).length;
     assert.ok(count('lesson/') >= 17, `lessons ${count('lesson/')}`);
     assert.ok(count('quiz/') >= 17, `quizzes ${count('quiz/')}`);
-    assert.ok(count('glossary/') >= 102, `glossary ${count('glossary/')}`);
+    assert.ok(count('glossary/') >= 103, `glossary ${count('glossary/')}`);
     assert.ok(count('scenario/') >= 36, `scenarios ${count('scenario/')}`);
     assert.ok(count('scenario-bundled/') >= 6, `bundled ${count('scenario-bundled/')}`);
     assert.ok(count('profile/') >= 12, `profiles ${count('profile/')}`);

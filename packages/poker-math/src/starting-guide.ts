@@ -6,9 +6,10 @@
 import type { CoachSuggestion } from '@prl/contracts';
 import type { Card } from '@prl/poker-engine';
 import type { CoachInput, OpponentStack } from './coach.ts';
-import { strengthOf } from './hand-ranking.ts';
+import { strengthOf, strengthTable } from './hand-ranking.ts';
 import { LIVE_COACH_POLICY } from './live-policy.ts';
 import { classOfCombo } from './ranges.ts';
+import type { HandClassStrength } from './strength-table.ts';
 
 /** What a player who put in a normal raise is taken to hold, as the live Coach assumes. */
 const NORMAL_RAISER_PERCENT = LIVE_COACH_POLICY.range.percent;
@@ -30,6 +31,8 @@ export interface StartingGuide {
   readonly plays: boolean;
   /** The share of starting hands at least as strong as hero's, in percent. */
   readonly handPercent: number;
+  /** The share of starting hands stronger than hero's, in percent. A hand that only ties is not one. */
+  readonly strongerPercent: number;
   /** The share of starting hands the guide plays here, in percent. */
   readonly playedPercent: number;
   /** The chance that no opponent is stronger, 0..1, on the guide's own assumptions. */
@@ -72,14 +75,24 @@ export function guidePlaysPercent(
   return Math.max(PLAYS_AT_LEAST_PERCENT, low);
 }
 
-/** The share of starting hands at least as strong as this one, in percent. */
-export function startingHandPercent(heroCards: readonly Card[]): number {
+function measuredStrength(heroCards: readonly Card[]): HandClassStrength {
   const [first, second] = heroCards;
   if (first === undefined || second === undefined) throw new Error('a starting hand is two cards');
   const { label } = classOfCombo([first, second]);
   const entry = strengthOf(label);
   if (entry === null) throw new Error(`no measured strength for ${label}`);
-  return entry.cumulativePercent;
+  return entry;
+}
+
+/** The share of starting hands at least as strong as this one, in percent. */
+export function startingHandPercent(heroCards: readonly Card[]): number {
+  return measuredStrength(heroCards).cumulativePercent;
+}
+
+function strongerHandsPercent(heroCards: readonly Card[]): number {
+  const own = measuredStrength(heroCards).equityVsRandom;
+  const stronger = strengthTable().entries.filter((entry) => entry.equityVsRandom > own);
+  return stronger.at(-1)?.cumulativePercent ?? 0;
 }
 
 /**
@@ -113,7 +126,17 @@ export function startingGuideFor(input: CoachInput): StartingGuide | null {
   const playedPercent = callsOnPrice ? Math.max(strongest, Number(raiserPercent.toFixed(0))) : strongest;
   const plays = handPercent <= playedPercent;
   const chance = chanceStrongest(handPercent, strong, others, raiserPercent);
-  return { plays, handPercent, playedPercent, chance, strong, raiserPercent, others, callsOnPrice };
+  return {
+    plays,
+    handPercent,
+    strongerPercent: strongerHandsPercent(input.heroCards),
+    playedPercent,
+    chance,
+    strong,
+    raiserPercent,
+    others,
+    callsOnPrice,
+  };
 }
 
 /** Whole percents, or the fewest decimals that tell the two apart, so a fold never shows equal figures. */
@@ -135,10 +158,16 @@ function playersWord(count: number, word = 'player'): string {
 /** Says what the guide reads, from which hands, against whom. */
 function plainLine(guide: StartingGuide, action: CoachSuggestion['action']): string {
   const [hand, played] = shownPercents(guide);
-  const opening = `Starting guide: ${action}. Your hand is in the top ${hand}%`;
+  const stronger = guide.strongerPercent.toFixed(0);
+  // "Top 87%" sounds good to a new player. The guide plays at most half of all hands, so this is a fold.
+  const place =
+    Number(stronger) > 50
+      ? `About ${stronger}% of starting hands are stronger`
+      : `Your hand is in the top ${hand}%${guide.strong === 0 ? ' of starting hands' : ''}`;
+  const opening = `Starting guide: ${action}. ${place}`;
   if (guide.strong === 0) {
     return (
-      `${opening} of starting hands. With ${playersWord(guide.others, 'other player')} still in, the guide plays the ` +
+      `${opening}. With ${playersWord(guide.others, 'other player')} still in, the guide plays the ` +
       `top ${played}%.`
     );
   }

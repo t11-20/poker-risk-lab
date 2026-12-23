@@ -20,6 +20,20 @@ const hosts = {
 const panels = (html: string): string[] => html.match(/<div class="prl-coach(?=[" ])[^>]*>/gu) ?? [];
 const isOptedIn = (panel: string): boolean => panel.includes('data-unnest-on-phone="true"');
 
+it('names size buttons only at the table, the one Coach host with an action bar', async () => {
+  const sized: Record<string, boolean> = {};
+  for (const path of Object.keys(hosts)) {
+    const tree = await parseTsx(readFileSync(new URL(path, src), 'utf8'), path);
+    const panel = nodesIn(tree, (node) => node.type === 'JSXElement' && elementName(node) === 'CoachPanel');
+    assert.equal(panel.length, 1, path);
+    sized[path] = panel.some((element) => attribute(element, 'sizing') !== null);
+  }
+  assert.deepEqual(
+    Object.keys(sized).filter((path) => sized[path]),
+    ['components/TableStage.tsx'],
+  );
+});
+
 describe('which Coach hosts opt in to unnesting on a phone', () => {
   it('checks the JSX of every host, including the editor and scenario branches that mount after hydration', async () => {
     const actual: Record<string, boolean[]> = {};

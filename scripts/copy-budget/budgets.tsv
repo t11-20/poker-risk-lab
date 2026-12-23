@@ -20,8 +20,9 @@ glossary/bluff	43	0
 glossary/board	43	0
 glossary/board-texture	40	0
 glossary/break-even-equity	52	0
-glossary/button	35	0
+glossary/button	39	0
 glossary/call	33	0
+glossary/calling-station	39	0
 glossary/capped-range	45	0
 glossary/check	44	0
 glossary/check-raise	31	0
@@ -187,7 +188,7 @@ page/apps/web/src/components/SiteHeader.tsx	33	0
 page/apps/web/src/components/SpotEditor.tsx	435	1
 page/apps/web/src/components/SpotList.tsx	70	0
 page/apps/web/src/components/TableOverNotice.tsx	57	0
-page/apps/web/src/components/TableStage.tsx	206	0
+page/apps/web/src/components/TableStage.tsx	212	0
 page/apps/web/src/components/ThemeToggle.tsx	2	0
 page/apps/web/src/components/TourButton.tsx	3	0
 page/apps/web/src/components/TraitBars.tsx	33	0
@@ -250,7 +251,7 @@ page/apps/web/src/lib/turn-warning.ts	8	0
 page/apps/web/src/lib/use-live-table.ts	408	1
 page/apps/web/src/lib/verdict-rule.ts	135	0
 page/apps/web/src/lib/worth-a-look.ts	13	0
-page/packages/ui/src/bet-sizing.ts	10	0
+page/packages/ui/src/bet-sizing.ts	22	0
 page/packages/ui/src/card-picker.ts	29	0
 page/packages/ui/src/cards.ts	10	0
 page/packages/ui/src/components/ActionBar.tsx	186	0

@@ -30,6 +30,8 @@ import {
   type NetBySeat,
   type PlayerView,
   PokerTable,
+  resolveSizedAction,
+  type SizingContext,
   type StyleWithVars,
   streetSummary,
   type TableAction,
@@ -565,6 +567,22 @@ function ShowdownGlance({
   );
 }
 
+function committedByReader(view: PlayerView): number {
+  return view.seats.find((seat) => seat.isSelf)?.committedThisStreet ?? 0;
+}
+
+/** What the action bar sizes from, for the Coach to name its buttons. Undefined where it offers no size. */
+function barSizing(view: PlayerView | null): SizingContext | undefined {
+  const sized = view === null ? null : resolveSizedAction(view.legalActions);
+  if (view === null || sized === null) return undefined;
+  return {
+    bounds: sized.bounds,
+    pot: view.potTotal,
+    toCall: view.amountToCall,
+    committedThisStreet: committedByReader(view),
+  };
+}
+
 interface DecisionControlsProps {
   readonly status: TableStageStatus;
   readonly view: PlayerView | null;
@@ -625,7 +643,7 @@ function DecisionControls({
         onAct={onAct}
         pot={view.potTotal}
         toCall={view.amountToCall}
-        committedThisStreet={view.seats.find((seat) => seat.isSelf)?.committedThisStreet ?? 0}
+        committedThisStreet={committedByReader(view)}
         disabled={pending}
         focusFirstTurn={isLive}
         notice={warning === null ? null : <p className="prl-play__clock-warning">{warning}</p>}
@@ -635,7 +653,15 @@ function DecisionControls({
             {handGlanceFor(view, turn, seatNames)}
           </>
         }
-        help={<HandRankings current={held?.category ?? null} />}
+        help={
+          <>
+            <HandRankings current={held?.category ?? null} />
+            {/* The same tab would leave the hand, and the clock runs on. */}
+            <a className="prl-play__glossary" href="/learn/glossary" target="_blank" rel="noopener">
+              Glossary (opens in a new tab)
+            </a>
+          </>
+        }
         idleText={
           status === 'complete'
             ? (tableStory(view, seatNames) ?? 'Hand over.')
@@ -816,6 +842,7 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
 /** The Coach: a rail from 900px, a panel from 600px, a bottom sheet below. `styles/play.css` decides. */
 interface CoachSheetProps {
   readonly report: CoachReport | null;
+  readonly sizing: SizingContext | undefined;
   readonly status: TableStageStatus;
   readonly coachUnavailableReason: string | undefined;
   readonly onRetryCoach: (() => void) | undefined;
@@ -824,6 +851,7 @@ interface CoachSheetProps {
 
 function CoachSheet({
   report,
+  sizing,
   status,
   coachUnavailableReason,
   onRetryCoach,
@@ -988,7 +1016,7 @@ function CoachSheet({
         {body === 'hand-over' ? (
           <CoachHandOver reviewHref={reviewHref} />
         ) : body === 'report' && report !== null ? (
-          <CoachPanel report={report} />
+          <CoachPanel report={report} sizing={sizing} />
         ) : body === 'skeleton' ? (
           <CoachSkeleton />
         ) : (
@@ -1094,6 +1122,7 @@ export function TableStage(props: TableStageProps): ReactElement {
 
       <CoachSheet
         report={report}
+        sizing={barSizing(view)}
         status={status}
         coachUnavailableReason={props.coachUnavailableReason}
         onRetryCoach={props.onRetryCoach}

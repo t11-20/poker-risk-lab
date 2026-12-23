@@ -75,9 +75,9 @@ describe('/define', () => {
     assert.ok(aliases >= 4, `only ${aliases} alias(es) read; a sweep of nothing is not a pass`);
   });
 
-  test('every one of the 102 terms is reachable by its own name, and by a button', () => {
+  test('every one of the 103 terms is reachable by its own name, and by a button', () => {
     const all = entries();
-    assert.equal(all.length, 102, 'the shipped glossary has 102 entries');
+    assert.equal(all.length, 103, 'the shipped glossary has 103 entries');
     for (const entry of all) {
       const found = lookup(entry.term);
       assert.ok(found.kind === 'found' && found.entry.id === entry.id, `"${entry.term}" finds ${entry.id}`);
