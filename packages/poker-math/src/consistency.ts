@@ -17,7 +17,7 @@ export class ConsistencyError extends Error {
  */
 export const CONSISTENCY_MARGIN_BIG_BLINDS = 0.25;
 
-/** The margin in chips. The big blind is floored at one chip, so a `bigBlind` of 0 cannot reduce it to nothing. */
+/** The margin in chips. The blind is floored at one chip, so a `bigBlind` of 0 cannot erase the margin. */
 export function consistencyMarginUnits(bigBlind: number): number {
   if (!Number.isFinite(bigBlind)) throw new ConsistencyError('bigBlind must be a finite number');
   return CONSISTENCY_MARGIN_BIG_BLINDS * Math.max(1, bigBlind);
@@ -117,7 +117,7 @@ export function isDefensible(report: CoachReport, candidate: ActionCandidate, ma
   return candidate.ev >= -marginUnits;
 }
 
-/** How far a priced action is behind what it is judged against: the best measured row for a fold, else folding. */
+/** Chips behind the benchmark, which is the best measured row for a fold and folding for the rest. */
 function behindUnits(report: CoachReport, candidate: ActionCandidate): number {
   return candidate.action === 'fold' ? (bestMeasuredCandidate(report)?.ev ?? 0) : -candidate.ev;
 }
@@ -148,9 +148,9 @@ export type ConsistencyPricing = 'priced' | 'action-not-priced' | 'sizing-not-pr
 /** The verdict, and every figure it rests on. Both callers render from these; neither recomputes. */
 export interface ConsistencyVerdict {
   readonly consistent: boolean;
-  /** Behind its benchmark, but inside the margin. `consistent` stays true, so stored verdicts keep their meaning. */
+  /** Behind its benchmark but inside the margin. `consistent` stays true, as the stored column expects. */
   readonly close: boolean;
-  /** Whether the analysis priced this exact decision, and if not, in which of the two ways. */
+  /** Whether the verdict judged this exact decision, and if not, why. */
   readonly pricing: ConsistencyPricing;
   /** The row the chosen action was judged on. Null when it was not priced, or was set aside. */
   readonly chosen: ActionCandidate | null;

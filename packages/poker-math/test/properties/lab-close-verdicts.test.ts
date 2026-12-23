@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { buildCoachReport } from '../../src/coach.ts';
-import { judgeConsistency } from '../../src/consistency.ts';
+import { isDefensible, judgeConsistency } from '../../src/consistency.ts';
 import { bundledScenarios } from './coach-grade-oracle.ts';
 import { scenarioInput } from './scenario-input.ts';
 
@@ -34,7 +34,8 @@ const scenarios = bundledScenarios().map((scenario) => {
       ? scenario.toCall > 0
       : row.action === 'call' || row.action === 'check' || row.to === smallest,
   );
-  return { id: scenario.id, scenario, rows, buttons };
+  const judged = { ...report, candidates: rows.map(({ row }) => row) };
+  return { id: scenario.id, scenario, judged, rows, buttons };
 });
 
 it('reads every bundled scenario, with a choice of buttons in each', () => {
@@ -48,6 +49,27 @@ it('passes every button in one scenario only, whose lesson is that both are reas
     allPass.map(({ id }) => id),
     ['fl-big-blind-option-limped-pot'],
   );
+});
+
+it('would pass more under a wider allowance, up to four scenarios and 13 rows at one big blind', () => {
+  const passing = (bigBlinds: number) => {
+    let byAllowance = 0;
+    const allPass = scenarios.filter(({ scenario, judged, rows, buttons }) => {
+      const stands = ({ row }: (typeof rows)[number], margin: number) => isDefensible(judged, row, margin);
+      const margin = bigBlinds * scenario.bigBlind;
+      byAllowance += rows.filter((one) => stands(one, margin) && !stands(one, 0)).length;
+      return buttons.every((one) => stands(one, margin));
+    });
+    return { allPass: allPass.map(({ id }) => id).sort(), byAllowance };
+  };
+  const option = 'fl-big-blind-option-limped-pot';
+  const underTheGun = 'fl-same-cards-under-the-gun';
+  assert.deepEqual(passing(1), {
+    allPass: [option, 'fl-heads-up-blind-reversal', 'fl-same-cards-on-the-button', underTheGun],
+    byAllowance: 13,
+  });
+  assert.deepEqual(passing(0.5), { allPass: [option, underTheGun], byAllowance: 7 });
+  assert.deepEqual(passing(0.25), { allPass: [option], byAllowance: 4 });
 });
 
 it('calls four rows close, all of them raises', () => {

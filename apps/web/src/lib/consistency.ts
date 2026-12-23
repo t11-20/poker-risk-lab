@@ -62,8 +62,8 @@ export interface Consistency {
    */
   readonly setAside: boolean;
   /**
-   * `benchmarkEv - chosenEv`, signed, null when unpriced or not judged. Not `shortfallUnits`, which is zero inside the
-   * allowance and would print 0.0 for an action 2.9 units behind folding.
+   * `benchmarkEv - chosenEv`, signed, null when not judged. Not `shortfallUnits`, which is zero inside
+   * the allowance and would print 0.0 for an action 1.4 units behind folding.
    */
   readonly behindBenchmarkUnits: number | null;
   /** For an unpriced size, the priced sizes either side of it, so the refusal names a next step. */

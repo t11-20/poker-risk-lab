@@ -65,7 +65,7 @@ export interface ScenarioStageProps {
   readonly analysis: CoachReport;
   /**
    * Required, because `judgeConsistency` measures its margin in big blinds and a `CoachReport` does
-   * not carry the stakes. Without it the verdict would use a one-chip margin while the server used 20.
+   * not carry the stakes. Without it the verdict would use the margin for a one-chip blind.
    */
   readonly bigBlind: number;
   readonly view: PlayerView;

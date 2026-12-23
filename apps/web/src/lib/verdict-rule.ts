@@ -22,7 +22,7 @@ const LEVEL = 0.05;
 const capitalised = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 const amount = (value: number): string => formatUnits(Math.abs(value), { decimals: 1 });
 
-/** The allowance as printed. A quarter of a blind is often a fraction, and rounding 2.5 to 3 would misstate it. */
+/** The allowance as printed, unrounded, because a quarter of a blind is often a fraction. */
 export function allowanceUnits(judgement: Consistency): string {
   const { toleranceUnits: units } = judgement;
   return formatUnits(units, { decimals: Number.isInteger(units) ? 0 : Number.isInteger(units * 10) ? 1 : 2 });
