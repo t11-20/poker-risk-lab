@@ -1,0 +1,40 @@
+import type { DeleteAccountResponse } from '@prl/contracts';
+import { type ApiRequestError, deleteAccount, fetchSession, isSignedOut } from './api.ts';
+
+export type DeletionAnswer =
+  | { readonly kind: 'deleted'; readonly receipt: DeleteAccountResponse }
+  /** An earlier press deleted it, and only the answer was lost. */
+  | { readonly kind: 'gone' }
+  /** The request may have been carried out. Said until another press settles it. */
+  | { readonly kind: 'unsure' }
+  | { readonly kind: 'refused'; readonly message: string };
+
+/** A 5xx is not a refusal: the API can fail after the erasure has committed. */
+function refusedOutright(error: ApiRequestError): boolean {
+  return error.requestId !== null && error.status < 500;
+}
+
+/**
+ * One press. `unsure` is whether the last one went unanswered: then only a session that has ended, a
+ * receipt, or the API saying the account is still in a hand settles what that press did.
+ */
+export async function pressDelete(unsure: boolean): Promise<DeletionAnswer> {
+  const session = await fetchSession();
+  if (unsure && session.ok && session.data.user === null) return { kind: 'gone' };
+  const token = session.ok ? session.data.csrfToken : null;
+  if (token === null) {
+    if (unsure) return { kind: 'unsure' };
+    return {
+      kind: 'refused',
+      message:
+        'Something went wrong before anything was sent, so nothing was deleted and your account is ' +
+        'exactly as it was. Reload the page and try again.',
+    };
+  }
+  const result = await deleteAccount(token);
+  if (result.ok) return { kind: 'deleted', receipt: result.data };
+  if (unsure && isSignedOut(result.error)) return { kind: 'gone' };
+  const settled = !unsure || result.error.code === 'account_deletion_blocked';
+  if (!settled || !refusedOutright(result.error)) return { kind: 'unsure' };
+  return { kind: 'refused', message: `${result.error.message} Nothing was deleted.` };
+}

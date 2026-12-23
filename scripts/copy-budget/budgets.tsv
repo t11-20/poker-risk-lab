@@ -145,7 +145,7 @@ page/apps/web/src/app/page.tsx	130	1
 page/apps/web/src/app/play/EnrolmentRefusal.tsx	42	0
 page/apps/web/src/app/play/LiveTable.tsx	550	0
 page/apps/web/src/app/play/page.tsx	321	0
-page/apps/web/src/app/record/DeleteAccount.tsx	482	6
+page/apps/web/src/app/record/DeleteAccount.tsx	478	6
 page/apps/web/src/app/record/GuestRecordReach.tsx	51	0
 page/apps/web/src/app/record/page.tsx	285	1
 page/apps/web/src/app/record/WorthAnotherLook.tsx	44	0
@@ -191,7 +191,8 @@ page/apps/web/src/components/TableStage.tsx	206	0
 page/apps/web/src/components/ThemeToggle.tsx	2	0
 page/apps/web/src/components/TourButton.tsx	3	0
 page/apps/web/src/components/TraitBars.tsx	33	0
-page/apps/web/src/components/UnitsReset.tsx	73	0
+page/apps/web/src/components/UnitsReset.tsx	53	0
+page/apps/web/src/lib/account-deletion.ts	28	0
 page/apps/web/src/lib/api.ts	63	0
 page/apps/web/src/lib/busy-signup.ts	51	0
 page/apps/web/src/lib/checks.ts	238	0
@@ -246,7 +247,7 @@ page/apps/web/src/lib/theme.ts	11	0
 page/apps/web/src/lib/tips.ts	19	0
 page/apps/web/src/lib/tour.ts	352	0
 page/apps/web/src/lib/turn-warning.ts	8	0
-page/apps/web/src/lib/use-live-table.ts	409	1
+page/apps/web/src/lib/use-live-table.ts	408	1
 page/apps/web/src/lib/verdict-rule.ts	135	0
 page/packages/ui/src/bet-sizing.ts	10	0
 page/packages/ui/src/card-picker.ts	29	0

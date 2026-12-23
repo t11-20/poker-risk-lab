@@ -207,7 +207,7 @@ function warnOnNotFound(method: string, path: string): void {
 }
 
 /** Screens print `ApiRequestError.message`, so these are for the reader. `logFailure` keeps the rest. */
-const NO_ANSWER = 'The app could not reach its server. Check your connection and try again.';
+const NO_ANSWER = 'The server did not answer in time. Check your connection, then try again.';
 const UNREADABLE_ANSWER = 'The server sent an answer the app could not read. Try again in a moment.';
 
 /** Server renders only, because a browser logs its own failed requests. No path, which can hold an id. */
@@ -245,8 +245,12 @@ async function callWithHeaders<T>(
 
   // In a browser the target is the page's own origin and whatever routes the API prefix there.
   const target = API_ORIGIN === '' ? 'this origin' : API_ORIGIN;
-  const failure = (cause: unknown): string =>
-    cause instanceof Error ? cause.message : 'unknown transport failure';
+  // Never the message: undici quotes a refused header or URL in it, cookie and ids included.
+  const failure = (cause: unknown): string => {
+    if (!(cause instanceof Error)) return 'unknown transport failure';
+    const { code } = (cause.cause ?? {}) as { readonly code?: unknown };
+    return typeof code === 'string' ? `${cause.name} ${code}` : cause.name;
+  };
 
   let response: Response;
   try {
@@ -345,14 +349,6 @@ export async function safeFetch<T>(run: () => Promise<T>): Promise<SafeResult<T>
     if (cause instanceof ApiRequestError) return { ok: false, error: cause };
     throw cause;
   }
-}
-
-/**
- * What a failed write may say it did. Only the API's own refusal, which carries a request id, proves that
- * nothing changed: a request that got no answer may still have been carried out.
- */
-export function failedWrite(error: ApiRequestError, refused: string, unanswered: string): string {
-  return error.requestId === null ? unanswered : `${error.message} ${refused}`;
 }
 
 /** No query string. The cookie identifies the session, and identity in a URL ends up in logs. */

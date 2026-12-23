@@ -26,7 +26,7 @@ import type { PlayerView, TableAction, TurnClock } from '@prl/ui';
 import { formatUnits } from '@prl/ui/format';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { TableSubmission } from '@/components/TableStage.tsx';
-import { notifySessionChanged } from './api.ts';
+import { ApiRequestError, notifySessionChanged } from './api.ts';
 import { ensureSessionWhenBusy, type SignupRetry, STILL_BUSY } from './busy-signup.ts';
 import { unreadableCoachReason } from './coach-body.ts';
 import { type TableOver, tableOverOf } from './deal-next.ts';
@@ -907,10 +907,11 @@ export function winningCards(view: PlayerView | null): readonly number[] {
   return result.showdowns.filter((showdown) => winners.has(showdown.seat)).flatMap((s) => [...s.bestFive]);
 }
 
-/** The server's own wording, without its contract code. */
+/** Only `ApiRequestError` is worded for a reader. Any other error is for the console. */
 export function refusalSentence(cause: unknown): string {
-  if (cause instanceof Error) return cause.message;
-  return 'the table could not be prepared';
+  if (cause instanceof ApiRequestError) return cause.message;
+  console.error(cause);
+  return 'Something went wrong. Try again.';
 }
 
 /** Busy ends at `idle`, not `failed`, whose button is "Try again" and whose alert says the table broke. */

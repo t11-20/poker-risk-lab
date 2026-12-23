@@ -69,10 +69,7 @@ export async function generateMetadata({
   return reviewPageMetadata(data);
 }
 
-/**
- * Not the 404 page and not the error boundary. It prints the client's own transport message, which
- * carries no request content, because "aborted due to timeout" tells a reader to retry.
- */
+/** Not the 404 page and not the error boundary, because the hand may well exist. */
 function ReviewUnavailable({
   handId,
   cause,
