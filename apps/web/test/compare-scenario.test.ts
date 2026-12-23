@@ -287,6 +287,21 @@ describe('what the comparison changes about a scenario', () => {
     }
     assert.ok(never >= 1 && may >= 1, `never ${never}, may ${may}: both must be reached`);
   });
+
+  it('says the comparison can suggest a raise, and only where the scenario leaves raising out', () => {
+    let leftOut = 0;
+    let judged = 0;
+    for (const scenario of scenarios()) {
+      const said = scenarioCaveats(scenario).filter((caveat) => /leaves raising out/u.test(caveat));
+      const aside = scenario.actionsSetAside?.includes('raise') === true;
+      const expected =
+        'This scenario leaves raising out. The maths below counts it, so it can suggest a raise.';
+      assert.deepEqual(said, aside ? [expected] : [], scenario.id);
+      if (aside) leftOut += 1;
+      else judged += 1;
+    }
+    assert.ok(leftOut >= 1 && judged >= 1, `left out ${leftOut}, judged ${judged}: both must be reached`);
+  });
 });
 
 type CompareProps = { searchParams: Promise<Record<string, string>> };

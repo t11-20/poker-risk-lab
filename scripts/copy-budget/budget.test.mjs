@@ -334,7 +334,7 @@ describe('copy budgets', () => {
 
   it('pins prose that only a prop carries', () => {
     const pins = [
-      ['page/apps/web/src/components/LiveCalculation.tsx', /listed rather than summarised/],
+      ['page/apps/web/src/components/LiveCalculation.tsx', /the number above can change/],
       ['page/apps/web/src/components/SpotEditor.tsx', /Hands like QQ\+/],
     ];
     for (const [id, pattern] of pins) {

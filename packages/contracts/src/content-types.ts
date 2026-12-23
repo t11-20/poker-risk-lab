@@ -84,6 +84,8 @@ export type LessonBlock =
       /** This instance's own heading, when a lesson shows one kind of calculation more than once. */
       readonly title?: string;
     }
+  /** The chart of `HAND_RANKINGS`. It carries no words, so no lesson can hold a second copy. */
+  | { readonly kind: 'handRankings' }
   | { readonly kind: 'scenarioLink'; readonly scenarioId: ContentId; readonly prompt: string };
 
 /** A calculation a lesson or scenario asks the app to perform. Only the situation is stored. */
@@ -285,8 +287,8 @@ export interface Scenario {
    */
   readonly assumedFoldEquity?: number;
   /**
-   * Actions an assumption says are not being evaluated. The verdict leaves them out, so it never
-   * supports an action the learner was told is out of scope. `validate.ts` holds the two together.
+   * Actions an assumption says are not being evaluated. The Coach and the verdict leave them out, so
+   * neither supports an action the learner was told is out of scope.
    */
   readonly actionsSetAside?: readonly ('call' | 'bet' | 'raise')[];
   /**

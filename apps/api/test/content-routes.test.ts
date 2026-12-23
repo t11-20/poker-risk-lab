@@ -896,44 +896,47 @@ describe('POST /content/scenarios/:id/attempt', () => {
       }
     });
 
-    describe('leaves out an action the scenario sets aside', () => {
-      const id = 'fl-board-plays-itself-river';
+    for (const [id, sizes] of [
+      ['fl-board-plays-itself-river', [40, 60]],
+      ['fl-small-straight-beats-trips', [120, 285]],
+    ] as const)
+      describe(`leaves out an action the scenario sets aside: ${id}`, () => {
+        it('is sent with the scenario, which the Lab screen judges by', async () => {
+          const app = await contentApp();
+          try {
+            const response = await get(app, `/api/v1/content/scenarios/${id}`);
+            assert.equal(response.status, 200);
+            assert.deepEqual(objectAt(response.body, 'scenario')['actionsSetAside'], ['raise']);
+          } finally {
+            await app.close();
+          }
+        });
 
-      it('is sent with the scenario, which the Lab screen judges by', async () => {
-        const app = await contentApp();
-        try {
-          const response = await get(app, `/api/v1/content/scenarios/${id}`);
-          assert.equal(response.status, 200);
-          assert.deepEqual(objectAt(response.body, 'scenario')['actionsSetAside'], ['raise']);
-        } finally {
-          await app.close();
-        }
-      });
+        it('does not name it beside a consistent call, or in the analysis sent with it', async () => {
+          const { reasoning, supported, analysis } = await attempt(id, { action: 'call' });
+          assert.equal(analysis.suggestion.action, 'call');
+          assert.match(reasoning, /^call is consistent/);
+          assert.doesNotMatch(reasoning, /also supports/);
+          assert.deepEqual(supported, ['call']);
+        });
 
-      it('does not name it beside a consistent call', async () => {
-        const { reasoning, supported } = await attempt(id, { action: 'call' });
-        assert.match(reasoning, /^call is consistent/);
-        assert.doesNotMatch(reasoning, /also supports/);
-        assert.deepEqual(supported, ['call']);
-      });
+        it('does not offer it in place of a fold', async () => {
+          const { reasoning } = await attempt(id, { action: 'fold' });
+          assert.match(reasoning, /Against this range the analysis supports only call here\./);
+        });
 
-      it('does not offer it in place of a fold', async () => {
-        const { reasoning } = await attempt(id, { action: 'fold' });
-        assert.match(reasoning, /Against this range the analysis supports only call here\./);
+        it('does not grade it when chosen, at a priced size or another', async () => {
+          for (const to of sizes) {
+            const { reasoning, analysis } = await attempt(id, { action: 'raise', to });
+            assert.ok(
+              analysis.candidates.every((row) => row.action !== 'raise'),
+              'the analysis prices a raise the scenario sets aside',
+            );
+            assert.match(reasoning, /^This scenario does not evaluate raise: its assumptions set it aside/);
+            assert.match(reasoning, /It evaluated: fold, call\./);
+          }
+        });
       });
-
-      it('does not grade it when chosen, at a priced size or another', async () => {
-        for (const to of [40, 60]) {
-          const { reasoning, analysis } = await attempt(id, { action: 'raise', to });
-          assert.ok(
-            analysis.candidates.some((row) => row.action === 'raise'),
-            'premise: the analysis still prices raising',
-          );
-          assert.match(reasoning, /^This scenario does not evaluate raise: its assumptions set it aside/);
-          assert.match(reasoning, /It evaluated: fold, call\./);
-        }
-      });
-    });
 
     it('keeps "does not come down to one answer" for a consistent action with company', async () => {
       const { reasoning, supported } = await attempt('fl-big-blind-option-limped-pot', { action: 'check' });

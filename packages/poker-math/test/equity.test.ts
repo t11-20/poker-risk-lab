@@ -167,7 +167,7 @@ test('an exact count is stated as showdowns, which a complete board has with no 
   assert.equal(river.trials, 12, 'six queens and six jacks, one showdown each');
   assert.ok(
     river.assumptions.includes(
-      'Computed by enumerating every showdown the ranges allow — there is no sampling error.',
+      'Every showdown these hands can reach was counted, so this is not an estimate.',
     ),
     river.assumptions.join('\n'),
   );

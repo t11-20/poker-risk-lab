@@ -26,6 +26,7 @@ export {
   analyseScenario,
   checkScenarioClaims,
   describeAnalysis,
+  evaluatedActions,
   readSituation,
   SCENARIO_ANALYSIS_SAMPLES,
   SCENARIO_ANALYSIS_SEED,

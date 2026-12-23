@@ -36,8 +36,12 @@ describe('a Lab row that is all in says so', () => {
   });
 
   it('the verdict names an all-in reading as the Coach does (REGRESSION)', () => {
-    const { report, bigBlind } = reportFor('eq-equity-against-one-known-hand');
-    const judgement = judgeConsistency(report, 'call', undefined, bigBlind);
+    // With raising in play, because the shipped scenario sets it aside and no other reading is all in.
+    const shipped = content().scenarios.find((one) => one.id === 'eq-equity-against-one-known-hand');
+    assert.ok(shipped !== undefined);
+    const { actionsSetAside: _setAside, ...scenario } = shipped;
+    const report = buildCoachReport(coachInputFor(scenario));
+    const judgement = judgeConsistency(report, 'call', undefined, scenario.bigBlind);
     assert.equal(judgement.reading?.name, 'Raise to 400 units, all in');
   });
 });

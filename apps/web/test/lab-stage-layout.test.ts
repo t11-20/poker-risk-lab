@@ -219,15 +219,41 @@ describe('the decision reveal', () => {
     assert.equal(declarationsOf(wide, '.prl-stage__reveal > .prl-stage__half').get('align-self'), 'stretch');
   });
 
-  it('puts the analysis between the fold input and the terms', () => {
-    const order = ['<FoldEquityControl', '<CoachPanel', 'title="Terms used here"'].map((mark) =>
-      stageSource.indexOf(mark),
-    );
-    assert.ok(order.every((at) => at > 0));
+  it('puts the next step before the optional detail, and the full analysis last (REGRESSION)', () => {
+    // On a 390px phone "Next scenario" sat 6,500px below the result, under every panel here.
+    const order = [
+      'title="What your choice was worth"',
+      'title="The reasoning"',
+      'title="Ways this spot is commonly misread"',
+      '<Onward ',
+      'title="Optional detail"',
+      '<Detail summary="How the verdict works">',
+      '<FoldEquityControl',
+      '<Detail summary="Terms used here">',
+      '<CoachPanel',
+    ].map((mark) => {
+      assert.equal(stageSource.split(mark).length, 2, `${mark} is on the page once`);
+      return stageSource.indexOf(mark);
+    });
     assert.deepEqual(
       order,
       [...order].sort((a, b) => a - b),
     );
+  });
+
+  it('closes only the optional detail, never the assumptions or the full analysis', () => {
+    const closed = stageSource.slice(
+      stageSource.indexOf('title="Optional detail"'),
+      stageSource.indexOf('<CoachPanel'),
+    );
+    assert.equal(closed.split('<Detail ').length - 1, 2);
+    assert.equal(closed.split('</Panel>').length - 1, 1, 'the panel ends before the full analysis');
+    const open = stageSource.replace(closed, '');
+    assert.doesNotMatch(open, /<Detail |<details/u, 'something outside the optional detail is closed');
+    assert.match(open, /<AssumptionList/u);
+    assert.match(read('../src/components/Detail.tsx'), /<details className="prl-disclose">/u);
+    const first = declarationsOf(withMedia(lab), '.prl-stage__details .prl-disclose:first-child');
+    assert.equal(first.get('border-block-start'), '0', 'the first line doubles the panel title’s own');
   });
 
   it('keeps the Coach heading at the other Lab panels’ title size', () => {

@@ -1,7 +1,7 @@
-/** What the hand ranking chart says. The words and the example cards, strongest first. */
+/** The nine kinds of hand, strongest first. The table's chart, the lesson and the bot all say these words. */
 
 export interface HandRanking {
-  /** Matches the engine's `HAND_CATEGORY`, which a test holds, because this package has no engine. */
+  /** Matches the engine's `HAND_CATEGORY`, which a test holds. */
   readonly category: number;
   readonly name: string;
   readonly meaning: string;
@@ -30,7 +30,7 @@ export const HAND_RANKINGS: readonly HandRanking[] = [
   {
     category: 5,
     name: 'Flush',
-    meaning: 'Five cards of one suit.',
+    meaning: 'Five cards of one suit, not in a row.',
     example: ['Ad', 'Jd', '8d', '6d', '2d'],
   },
   { category: 4, name: 'Straight', meaning: 'Five in a row.', example: ['Ts', '9h', '8d', '7c', '6s'] },

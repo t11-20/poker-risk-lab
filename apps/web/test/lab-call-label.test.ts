@@ -16,7 +16,9 @@ import { coachInputFor } from './lab-coach-input.ts';
 function reportFor(id: string): CoachReport {
   const scenario = content().scenarios.find((one) => one.id === id);
   assert.ok(scenario !== undefined, `no scenario ${id}`);
-  return buildCoachReport(coachInputFor(scenario));
+  // With raising in play, because these are about how rows are named and one of the two sets it aside.
+  const { actionsSetAside: _setAside, ...raisable } = scenario;
+  return buildCoachReport(coachInputFor(raisable));
 }
 
 const NINE_BIG_BLINDS = reportFor('rk-nine-big-blinds-call-or-fold');

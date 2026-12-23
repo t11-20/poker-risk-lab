@@ -34,6 +34,12 @@ const COLUMN = '@container prl-play-column (min-width: 46rem)';
 const LIVE = '.prl-play:has(.prl-play__connection--live)';
 
 describe('the replay transport', () => {
+  it('keeps scroll anchoring off at every width, so a jump stays on the analysis (REGRESSION)', () => {
+    // Set only in the wide layout, it let a 390px page scroll 2,979px past the analysis it had opened.
+    const [, base] = /^\.prl-replay \{([^}]*)\}/mu.exec(review) ?? [];
+    assert.match(base ?? '', /overflow-anchor: none;/u);
+  });
+
   it('spans the stage’s full width in every layout, so no stage text is sliced at its edge (REGRESSION)', () => {
     // Capped at 60rem below 42em of height, the band ended at x=1000 of a 1240px stage at 1280x600.
     const column = '.prl-replay__transport-column';
@@ -76,8 +82,8 @@ describe('the replay transport', () => {
 });
 
 describe('the replay’s reading order', () => {
-  it('puts the transport and the table before the timeline and its instructions (REGRESSION)', async () => {
-    // The felt started at 1,277px of a 900px window at 1440, under the note and a 252px timeline.
+  it('puts the table, then its analysis, before the timeline and its instructions (REGRESSION)', async () => {
+    // The felt started at 1,277px of a 900px window at 1440, and the analysis at 2,613px of a 390px phone.
     const { HandReplay } = await importPage<{
       HandReplay: (props: {
         review: HandReviewResponse;
@@ -99,13 +105,14 @@ describe('the replay’s reading order', () => {
       'class="prl-replay__transport-column"',
       'class="prl-replay__transport"',
       'class="prl-replay__stage"',
+      'class="prl-coach"',
       'class="prl-note prl-replay__instructions" id=',
       'class="prl-timeline"',
     ].map(at);
     assert.deepEqual(
       order,
       [...order].sort((a, b) => a - b),
-      'transport, table, instructions, timeline',
+      'transport, table, analysis, instructions, timeline',
     );
   });
 });
@@ -286,9 +293,9 @@ describe('a marker picked under an off-screen table', () => {
 describe('a rail marker focused under the sticky band', () => {
   // 1440x900: the band spans the grid at x 96-1344, the step buttons' bar is centred at 400-1040, and
   // the rail is the right-hand column.
-  const parts: Record<string, { top: number; bottom: number; left: number; right: number }> = {
-    '.prl-replay__transport-column': { top: 77, bottom: 147, left: 96, right: 1344 },
-    '.prl-replay__transport': { top: 77, bottom: 147, left: 400, right: 1040 },
+  const parts: Record<string, Pick<DOMRect, 'top' | 'bottom' | 'height' | 'left' | 'right'>> = {
+    '.prl-replay__transport-column': { top: 77, bottom: 147, height: 70, left: 96, right: 1344 },
+    '.prl-replay__transport': { top: 77, bottom: 147, height: 70, left: 400, right: 1040 },
   };
   const replay = {
     querySelector: (selector: string) =>
@@ -303,6 +310,20 @@ describe('a rail marker focused under the sticky band', () => {
   it('clears only the header when the band does not cover the marker', () => {
     assert.equal(railFocusTop(replay, { left: 1350, right: 1400 }, 77, 12), 77);
     assert.equal(railFocusTop(null, rail, 77, 12), 77);
+  });
+
+  it('clears a band the page has scrolled past, because it sticks again at the marker (REGRESSION)', () => {
+    // At 390px a long analysis gave way to a bot's short panel, and the marker stopped under the band.
+    const gone = {
+      querySelector: () => ({
+        getBoundingClientRect: () => ({
+          ...parts['.prl-replay__transport-column'],
+          top: -1_900,
+          bottom: -1_830,
+        }),
+      }),
+    } as unknown as Element;
+    assert.equal(railFocusTop(gone, rail, 77, 12), 159);
   });
 
   it('ignores a band that has not reached its sticky top', () => {

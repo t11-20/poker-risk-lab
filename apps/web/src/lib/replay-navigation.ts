@@ -47,5 +47,7 @@ export function railFocusTop(
   const band = replay?.querySelector('.prl-replay__transport-column')?.getBoundingClientRect();
   const covers =
     band !== undefined && band.top <= scrollPadding && band.left < focused.right && band.right > focused.left;
-  return covers ? Math.max(scrollPadding, band.bottom + padding) : scrollPadding;
+  if (!covers) return scrollPadding;
+  // Past the end of the grid the band has scrolled away with it, and sticks again once the marker is back.
+  return Math.max(band.bottom, scrollPadding + band.height) + padding;
 }

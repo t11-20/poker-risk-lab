@@ -668,6 +668,7 @@ const BLOCK_KINDS = [
   'formula',
   'callout',
   'liveCalculation',
+  'handRankings',
   'scenarioLink',
 ] as const;
 const CALLOUT_TONES = ['insight', 'warning', 'misconception'] as const;
@@ -710,6 +711,8 @@ function validateLessonBlock(problems: Problems, path: string, raw: unknown, own
           ? {}
           : { title: requireString(problems, `${path}.title`, raw['title'], { max: 80 }) }),
       };
+    case 'handRankings':
+      return { kind };
     default:
       return {
         kind: 'scenarioLink',

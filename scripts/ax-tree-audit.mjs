@@ -32,7 +32,15 @@ import {
 } from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 import { startReviewProxy } from './review-proxy.mjs';
-import { REVIEW_EMPTY, REVIEW_SAMPLE_ROWS } from './review-states.mjs';
+import {
+  REMOVE_WORTH_ROW,
+  REVIEW_EMPTY,
+  REVIEW_SAMPLE_ROWS,
+  WORTH_ROUTE,
+  WORTH_ROW,
+  WORTH_STATE,
+  worthRowProblem,
+} from './review-states.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -95,6 +103,8 @@ export const JOURNEYS = [
       { path: '/review', expect: REVIEW_EMPTY },
       // The populated list, which a signed-out reader sees only when the web app has no API behind it.
       { path: '/review', origin: 'offline', expect: REVIEW_SAMPLE_ROWS },
+      // The bundled hand, which a run holding a session with the API could not open.
+      { path: WORTH_ROUTE, origin: 'offline', cards: true, worthRow: true },
       { path: '/legends/hand-review/demo', cards: true, cardRowNames: ['Your cards', 'Community cards'] },
     ],
   },
@@ -1072,6 +1082,39 @@ async function actAtTheTable(page, label) {
   }
 }
 
+/** The row's button by its computed name, then what a reader hears once it has opened the decision. */
+async function goToTheDecisionWorthALook(page, label) {
+  const what = `${label}: the decision worth a look`;
+  const before = worthRowProblem(await page.evaluate(WORTH_STATE), false);
+  if (before !== null) return bad(what, before);
+  const sentence = (await page.evaluate(WORTH_STATE)).sentence;
+  const spoken = (nodes) => nodes.some((node) => !node.ignored && nameOf(node) === sentence);
+  if (!spoken(await page.axTree())) return bad(what, 'its sentence is not in the computed tree');
+  const [{ node: button } = { node: null }] = await page.axFor(`${WORTH_ROW} button`);
+  if (button === null || button.ignored || roleOf(button) !== 'button' || nameOf(button) !== 'Go to it') {
+    return bad(what, 'its button is not a button named "Go to it" in the computed tree');
+  }
+  const polite = () => page.evaluate("document.querySelector('.prl-replay .prl-live-region').textContent");
+  const told = await polite();
+  await page.evaluate(`document.querySelector('${WORTH_ROW} button').focus()`);
+  await page.press('Enter');
+  let after = 'the row was never read after the press';
+  for (let attempt = 0; attempt < 50 && (after !== null || (await polite()) === told); attempt += 1) {
+    await delay(100);
+    after = worthRowProblem(await page.evaluate(WORTH_STATE), true);
+  }
+  if (after !== null) return bad(what, after);
+  if ((await polite()) === told) return bad(what, 'the press opened it and the live region said nothing');
+  const caret = (await page.axTree()).find(
+    (node) => !node.ignored && axProperty(node, 'focused') === true && roleOf(node) === 'button',
+  );
+  if (caret === undefined || nameOf(caret) === '') return bad(what, 'the press dropped the caret');
+  await page.evaluate(REMOVE_WORTH_ROW);
+  const gone = worthRowProblem(await page.evaluate(WORTH_STATE), true);
+  if (gone === null) return bad(what, 'the control took the row away and the check still passed');
+  ok(`${what} is read out, opens and hands the caret to "${nameOf(caret)}"`, `control: ${gone}`);
+}
+
 async function auditRoute(page, journey, route, origins) {
   const label = `${journey.title} ${route.path}${route.origin === 'offline' ? ' (no API)' : ''}`;
   const baseUrl = origins[route.origin ?? 'default'] ?? null;
@@ -1156,6 +1199,7 @@ async function auditRoute(page, journey, route, origins) {
   await checkRouteAnnouncer(page, label);
   if (route.cards === true) await auditCards(page, label, route.cardRowNames);
   if (route.interact === true) await actAtTheTable(page, label);
+  if (route.worthRow === true) await goToTheDecisionWorthALook(page, label);
 }
 
 /**

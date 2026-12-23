@@ -113,10 +113,11 @@
       "kind": "exact",
       "cards": "AsAd"
     },
+    "actionsSetAside": ["raise"],
     "assumptions": [
       "You can see the opponent's cards here. At the table you cannot. They are shown so you can check which five cards win.",
       "The board is complete, so no further card can change either hand.",
-      "The question compares calling with folding.",
+      "The question compares calling with folding; raising is not being evaluated here.",
       "Rank the best five cards out of seven. Unused cards are simply discarded."
     ],
     "reasoning": "Name your hand before you judge it. The board shows an eight, a seven and a six. Your five and four extend that run downwards, so your best five cards are eight-seven-six-five-four, a straight.\n\nIt is easy to miss. The deuce and the ace came last and are no part of it. Both of your cards are small.\n\nThe opponent's aces pair the board ace, so they have three of a kind. That looks stronger than two low cards. A straight beats three of a kind outright, not just in part.\n\nThe order of those hands does not bend. You win the whole pot. The river is the last card, so nothing can change who wins.\n\nThe bet size does not change the winner. It only changes how much you collect. Calling follows, and folding throws away a pot you already own.\n\nThen carry the order with you. Read the board first. Then read your seven cards together, and only then compare.",
@@ -506,11 +507,13 @@
       "notation": "random",
       "label": "any two cards"
     },
+    "actionsSetAside": ["raise"],
     "assumptions": [
       "The big blind is treated as any two cards. In a two-player hand, a big blind can defend with almost anything.",
       "If you add the chips, the board is dealt with no more betting, and the hands are compared at showdown. A real big blind can raise, and this picture leaves that out.",
       "Both players are deep.",
-      "The button posts the small blind in a two-player hand. It acts first before the flop and last on every later street."
+      "The button posts the small blind in a two-player hand. It acts first before the flop and last on every later street.",
+      "Raising is not being evaluated here."
     ],
     "reasoning": "Notice the seats before the cards. In a two-player hand the blinds reverse.\n\nThe button posts the small blind, not the player beside it. It acts first before the flop, and last on later streets.\n\nThat reversal trips up people who learned at a full table. There the button never posts a blind, and it acts last after the flop. The button skips a blind only when three or more players are dealt in.\n\nYou already posted half of the big blind. Continuing costs only the difference, the cheapest entry in the game.\n\nOffsuit means two cards of different suits. Queen-high offsuit need not be strong.\n\nIt only has to be worth more than that small difference. Your share of the pot clears the price of the call, its pot odds, so the extra chips go in.\n\nYou also act last on every later street. This picture assumes no more betting. A big blind who raises often can make a cheap entry expensive.\n\nThat is why heads-up players raise instead of only adding this difference. They do it more often than the price alone suggests.",
     "expectedInsight": [

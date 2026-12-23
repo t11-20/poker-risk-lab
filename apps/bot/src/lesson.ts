@@ -8,7 +8,7 @@
  */
 
 import { glossaryEntriesFor, lessonById, lessonsInReadingOrder, quizForLesson } from '@prl/content';
-import type { Lesson, LessonBlock } from '@prl/contracts';
+import { HAND_RANKINGS, type Lesson, type LessonBlock } from '@prl/contracts';
 import { calculate, figureLine } from './learn.ts';
 import { GONE } from './quiz.ts';
 import type { Session, StepResult } from './step.ts';
@@ -68,6 +68,11 @@ export function blockText(block: LessonBlock): string {
       return `${CALLOUT_WORDS[block.tone]}: ${block.title}\n${block.text}`;
     case 'liveCalculation':
       return calculationText(block);
+    case 'handRankings':
+      return [
+        'Strongest first.',
+        ...HAND_RANKINGS.map((row, index) => `${index + 1}. ${row.name}: ${row.meaning}`),
+      ].join('\n');
     case 'scenarioLink':
       // No link. The web origin is a deployment setting this process does not know.
       return `In the Scenario Lab, on the web: ${block.prompt}`;

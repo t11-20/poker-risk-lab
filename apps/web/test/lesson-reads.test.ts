@@ -11,6 +11,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { LessonReadResponse } from '@prl/contracts';
 import {
+  goesOnAfterReading,
   LESSON_READ_BODY,
   type LessonReadState,
   lessonReadNote,
@@ -74,6 +75,41 @@ it('hands off focus only when the focused completion button is about to disappea
   assert.equal(shouldFocusLessonReadStatus({ state: 'unavailable' }, true), false);
 });
 
+describe('only a stored read goes on to the next lesson', () => {
+  const recorded = outcomeFor(reply('2026-08-19T10:59:00.000Z'));
+
+  it('stays on the page for every other answer', () => {
+    assert.equal(goesOnAfterReading(recorded, false), true);
+    for (const state of ['idle', 'pending', 'anonymous', 'unavailable'] as const) {
+      assert.equal(goesOnAfterReading({ state }, false), false, state);
+    }
+  });
+
+  it('leaves a reader alone who followed another link while the answer was coming', () => {
+    assert.equal(goesOnAfterReading(recorded, true), false);
+    const component = read('components', 'LessonRead.tsx');
+    assert.match(component, /document\.addEventListener\('click', note, true\)/u);
+    assert.match(component, /window\.addEventListener\('popstate', note\)/u);
+    assert.match(component, /const WAYS_OUT = 'a\[href\], \.prl-tour__show';/u);
+    assert.match(component, /event\.target\.closest\(WAYS_OUT\)/u);
+    // The guide's button must keep the class this looks for.
+    assert.match(
+      read('components', 'GuidedTour.tsx'),
+      /<button className="prl-tour__show" onClick=\{\(\) => showMe\(entry\)\}/u,
+    );
+    // Each press starts clean, or a link opened in a new tab earlier would stop every later press.
+    assert.match(component, /posted\.current\.set\([^)]*\);\s*choseAnotherWay\.current = false;/u);
+  });
+
+  it('asks that rule, drops the stored pages, and only then presses the link', () => {
+    // Without the refresh, Back shows the router's old copy, with the lesson still unread.
+    assert.match(
+      read('components', 'LessonRead.tsx'),
+      /if \(signal\.aborted\) return;[\s\S]*if \(answer\.state !== 'recorded'\) return;\s*const goesOn = goesOnAfterReading\(answer, choseAnotherWay\.current\);\s*(?:\/\/.*\s*)?router\.refresh\(\);\s*(?:\/\/.*\s*)?if \(goesOn\) nextLinkRef\.current\?\.click\(\);/u,
+    );
+  });
+});
+
 describe('the sentence on screen never claims a recording that did not happen', () => {
   const ALL: readonly Parameters<typeof lessonReadNote>[0][] = [
     { state: 'idle' },
@@ -93,10 +129,13 @@ describe('the sentence on screen never claims a recording that did not happen', 
     }
   });
 
-  it('says nothing was recorded when nothing was', () => {
-    // Both are cases where the learner pressed and their record did not change.
+  it('says in one sentence that the read is not confirmed, and that another press is safe', () => {
+    for (const state of ['anonymous', 'unavailable'] as const) {
+      assert.match(lessonReadNote({ state }), /^[^.!?]*; pressing again is safe\.$/u);
+    }
     assert.match(lessonReadNote({ state: 'anonymous' }), /Nothing was recorded/u);
-    assert.match(lessonReadNote({ state: 'unavailable' }), /nothing was recorded/u);
+    // A lost answer can follow a read the server stored, so this one may not say nothing was.
+    assert.match(lessonReadNote({ state: 'unavailable' }), /may still be unread/u);
   });
 
   it('keeps the pending note from claiming a recording', () => {
@@ -144,7 +183,7 @@ describe('the lesson page carries the control, and no longer guesses at the read
 
   it('renders the control on the lesson screen', () => {
     // The path gate accepts a call site no screen imports. This asserts the learner can reach it.
-    assert.match(read(...PAGE), /<LessonRead lessonId=\{lesson\.id\}/u);
+    assert.match(read(...PAGE), /<LessonRead\s+lessonId=\{lesson\.id\}/u);
   });
 
   it('places it after everything the lesson has to say', () => {

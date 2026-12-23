@@ -3,6 +3,7 @@
  * `estimatedMinutes` check read lessons through this one file, so their word counts cannot disagree.
  */
 
+import { HAND_RANKINGS } from '../../packages/contracts/src/hand-rankings.ts';
 import { joinReaderChunks, wordsIn } from './measure.mjs';
 
 /** A typical adult's silent reading speed for prose. */
@@ -29,6 +30,8 @@ function blockChunks(block) {
       return [block.expression, block.explanation];
     case 'liveCalculation':
       return block.title === undefined ? [block.caption] : [block.caption, block.title];
+    case 'handRankings':
+      return HAND_RANKINGS.flatMap((row) => [row.name, row.meaning]);
     case 'scenarioLink':
       return [block.prompt];
     default:

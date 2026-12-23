@@ -34,7 +34,14 @@ import {
 } from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 import { settledPaintSource } from './page-settle.mjs';
-import { REVIEW_EMPTY, REVIEW_SAMPLE_ROWS } from './review-states.mjs';
+import {
+  REMOVE_WORTH_ROW,
+  REVIEW_EMPTY,
+  REVIEW_SAMPLE_ROWS,
+  WORTH_ROUTE,
+  WORTH_STATE,
+  worthRowProblem,
+} from './review-states.mjs';
 import { DEAL_CONTROL, MANUAL_CONTROLS, tableControlExpression } from './table-controls.mjs';
 
 const args = process.argv.slice(2);
@@ -1658,7 +1665,7 @@ export function timelineMarkerVerdict(snapshot, route) {
 }
 
 async function auditReplayTimeline(page) {
-  const route = '/review/hand-0042';
+  const route = WORTH_ROUTE;
   // Earlier journeys mint a guest session, and the API answers 404 for a hand that session does not
   // own, so the sample replay would render not-found. Host-only cookies of this host alone, because
   // --cdp-port may be a real profile; CDP cannot tell ports apart, so another app on this host loses its too.
@@ -1831,6 +1838,65 @@ async function auditReplayTimeline(page) {
     else bad(label, obscured.join('; '));
   };
 
+  const checkWorthRow = async (width, height) => {
+    const label = `${route} at ${width}x${height}: "Go to it" is the stop after the stepper and opens its decision`;
+    await openWide(width, height);
+    const before = worthRowProblem(await page.evaluate(WORTH_STATE), false);
+    if (before !== null) return bad(label, before);
+    await page.evaluate(
+      "[...document.querySelectorAll('.prl-replay__transport button:not([disabled])')].at(-1).focus()",
+    );
+    await page.press('Tab');
+    const stop = await active();
+    if (stop.focusName !== 'Go to it') return bad(label, `Tab went to "${stop.focusName}"`);
+    await page.press('Enter');
+    await page.evaluate(settledPaintSource(width));
+    const after = await active();
+    const problem = worthRowProblem(await page.evaluate(WORTH_STATE), true);
+    if (problem !== null) return bad(label, problem);
+    // The button unmounts as it is used, so the caret is handed to the stepper and the page stays put.
+    if (!after.focusName.endsWith('decision') || after.scroll !== stop.scroll) {
+      return bad(label, `focus "${after.focusName}", scrollY ${stop.scroll} → ${after.scroll}`);
+    }
+    await page.evaluate(REMOVE_WORTH_ROW);
+    const gone = worthRowProblem(await page.evaluate(WORTH_STATE), true);
+    if (gone === null) return bad(label, 'the control took the row away and the check still passed');
+    ok(label, `control: ${gone}`);
+  };
+
+  /** The jump from a bot's short panel, with the timeline on screen under it for Chrome to anchor to. */
+  const jumpFromBotStep = async (width, height, css) => {
+    await openWide(width, height);
+    return page.evaluate(`(async () => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(${JSON.stringify(css)});
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      const painted = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      document.querySelector('${markers}:not([data-viewer="true"], [data-terminal="true"])').click();
+      await painted();
+      const panel = document.querySelector('.prl-replay > .prl-panel');
+      const band = document.querySelector('.prl-replay__transport-column');
+      window.scrollBy(0, panel.getBoundingClientRect().top - band.offsetHeight - 90);
+      await painted();
+      const from = { y: scrollY, rail: document.querySelector('.prl-timeline').getBoundingClientRect().top };
+      const jump = [...panel.querySelectorAll('button')].find((b) => b.textContent.includes('of your decisions'));
+      jump.click();
+      await painted();
+      const top = document.querySelector('.prl-replay > .prl-coach').getBoundingClientRect().top;
+      return { from, railSeen: from.rail < innerHeight, moved: Math.round(scrollY - from.y), top: Math.round(top) };
+    })()`);
+  };
+  const checkJumpStaysPut = async (width, height) => {
+    const label = `${route} at ${width}x${height}: a jump leaves the page where it was, on the analysis`;
+    const kept = await jumpFromBotStep(width, height, '');
+    const control = await jumpFromBotStep(width, height, '.prl-replay { overflow-anchor: auto; }');
+    const detail = `moved ${kept.moved}px, analysis at y=${kept.top}; with scroll anchoring ${control.moved}px`;
+    if (!kept.railSeen) bad(label, 'the timeline was not on screen, so nothing was there to anchor to');
+    else if (kept.moved !== 0 || kept.top < 0 || kept.top > height / 2) bad(label, detail);
+    else if (control.moved === 0) bad(label, 'the control put scroll anchoring back and nothing moved');
+    else ok(label, detail);
+  };
+
   // The ring (box plus scroll-margin) must sit inside the visual viewport and below the sticky step band.
   // With no step, the selected marker; with one, that step's marker, to ask whether a press must scroll to it.
   const revealed = (step) =>
@@ -1960,6 +2026,14 @@ async function auditReplayTimeline(page) {
     ]) {
       await checkStackedArrows(width, height, scale, count);
     }
+
+    for (const [width, height] of [
+      [390, 844],
+      [1280, 900],
+    ]) {
+      await checkWorthRow(width, height);
+    }
+    await checkJumpStaysPut(390, 844);
 
     for (const [width, height] of [
       [1440, 900],
@@ -2327,16 +2401,26 @@ async function auditLessonReadRecording(page, recorded) {
   await page.goto(url);
   await waitForLearnState(page, `location.href === ${JSON.stringify(url)}`, 'the lesson navigation');
   await focusLearnControl(page, '.prl-learn-read button');
+  const next = await page.evaluate(`(() => {
+    const note = document.querySelector(${JSON.stringify(READ_STATUS)});
+    window.prlReadReceipt = null;
+    const look = () => {
+      if (!note.textContent.includes(${JSON.stringify(LESSON_READ_CONFIRMATION)})) return;
+      window.prlReadReceipt = { focused: document.activeElement === note };
+    };
+    new MutationObserver(look).observe(note, { childList: true, subtree: true });
+    note.addEventListener('focus', look);
+    return document.querySelector('.prl-learn-read__skip')?.pathname ?? null;
+  })()`);
+  if (next === null) throw new Error('the unread lesson offers no plain link to the next one');
   await page.press('Enter');
   const note = `document.querySelector(${JSON.stringify(READ_STATUS)})`;
   if (recorded) {
-    await waitForLearnState(
-      page,
-      `${note}?.textContent.includes(${JSON.stringify(LESSON_READ_CONFIRMATION)})`,
-      'the completion receipt',
-    );
-    await waitForLearnState(page, `document.activeElement === ${note}`, 'focus on the completion status');
-    ok('Lesson read: pressing Enter and recording completion moves focus to its status');
+    await waitForLearnState(page, `location.pathname === ${JSON.stringify(next)}`, 'the next lesson');
+    // The receipt is on screen only until the next lesson commits, so it was noted as it appeared.
+    const receipt = await page.evaluate('window.prlReadReceipt');
+    if (receipt?.focused) ok('Lesson read: Enter records it, moves focus to the receipt, then goes on');
+    else bad('Lesson read', `went on to ${next} with receipt ${JSON.stringify(receipt)}`);
   } else {
     await waitForLearnState(
       page,
@@ -2349,7 +2433,11 @@ async function auditLessonReadRecording(page, recorded) {
     await focusLearnControl(page, '.prl-learn-read button');
     await page.press('Enter');
     await waitForLearnState(page, `${sent} > ${String(before)}`, 'a second request to record the lesson');
-    ok('Lesson read: a completion that was not recorded can be pressed again');
+    const stayed = await page.evaluate(
+      `location.pathname === ${JSON.stringify(RECORDING_LESSON)} && document.querySelector('.prl-learn-read__skip')?.pathname === ${JSON.stringify(next)}`,
+    );
+    if (stayed) ok('Lesson read: one that was not recorded stays put, can be pressed again, and keeps Next');
+    else bad('Lesson read', 'left the lesson, or lost its Next link, though nothing was recorded');
   }
 }
 

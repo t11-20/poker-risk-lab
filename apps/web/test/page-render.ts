@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire, registerHooks } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime.js';
 import type { ReactElement } from 'react';
 
 interface Swc {
@@ -119,6 +120,10 @@ registerHooks({
 });
 
 const { renderToStaticMarkup } = await import('react-dom/server');
+const { createElement } = await import('react');
+// Loaded together: an SWC parse installs Next's require hook, and a later load would get another context.
+await import('next/navigation.js');
+const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime.js');
 
 /** A specifier the type checker cannot follow, so the test program does not take in the app's JSX. */
 export async function importPage<T>(fromTest: string): Promise<T> {
@@ -178,7 +183,9 @@ export function sessionAnswer(): Response {
 
 export const outage = (): Error => new TypeError('connect ECONNREFUSED');
 
-export const markup = (element: ReactElement): string => renderToStaticMarkup(element);
+/** Next always mounts a router above a page, and `useRouter` throws without one. */
+export const markup = (element: ReactElement): string =>
+  renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: {} as AppRouterInstance }, element));
 
 const VOID_TAGS = new Set('area base br col embed hr img input link meta param source track wbr'.split(' '));
 

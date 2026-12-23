@@ -114,6 +114,18 @@ export function readSituation(scenario: Scenario): ScenarioSituation {
   };
 }
 
+/**
+ * The actions the Coach prices for a scenario: the legal ones less any it sets aside. With a set-aside
+ * raise still priced, the Coach suggested it on a page whose question and reasoning settle on a call.
+ */
+export function evaluatedActions<A extends string>(
+  scenario: Pick<Scenario, 'actionsSetAside'>,
+  legal: readonly A[],
+): readonly A[] {
+  const setAside: readonly string[] = scenario.actionsSetAside ?? [];
+  return legal.filter((action) => !setAside.includes(action));
+}
+
 export interface ScenarioAnalysis {
   readonly situation: ScenarioSituation;
   readonly equity: EquityResult;

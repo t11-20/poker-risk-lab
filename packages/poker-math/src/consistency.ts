@@ -17,6 +17,17 @@ export class ConsistencyError extends Error {
  */
 export const CONSISTENCY_MARGIN_BIG_BLINDS = 0.25;
 
+/**
+ * How far behind the Coach's reading an action may sit and still agree with it, in big blinds. The hand
+ * review and the Legends comparison both read it, so one page cannot question what the other accepts.
+ */
+export const READING_MARGIN_BIG_BLINDS = 0.5;
+
+/** The epsilon absorbs floating-point drift, so a gap exactly at the margin is inside it. */
+export function withinReadingMargin(bigBlindsBehind: number): boolean {
+  return bigBlindsBehind <= READING_MARGIN_BIG_BLINDS + 1e-9;
+}
+
 /** The margin in chips. The blind is floored at one chip, so a `bigBlind` of 0 cannot erase the margin. */
 export function consistencyMarginUnits(bigBlind: number): number {
   if (!Number.isFinite(bigBlind)) throw new ConsistencyError('bigBlind must be a finite number');

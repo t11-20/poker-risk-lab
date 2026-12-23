@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { Lesson, LessonBlock } from '@prl/contracts';
+import { HAND_RANKINGS, type Lesson, type LessonBlock } from '@prl/contracts';
 import { collectContentProblems, content, lessonsInReadingOrder, readRawContent } from '../src/index.ts';
 
 /** Novice order. Prerequisites already sit earlier; difficulty labels are unchanged. */
@@ -154,6 +154,8 @@ function blockChunks(block: LessonBlock): string[] {
       return [block.expression, block.explanation];
     case 'liveCalculation':
       return block.title === undefined ? [block.caption] : [block.caption, block.title];
+    case 'handRankings':
+      return HAND_RANKINGS.flatMap((row) => [row.name, row.meaning]);
     case 'scenarioLink':
       return [block.prompt];
     default: {

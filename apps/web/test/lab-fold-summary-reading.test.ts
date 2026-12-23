@@ -69,10 +69,10 @@ describe('the fold-frequency summary names the Coach’s reading', () => {
         }
       }
     }
-    // The control is offered where one fold rate prices every size: three other preflop scenarios and
+    // The control is offered where one fold rate prices every size: two other preflop scenarios and
     // the six that say the opponent does not fold. Of those six only the combo draw sets a row aside.
-    assert.equal(swept, 9, `swept ${swept} scenario(s)`);
-    assert.equal(differs, 4, `${differs} scenario(s) set a higher row aside`);
+    assert.equal(swept, 8, `swept ${swept} scenario(s)`);
+    assert.equal(differs, 3, `${differs} scenario(s) set a higher row aside`);
   });
 
   it('control: where the reading is the highest row, the summary says so once', () => {

@@ -3,21 +3,28 @@
 glossary/clean-out	49	0	A clean out loses at most 1 time in 10, and its bar counts a split as half
 lesson/all-ins-and-side-pots	725	0	Says layers the same players can win are one pot, as the engine pays them
 lesson/betting-actions	626	0	All-in leaves the action list; its rule moves into the opening prose
+lesson/reading-the-board	682	0	Three of a kind, two pair and one pair now say what they are, beside drawn cards
 page/apps/web/src/app/legends/[profileId]/page.tsx	738	0	The bet-size note says it covers bets and raises after the flop, as measured
 page/apps/web/src/app/play/LiveTable.tsx	550	0	Says why no hand is dealt once nobody else at the table has units
 page/apps/web/src/app/record/DeleteAccount.tsx	477	6	Says it cannot tell whether the account went when no answer came back
 page/apps/web/src/app/record/GuestRecordReach.tsx	51	0	Says how often to come back, now that a visit really does keep the record
+page/apps/web/src/components/LessonRead.tsx	13	0	The button says that it marks the lesson before it goes on, and the plain link does not
+page/apps/web/src/components/SpotEditor.tsx	435	1	Says a copy counts raising where the Lab scenario leaves it out
 page/apps/web/src/lib/api.ts	63	0	Two plain failure sentences replace technical ones the count never saw
-page/apps/web/src/lib/compare-scenario.ts	180	0	Says the comparison lets an opponent fold where the scenario says they never do
+page/apps/web/src/lib/compare-scenario.ts	195	0	Says where the comparison lets an opponent fold, or counts a raise, and the scenario does not
 page/apps/web/src/lib/deck-proof.ts	211	0	Names the button the shown hands are placed from, or says the review sent none
 page/apps/web/src/lib/hand-story.ts	108	0	Says whose hand was better when the reader's units came from a fold or a side pot
-page/apps/web/src/lib/learn-calculations.ts	838	6	A clean card wins at least 9 in 10, not every time
 page/apps/web/src/lib/learn-data.ts	100	0	A 429 serves the bundled copy, so each notice has a busy twin that says to reload
 page/apps/web/src/lib/tour.ts	352	0	Five guides, one per kind of page, replace one Lab guide; a reader sees one at a time
+page/apps/web/src/lib/worth-a-look.ts	13	0	Names the action the Coach suggests, with its size, as the panel does
 profile/foundational-reader	185	0	Says a slightly bigger bet still means a stronger hand, as it measures
 profile/old-school-pressure	174	0	Says a slightly bigger bet still means a stronger hand, as it measures
 profile/patient-technician	181	0	Later-card advice now says when a bet works, with the measured fold rate
 profile/range-narrator	183	0	The bet size quoted is the one the profile page prints
 profile/vocal-aggressor	199	0	Says what its narrow sizes reveal instead of claiming steadiness reads easier
 quiz/quiz-all-ins-and-side-pots	737	0	The unmatched 80 is a pot only the bettor can win, as pots.ts forms it
+scenario/eq-equity-against-one-known-hand	365	0	Says raising is left out, as the question asks only about a call or a fold
+scenario/eq-equity-against-the-whole-range	407	0	Leaves raising out as its face-up twin does, so only the range differs
+scenario/fl-heads-up-blind-reversal	407	0	Says raising is not evaluated, so the page gives one answer to call or fold
+scenario/fl-small-straight-beats-trips	334	0	Says raising is left out, as the question asks only whether to call
 scenario/rk-when-survival-outweighs-chip-ev	493	0	Names what the fold rests on that the app does not count

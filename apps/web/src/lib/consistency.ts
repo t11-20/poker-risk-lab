@@ -57,8 +57,8 @@ export interface Consistency {
    */
   readonly pricing: ConsistencyPricing;
   /**
-   * The scenario's assumptions set this action aside, so its rows, still shown in the Coach's table,
-   * were left out of the verdict. `pricing` is then `'action-not-priced'`.
+   * The scenario's assumptions set this action aside, so the Coach and the verdict leave it out.
+   * `pricing` is then `'action-not-priced'`.
    */
   readonly setAside: boolean;
   /**
@@ -198,13 +198,12 @@ export function foldAssumingActions(report: CoachReport): readonly ScenarioActio
 }
 
 /**
- * The fold-assumption sentence, naming the rows it moves. The next panel changes one fold frequency,
- * so it is pointed at only where the table has one: a row priced against the hands that continue has
- * a rate of its own.
+ * The fold-assumption sentence, naming the rows it moves. The fold control changes one frequency, so it
+ * is pointed at only where the table has one: a row priced against the hands that continue has its own.
  */
 export function foldAssumptionSentence(report: CoachReport): string {
   const opening =
-    'Both figures come from the table of actions further down. They rest on the assumptions above';
+    'The figures come from the table of actions further down. They rest on the assumptions above';
   const actions = foldAssumingActions(report);
   if (actions.length === 0) {
     return `${opening}. No row in this table assumes the opponent folds. Its figures move with the opponent’s range and the price. If you think either is wrong, that is the reasoning this scenario is for.`;
@@ -213,5 +212,5 @@ export function foldAssumptionSentence(report: CoachReport): string {
   if (report.candidates.some((candidate) => candidate.continuingShare !== undefined)) {
     return `${opening}, including how often the opponent folds to each size. Those rates are a guess, not a measurement. If you think they are wrong, the rows they move are the ${rows} rows.`;
   }
-  return `${opening}, including a guess at how often the opponent folds. If you think that guess is wrong, change it in the next panel. The ${rows} rows move with it.`;
+  return `${opening}, including a guess at how often the opponent folds. If you think that guess is wrong, open “Change the fold assumption” below. The ${rows} rows move with it.`;
 }

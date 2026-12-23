@@ -268,6 +268,31 @@ describe('the Lab index while the service says wait', () => {
   });
 });
 
+describe('the spot editor says what a copy adds', () => {
+  it('says it counts raising, only for a copy of a scenario that leaves raising out', () => {
+    let leftOut = 0;
+    let counted = 0;
+    for (const { id, actionsSetAside } of scenarios()) {
+      const html = markup(
+        createElement(
+          SearchParamsContext,
+          { value: new URLSearchParams({ from: id }) },
+          createElement(SpotEditor, { originals: builtInOriginals() }),
+        ),
+      );
+      const leavesOut = actionsSetAside?.includes('raise') === true;
+      assert.equal(
+        /The scenario leaves raising out\. This page counts a raise wherever one is possible/u.test(html),
+        leavesOut,
+        id,
+      );
+      if (leavesOut) leftOut += 1;
+      else counted += 1;
+    }
+    assert.ok(leftOut >= 1 && counted >= 1, `left out ${leftOut}, counted ${counted}: both must be reached`);
+  });
+});
+
 describe('the spot editor says the opponent help once', () => {
   it('prints each sentence once for five opponents, and every field still points at it', () => {
     const from = 'fl-same-cards-under-the-gun';

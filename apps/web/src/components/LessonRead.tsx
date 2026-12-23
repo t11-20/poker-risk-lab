@@ -4,8 +4,10 @@
 
 import { Button, browserAbandonedFocus } from '@prl/ui';
 import Link from 'next/link';
-import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { type ReactElement, type RefObject, useEffect, useRef, useState } from 'react';
 import {
+  goesOnAfterReading,
   LESSON_READ_CONFIRMATION,
   type LessonReadOutcome,
   lessonReadNote,
@@ -18,8 +20,8 @@ export interface LessonReadProps {
   readonly lessonId: string;
   readonly lessonTitle: string;
   readonly completed: boolean;
-  /** The link to the next lesson, drawn before the button. `null` where there is none. */
-  readonly children?: ReactNode;
+  /** Where the lesson goes on to. `null` when this page cannot open the next one. */
+  readonly next: { readonly href: string; readonly title: string } | null;
 }
 
 const IDLE: LessonReadOutcome = { state: 'idle' };
@@ -29,8 +31,34 @@ interface Press {
   readonly lessonId: string;
 }
 
+/** The guide's "Show me" opens a page as a link does, from a button. */
+const WAYS_OUT = 'a[href], .prl-tour__show';
+
+/**
+ * Set once the reader follows a link or goes Back. The lesson stays mounted until the page they chose is
+ * ready, so its unmounting comes too late to tell.
+ */
+function useChoseAnotherWay(): RefObject<boolean> {
+  const chose = useRef(false);
+  useEffect(() => {
+    const note = (event: Event): void => {
+      if (event.type === 'popstate' || (event.target instanceof Element && event.target.closest(WAYS_OUT))) {
+        chose.current = true;
+      }
+    };
+    document.addEventListener('click', note, true);
+    window.addEventListener('popstate', note);
+    return () => {
+      document.removeEventListener('click', note, true);
+      window.removeEventListener('popstate', note);
+    };
+  }, []);
+  return chose;
+}
+
 export function LessonRead(props: LessonReadProps): ReactElement {
-  const { lessonId, lessonTitle, completed, children = null } = props;
+  const { lessonId, lessonTitle, completed, next } = props;
+  const router = useRouter();
   const [press, setPress] = useState<Press | null>(null);
   const [submitted, setSubmitted] = useState<LessonReadOutcome>(IDLE);
   const outcome: LessonReadOutcome =
@@ -38,6 +66,7 @@ export function LessonRead(props: LessonReadProps): ReactElement {
 
   const posted = useRef(new Map<string, Press>());
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const nextLinkRef = useRef<HTMLAnchorElement>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const restoreFocus = useRef(false);
 
@@ -45,21 +74,33 @@ export function LessonRead(props: LessonReadProps): ReactElement {
   const submissions = useRef<AbortController | null>(null);
   useEffect(() => () => submissions.current?.abort(), []);
 
+  const choseAnotherWay = useChoseAnotherWay();
+
   useEffect(() => {
     if (press === null) return;
     if (posted.current.get(press.lessonId) === press) return;
 
     posted.current.set(press.lessonId, press);
+    choseAnotherWay.current = false;
     submissions.current ??= new AbortController();
     const signal = submissions.current.signal;
     setSubmitted({ state: 'pending' });
     void (async () => {
-      const next = await submitLessonRead(press.lessonId, signal);
+      const answer = await submitLessonRead(press.lessonId, signal);
       if (signal.aborted) return;
-      restoreFocus.current = shouldFocusLessonReadStatus(next, document.activeElement === buttonRef.current);
-      setSubmitted(next);
+      restoreFocus.current = shouldFocusLessonReadStatus(
+        answer,
+        document.activeElement === buttonRef.current,
+      );
+      setSubmitted(answer);
+      if (answer.state !== 'recorded') return;
+      const goesOn = goesOnAfterReading(answer, choseAnotherWay.current);
+      // Drops the router's stored pages first, or Back would show Learn and this lesson still unread.
+      router.refresh();
+      // Pressing the link, not `router.push`, so a slow lesson gets the same loading message as any link.
+      if (goesOn) nextLinkRef.current?.click();
     })();
-  }, [press]);
+  }, [press, router, choseAnotherWay]);
 
   const working = outcome.state === 'pending';
   const done = outcome.state === 'recorded';
@@ -73,14 +114,12 @@ export function LessonRead(props: LessonReadProps): ReactElement {
 
   return (
     <div className="prl-stack prl-learn-read">
-      {done && children === null ? null : (
+      {done && next === null ? null : (
         <div className="prl-btn-row">
-          {children}
           {done ? null : (
-            // Secondary, so "Next" stays the one primary action at the end of a lesson.
             <Button
               ref={buttonRef}
-              variant="secondary"
+              variant="primary"
               className="prl-learn-titled-btn"
               onClick={() => {
                 if (!working) setPress({ lessonId });
@@ -88,9 +127,23 @@ export function LessonRead(props: LessonReadProps): ReactElement {
               aria-disabled={working ? true : undefined}
               aria-busy={working ? true : undefined}
             >
-              {working ? 'Recording…' : 'Mark as read'}
-              {working ? null : <span className="prl-visually-hidden">{`: ${lessonTitle}`}</span>}
+              {working ? 'Recording…' : next === null ? 'Mark as read' : 'Mark as read and continue'}
+              {working ? null : (
+                <span className="prl-visually-hidden">{`: ${next === null ? lessonTitle : next.title}`}</span>
+              )}
             </Button>
+          )}
+          {/* A plain link while the lesson is unread, because it goes on without marking anything. */}
+          {next === null ? null : (
+            <Link
+              ref={nextLinkRef}
+              className={
+                done ? 'prl-btn prl-btn--primary prl-btn--md prl-learn-titled-btn' : 'prl-learn-read__skip'
+              }
+              href={next.href}
+            >
+              {`Next: ${next.title}`}
+            </Link>
           )}
         </div>
       )}

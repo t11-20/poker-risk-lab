@@ -96,7 +96,7 @@ export async function optionalProgress<T>(load: () => Promise<T>): Promise<T | n
   }
 }
 
-/** `null` when the API answers 404, or when there is no API and the fixture (9 of 17) lacks the body. */
+/** `null` when the API answers 404, or when there is no API and the fixture (10 of 17) lacks the body. */
 export async function loadLesson(lessonId: ContentId): Promise<LearnData<LessonResponse> | null> {
   // Fastify sends a 404 past the param length cap and a 400 if the content pattern rejects the id.
   // Neither is an outage, so the request must not be made and the page gets the missing lesson.
