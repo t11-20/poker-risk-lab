@@ -49,6 +49,7 @@ import {
   toCallOf,
   winnablePotOf,
 } from './coach-grade-oracle.ts';
+import { longestSentence, NEVER_SAID, PLAIN_TEMPLATES, readPlain } from './plain-line-oracle.ts';
 import { scenarioInput } from './scenario-input.ts';
 
 /** The bundled set when this was written; fewer means the directory read went wrong, not a smaller domain. */
@@ -1016,6 +1017,44 @@ test(`P09: no row is an action the engine did not offer — property-tested (${L
   }
   t.diagnostic(`spots where the engine withheld a bet or raise the stacks allow: ${dropped}`);
   assert.ok(dropped >= 50, `only ${dropped}`);
+});
+
+/** The river and flop spots again where nobody folds, and where seats still owe the bet. */
+function plainCases(): readonly Priced[] {
+  const neverFolds = SPOTS.slice(0, 600).map(({ spot, label }) => {
+    const { assumedFoldEquity: _rate, ...input } = spotInput(spot);
+    return spotCase(spot, `${label}, nobody folds`, buildCoachReport({ ...input, wholeRangeContinues: true }));
+  });
+  const draws = Array.from({ length: DRAW_CASES }, (_, n) => {
+    const spot = drawSpot(seeded(SPOT_SEED + 500_000 + n));
+    const priced = drawCase(spot, drawShares(spot), `draw ${n}`);
+    const { heroEquity } = priced.report.equity;
+    return {
+      ...priced,
+      sameHandsGap: (reading: Row, row: Row) => sameHandsGapOf(priced.ledger, heroEquity, reading, row),
+    };
+  });
+  return [...ALL_PRICED, ...generate(BEHIND_CASES, 200_000, seatsBehindSpot), ...neverFolds, ...draws];
+}
+
+/** These need a sampled share, a hand before the flop, or an action list the engine never sends. */
+const PLAIN_ELSEWHERE = ['guide', 'weak hand', 'sampled', 'nothing to compare'];
+
+test(`every plain line is one template, true of the rows and the pots it names, and short — proved (exhaustive over the bundled scenarios); property-tested (${GENERATED_LABEL}, seats behind, nobody folding, flop draws)`, (t) => {
+  const reached = new Map<string, number>();
+  for (const priced of plainCases()) {
+    const { plain } = priced.report.suggestion;
+    const { template, problem } = readPlain(priced);
+    assert.equal(problem, null, priced.label);
+    assert.ok(longestSentence(plain) <= 25, `${priced.label}: "${plain}"`);
+    assert.doesNotMatch(plain, NEVER_SAID, priced.label);
+    reached.set(template, (reached.get(template) ?? 0) + 1);
+  }
+  t.diagnostic(JSON.stringify(Object.fromEntries(reached)));
+  for (const template of PLAIN_TEMPLATES) {
+    if (PLAIN_ELSEWHERE.includes(template)) continue;
+    assert.ok((reached.get(template) ?? 0) >= 10, `${template}: reached ${reached.get(template) ?? 0}`);
+  }
 });
 
 const close1 = (said: string, value: number) => Math.abs(Number(said) - value) < 0.051;

@@ -39,7 +39,7 @@ import {
   evOfRaise,
   foldRateReaching,
 } from './ev.ts';
-import { chips, frac, percent, signedChips } from './format.ts';
+import { capitalised, chips, frac, percent, signedChips } from './format.ts';
 import {
   maximumOutsForRuleOf24,
   potOdds,
@@ -1724,10 +1724,6 @@ function lineName(row: ActionCandidate): string {
   return { fold: 'folding', check: 'checking', call: 'calling' }[row.action];
 }
 
-function capitalised(text: string): string {
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-}
-
 /**
  * The unbroken run of the reading's sizes, by size, that are eligible and within a big blind of it. The
  * calling set narrows in steps, so a middle size can be set aside while a larger one is not, and a run
@@ -1866,7 +1862,6 @@ function buildSuggestion(
   // priced against part of the range has to beat the best check or call when called, as before.
   const measured = candidates.filter((c) => !restsOnAssumedFoldEquity(c) && c.continuingShare === undefined);
   const measuredBest = Math.max(0, ...measured.map((c) => c.ev));
-  const barRow = measured.find((c) => c.ev === measuredBest);
   const setAsideBy = new Map<ActionCandidate, SetAside>();
   for (const c of ranked) {
     const why = setAsideFor(c, input, split, measuredBest);
@@ -1933,7 +1928,9 @@ function buildSuggestion(
     whatWouldChangeIt.push('A different assumption about the opponent range would change the numbers.');
   }
 
-  const bar = { name: barRow === undefined ? 'folding' : lineName(barRow), ev: measuredBest };
+  // Never a bet, even one every hand calls: "worth more than betting 60" says nothing about a bet of 40.
+  const barRow = ranked.find((c) => c.action !== 'bet' && c.action !== 'raise');
+  const bar = barRow === undefined ? null : { name: lineName(barRow), ev: barRow.ev };
   const plainCase = plainCaseOf(
     {
       best,
@@ -1961,7 +1958,7 @@ function buildSuggestion(
     if (plainCase.kind === 'near-tie') return 'The gap is under a quarter of a big blind.';
     if (smallMargin) {
       const gap = `${actionWord} is ahead of ${rivalName} by ${onlyUnits(margin)}.`;
-      return plainCase.kind === 'check' ? gap : `${gap} ${nearTie(rival)}`;
+      return plainCase.kind === 'weak-hand' ? `${gap} ${nearTie(rival)}` : gap;
     }
     if (confidence !== 'low' || overtaker === undefined) return ahead;
     return (
@@ -1971,7 +1968,7 @@ function buildSuggestion(
   };
   const reason =
     (cappedAhead ?? byMargin()) +
-    aheadOfCallersNote(best, bar, input, split) +
+    (bar === null ? '' : aheadOfCallersNote(best, bar, input, split)) +
     (setAside === '' ? readsCloserNote(ranked, best, rival, input, split) : setAside) +
     abovePotNote(ranked, best, setAsideBy, input);
 
@@ -2024,7 +2021,8 @@ interface ChosenOn {
   readonly rival: Rival | undefined;
   /** Every defensible size, as street totals. */
   readonly sizes: readonly number[];
-  readonly bar: { readonly name: string; readonly ev: number };
+  /** The choice worth the most with no bet or raise in it, or null where the table offers none. */
+  readonly bar: { readonly name: string; readonly ev: number } | null;
   readonly weakHand: boolean;
   readonly openBehind: CallIfTheyCall | null;
   /** Set only where sampling error is what makes the confidence low. */
@@ -2047,7 +2045,9 @@ function plainCaseOf(
   const sizes = { min: Math.min(own, ...chosen.sizes), max: Math.max(own, ...chosen.sizes) };
   const opens = plainAction(best.action, best.allIn === true, sizes);
   if (chosen.weakHand) return { kind: 'weak-hand' };
-  if (chosen.openBehind !== null) return { kind: 'players-behind', seats: chosen.openBehind.seats };
+  if (chosen.openBehind !== null) {
+    return { kind: 'players-behind', who: yetToMatch(chosen.openBehind), seats: chosen.openBehind.seats };
+  }
   if (rival !== undefined && rival.gap < 0) {
     return { kind: 'depends-on-callers', opens, rival: lineName(rival.row) };
   }
@@ -2068,13 +2068,18 @@ function plainCaseOf(
   if (chosen.overtaker !== undefined) {
     return { kind: 'sampled', opens, rival: lineName(chosen.overtaker.row) };
   }
-  if (best.action === 'fold' || best.action === 'call') {
-    const priced = ranked.find((row) => row.action === 'call');
-    if (priced === undefined) throw new CoachError(`internal: a ${best.action} reading has no call row`);
+  const priced = ranked.find((row) => row.action === 'call');
+  if (bar === null || (best.action === 'fold' && priced === undefined)) {
+    return { kind: 'nothing-to-compare', opens };
+  }
+  if (priced !== undefined && (best.action === 'fold' || best.action === 'call')) {
     // The call row publishes no share where the middle is several pots, each with its own.
     const layered = priced.potShareIfCalled === undefined;
-    if (best.action === 'fold') return { kind: 'fold', cost: priced.cost, onAverage: layered };
     const wins = equitySummary.perPlayer[0]?.win ?? 0;
+    if (best.action === 'fold') {
+      const mostlySplits = equitySummary.heroEquity > 2 * wins;
+      return { kind: 'fold', cost: priced.cost, onAverage: layered || mostlySplits };
+    }
     const needed = priced.cost / (input.contestablePot + priced.cost);
     return { kind: 'call', opens, cost: priced.cost, onAverage: layered || wins < needed };
   }
@@ -2456,12 +2461,8 @@ export function buildCoachReport(input: CoachInput): CoachReport {
 /** Read by `apps/bot`, which has no Scenario Lab and swaps this sentence for its own. */
 export const SCENARIO_LAB_POINTER = 'You can change it in the Scenario Lab.';
 
-function capitalisedLabel(label: string): string {
-  return `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
-}
-
 function namesList(labels: readonly string[]): string {
-  const named = labels.map(capitalisedLabel);
+  const named = labels.map(capitalised);
   return named.length === 1 ? (named[0] ?? '') : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`;
 }
 

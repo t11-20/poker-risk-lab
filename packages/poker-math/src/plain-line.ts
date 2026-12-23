@@ -4,14 +4,14 @@
  */
 
 import type { CoachSuggestion } from '@prl/contracts';
-import { chips } from './format.ts';
+import { capitalised, chips } from './format.ts';
 
 type SizedAction = Extract<CoachSuggestion['action'], 'bet' | 'raise'>;
 
 export type PlainCase =
   | { readonly kind: 'weak-hand' }
   /** A fold that a call beats once the players who still owe the bet call too. */
-  | { readonly kind: 'players-behind'; readonly seats: number }
+  | { readonly kind: 'players-behind'; readonly who: string; readonly seats: number }
   /** Another line is ahead like for like, and was set aside for resting on who calls it. */
   | { readonly kind: 'depends-on-callers'; readonly opens: string; readonly rival: string }
   | {
@@ -23,6 +23,8 @@ export type PlainCase =
       readonly gap: string;
     }
   | { readonly kind: 'sampled'; readonly opens: string; readonly rival: string }
+  /** No check or call was offered, so there is no price to set this against. */
+  | { readonly kind: 'nothing-to-compare'; readonly opens: string }
   /** `onAverage` where split pots, not wins alone, settle whether the call pays. */
   | { readonly kind: 'fold'; readonly cost: number; readonly onAverage: boolean }
   | { readonly kind: 'call'; readonly opens: string; readonly cost: number; readonly onAverage: boolean }
@@ -33,10 +35,6 @@ export type PlainCase =
 
 function unitsOf(cost: number): string {
   return `${chips(cost)} ${cost === 1 ? 'unit' : 'units'}`;
-}
-
-function capitalised(text: string): string {
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 }
 
 /** The action as an order of words, with its sizes. "Raise to 60 to 90" would read as two raises. */
@@ -58,11 +56,16 @@ export function plainAction(
 export function plainLineFor(reading: PlainCase): string {
   switch (reading.kind) {
     case 'weak-hand':
-      return 'Close. The price is good, but a weak hand often folds to a later bet and wins less than this.';
+      return (
+        'Close. The price is good, but a weak hand often folds to a later bet and wins less than your ' +
+        'share suggests.'
+      );
     case 'players-behind': {
-      const who =
-        reading.seats === 1 ? 'the player after you calls' : `the ${reading.seats} players after you call`;
-      return `Close. Folding is ahead if you count only the pot now. If ${who} too, calling pays.`;
+      const call = reading.seats === 1 ? 'calls' : 'call';
+      return (
+        'Close. Folding is ahead if you count only the pot now. ' +
+        `If ${reading.who} ${call} too, calling pays.`
+      );
     }
     case 'depends-on-callers':
       return `${reading.opens}. ${capitalised(reading.rival)} could be worth more, but that depends on who calls.`;
@@ -80,7 +83,9 @@ export function plainLineFor(reading: PlainCase): string {
       );
     }
     case 'sampled':
-      return `${reading.opens}, but only just. Your share is an estimate, and ${reading.rival} could be ahead.`;
+      return `${reading.opens}, but it is not clear-cut. Your share is an estimate, and ${reading.rival} could be ahead.`;
+    case 'nothing-to-compare':
+      return `${reading.opens}. The table offers no check or call to compare it with.`;
     case 'fold':
       return reading.onAverage
         ? `Fold. Calling costs ${unitsOf(reading.cost)} and wins back less than that on average.`
