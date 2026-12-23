@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { CoachInput } from '../src/coach.ts';
 import { coachInputFor } from '../src/coach-view.ts';
+import { strengthTable } from '../src/hand-ranking.ts';
 import {
   GUIDE_PRICE_NOTE,
   guideAssumptions,
@@ -125,22 +126,64 @@ describe('the words', () => {
   const SPOT = { callTo: 90, raiseSizes: { min: 100, max: 200 }, canWinAtOnce: true };
   const EVERY = BETS.flatMap((bet) => TABLES.map((table) => ({ ...table, bet })));
 
-  it('never prints 0%, or figures that disagree with the action', () => {
+  /** Counted from the measured equities, so a hand that only ties is not called stronger. */
+  const shareWhere = (keeps: (equity: number) => boolean) =>
+    strengthTable()
+      .entries.filter((entry) => keeps(entry.equityVsRandom))
+      .reduce((sum, { label }) => sum + (label.length === 2 ? 6 : label.endsWith('s') ? 4 : 12), 0) / 13.26;
+
+  it('places every hand truthfully, and never prints figures that disagree with the action', () => {
+    assert.equal(shareWhere(() => true).toFixed(6), '100.000000');
+    const said = { top: new Set<string>(), stronger: new Set<string>() };
     let decimals = 0;
     for (const { strong, others, bet } of EVERY) {
       for (const { cards, label } of HANDS) {
         const guide = guideAt(cards, strong, others, bet);
         assert.ok(guide !== null);
         const { action, plain } = guideSuggestion(guide, SPOT);
-        const [hand, played] = [...plain.matchAll(/the top ([\d.]+)%/gu)].map((match) => match[1] ?? '');
-        assert.ok(hand !== undefined && played !== undefined, plain);
-        assert.ok(Number(hand) >= 1, plain);
-        assert.equal(action === 'fold', Number(hand) > Number(played), `${label}: ${plain}`);
-        if (hand.includes('.')) decimals += 1;
-        assert.equal(hand.split('.')[1]?.length, played.split('.')[1]?.length, plain);
+        const where = `${label}: ${plain}`;
+        const played = /the guide plays the top ([\d.]+)%\.$/u.exec(plain)?.[1];
+        assert.ok(played !== undefined, where);
+        const own = strengthTable().entries.find((entry) => entry.label === label)?.equityVsRandom;
+        assert.ok(own !== undefined, where);
+        const stronger = /\. About (\d+)% of starting hands are stronger\./u.exec(plain)?.[1];
+        const top = /\. Your hand is in the top ([\d.]+)%/u.exec(plain)?.[1];
+        assert.equal((stronger === undefined) !== (top === undefined), true, where);
+        if (stronger !== undefined) {
+          said.stronger.add(label);
+          assert.ok(Math.abs(Number(stronger) - shareWhere((equity) => equity > own)) <= 0.5, where);
+          assert.equal(action, 'fold', where);
+          assert.ok(Number(stronger) > 50 && Number(stronger) > Number(played), where);
+          continue;
+        }
+        assert.ok(top !== undefined);
+        said.top.add(label);
+        assert.ok(shareWhere((equity) => equity > own) <= 50.5, where);
+        assert.ok(Number(top) >= 1, where);
+        assert.ok(Number(top) === 1 || Math.abs(Number(top) - guide.handPercent) <= 0.5, where);
+        assert.equal(action === 'fold', Number(top) > Number(played), where);
+        if (top.includes('.')) decimals += 1;
+        assert.equal(top.split('.')[1]?.length, played.split('.')[1]?.length, where);
       }
     }
     assert.ok(decimals > 0, 'some hand sits close enough to need decimals');
+    assert.ok(said.stronger.size > 60 && said.top.size > 60, `${said.stronger.size} and ${said.top.size}`);
+    assert.equal(said.stronger.size + said.top.size, 169, 'each hand reads one way at every table');
+  });
+
+  it('says how many hands beat a weak one, and what a strong one is in the top of', () => {
+    const plainOf = (label: string) => {
+      const guide = guideAt(cardsOf(label), 0, 5);
+      assert.ok(guide !== null, label);
+      return guideSuggestion(guide, SPOT).plain;
+    };
+    const REST = 'With 5 other players still in, the guide plays the top 13%.';
+    assert.equal(plainOf('54o'), `Starting guide: fold. About 86% of starting hands are stronger. ${REST}`);
+    assert.equal(plainOf('32o'), `Starting guide: fold. About 99% of starting hands are stronger. ${REST}`);
+    assert.equal(
+      plainOf('AKo'),
+      `Starting guide: raise. Your hand is in the top 5% of starting hands. ${REST}`,
+    );
   });
 
   it('keeps every sentence to 25 words and inside the guardrail', () => {
