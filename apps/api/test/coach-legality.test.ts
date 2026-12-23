@@ -125,6 +125,7 @@ describe('the legal-action set crosses the worker boundary', () => {
       suggestion: {
         action: 'raise' as const,
         confidence: 'reasonable' as const,
+        plain: 'fabricated',
         reason: 'fabricated',
         whatWouldChangeIt: ['fabricated'],
       },

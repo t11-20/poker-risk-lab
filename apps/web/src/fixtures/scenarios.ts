@@ -578,6 +578,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         max: 65,
       },
       confidence: 'moderate',
+      plain: 'Call. It costs 65 units and you win often enough to pay for it.',
       reason: 'Calling is ahead by 15.0 units over raising to 130.',
       whatWouldChangeIt: [
         'A wider opponent range would raise your equity and can flip a fold into a call.',
@@ -753,6 +754,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     suggestion: {
       action: 'fold',
       confidence: 'reasonable',
+      plain: 'Fold. Calling costs 100 units and you win too rarely to pay for it.',
       reason: 'Folding is ahead by 63.6 units over calling.',
       whatWouldChangeIt: [
         'A wider opponent range would raise your equity and can flip a fold into a call.',
@@ -898,8 +900,10 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     suggestion: {
       action: 'fold',
       confidence: 'low',
+      plain:
+        'Close. Folding and calling are worth almost the same here. The reading leans to folding by 3.0 units.',
       reason:
-        'Folding is ahead of calling by only 3.0 units. That is a near tie, under a quarter of a big blind. Raising to 170 looks better only on a guess that they fold 30% of the time. It beats folding only if they fold more than 15.1% of the time.',
+        'The gap is under a quarter of a big blind. Raising to 170 beats folding only if they fold more than 15.1% of the time. The table guesses 30%.',
       whatWouldChangeIt: [
         'A wider opponent range would raise your equity and can flip a fold into a call.',
         'A narrower, stronger range does the opposite.',
@@ -1105,6 +1109,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         max: 520,
       },
       confidence: 'reasonable',
+      plain: 'Bet 520. It is worth more than checking, even if you are called.',
       reason:
         'Betting is ahead by 143.2 units over checking. Betting 520 is more than the pot. It stays because a pot-sized bet would leave under a third of the pot behind. Its figure assumes the same hands call any size. Real opponents fold more of the hands you beat as bets grow.',
       whatWouldChangeIt: [
@@ -1214,6 +1219,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     suggestion: {
       action: 'fold',
       confidence: 'reasonable',
+      plain: 'Fold. Calling costs 540 units and you win too rarely to pay for it.',
       reason: 'Folding is ahead by 189.7 units over calling.',
       whatWouldChangeIt: [
         'A wider opponent range would raise your equity and can flip a fold into a call.',
@@ -1368,8 +1374,10 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         max: 60,
       },
       confidence: 'low',
+      plain:
+        'Close. Calling and raising to 100 are worth almost the same if the raise is called. The reading leans to calling by 4.3 units.',
       reason:
-        'Calling is ahead of raising to 100 (if always called) by only 4.3 units. That is a near tie, under a quarter of a big blind. Raising to 100 looks better only on a guess that they fold 40% of the time. It beats calling only if they fold more than 4% of the time.',
+        'The gap is under a quarter of a big blind. Raising to 100 beats calling only if they fold more than 4% of the time. The table guesses 40%.',
       whatWouldChangeIt: [
         'A wider opponent range would raise your equity and can flip a fold into a call.',
         'A narrower, stronger range does the opposite.',

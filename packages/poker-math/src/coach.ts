@@ -39,7 +39,7 @@ import {
   evOfRaise,
   foldRateReaching,
 } from './ev.ts';
-import { chips, frac, percent, signedChips } from './format.ts';
+import { capitalised, chips, frac, percent, signedChips } from './format.ts';
 import {
   maximumOutsForRuleOf24,
   potOdds,
@@ -48,6 +48,7 @@ import {
   ruleOf24Accuracy,
 } from './odds.ts';
 import { computeOuts, type OutsResult, standingPhraseOf } from './outs.ts';
+import { type PlainCase, plainAction, plainLineFor } from './plain-line.ts';
 import { exactRange, type ParsedRange } from './ranges.ts';
 import { sprBandFor, sprPlaces } from './spr-band.ts';
 import { effectiveStack, type SizingOption, sizingOptionAt, stackToPotRatio } from './stacks.ts';
@@ -1427,9 +1428,11 @@ function foldRateNote(row: ActionCandidate, reading: ActionCandidate, input: Coa
       shown === bar ? 'a fraction of a unit more in the table' : `more in the table, ${shown} against ${bar}`;
     return ` ${line} shows ${more}. That figure assumes ${folds}.`;
   }
-  const shown = ` ${line} looks better only on a guess that they fold ${shareOf(row.foldEquityAssumed ?? 0)} of the time.`;
   const needed = foldRateReaching(reading.ev, whenFolded, whenCalled);
-  return `${shown} It beats ${reading.action}ing only if they fold more than ${percent(needed)} of the time.`;
+  return (
+    ` ${line} beats ${reading.action}ing only if they fold more than ${percent(needed)} of the time. ` +
+    `The table guesses ${shareOf(row.foldEquityAssumed ?? 0)}.`
+  );
 }
 
 /**
@@ -1449,7 +1452,7 @@ function aheadOfCallersNote(
     throw new CoachError(`internal: ${lineName(best)} is the reading but is ${-ahead} behind ${bar.name}.`);
   }
   const by = ahead.toFixed(1) === '0.0' ? 'no less than' : `${ahead.toFixed(1)} units more than`;
-  return ` Called only by the strongest ${shareOf(share)} of the range, ${lineName(best)} is still worth ${by} ${bar.name}.`;
+  return ` Called only by the strongest ${shareOf(share)}, ${lineName(best)} is worth ${by} ${bar.name}.`;
 }
 
 /** Why a row cannot be the reading. Either way the margin counts it as always called. */
@@ -1496,7 +1499,7 @@ function abovePotNote(
   const shown = ranked.find((row) => setAside.get(row) === 'above-pot');
   if (shown === undefined || shown.ev <= best.ev) return '';
   const kind = shown.action === 'bet' ? 'bet' : 'raise';
-  const limit = `So the reading stops at a pot-sized ${kind}, or all in if that is at most twice the pot.`;
+  const limit = `The reading stops at a pot-sized ${kind}, or an all-in up to twice the pot.`;
   if (shown.continuingShare !== undefined) {
     return ` ${capitalised(lineName(shown))} shows a higher figure, but only on a guess about how often a ${kind} that large is called. ${limit}`;
   }
@@ -1634,7 +1637,7 @@ function cappedAheadOf(
   if (margin >= 0 || rival === undefined || setAside.get(rival.row) !== 'above-pot') return null;
   return (
     `${ACTION_GERUND[best.action]} is the reading only because ${lineName(rival.row)} is more than the pot. ` +
-    `${capitalised(nameOfRival(rival))} is ahead by ${(-margin).toFixed(1)} units, so treat this as close.`
+    `${capitalised(nameOfRival(rival))} is ahead by ${(-margin).toFixed(1)} units.`
   );
 }
 
@@ -1719,10 +1722,6 @@ function lineName(row: ActionCandidate): string {
   if (row.action === 'bet') return `betting ${chips(row.to ?? row.cost)}`;
   if (row.action === 'raise') return `raising to ${chips(row.to ?? row.cost)}`;
   return { fold: 'folding', check: 'checking', call: 'calling' }[row.action];
-}
-
-function capitalised(text: string): string {
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 }
 
 /**
@@ -1863,7 +1862,6 @@ function buildSuggestion(
   // priced against part of the range has to beat the best check or call when called, as before.
   const measured = candidates.filter((c) => !restsOnAssumedFoldEquity(c) && c.continuingShare === undefined);
   const measuredBest = Math.max(0, ...measured.map((c) => c.ev));
-  const barRow = measured.find((c) => c.ev === measuredBest);
   const setAsideBy = new Map<ActionCandidate, SetAside>();
   for (const c of ranked) {
     const why = setAsideFor(c, input, split, measuredBest);
@@ -1894,7 +1892,7 @@ function buildSuggestion(
 
   assertRepriced(candidates, input, split);
   const overtaker = overtakerOf(ranked, eligible, best, input, split, intervalPoints);
-  const smallMargin = marginInBigBlinds < 0.25;
+  const smallMargin = isNearTie(margin, input.bigBlind);
   let confidence = confidenceFor(marginInBigBlinds, overtaker === undefined ? 0 : intervalPoints);
   // The call row is the least a call is worth if nobody raises, so a fold it loses only there is open.
   const openBehind = best.action === 'fold' && behind !== null && behind.ev > 0 ? behind : null;
@@ -1924,31 +1922,53 @@ function buildSuggestion(
   }
   whatWouldChangeIt.push(...seatsBehindNotes(best.action, input.toCall, behind, equitySummary.heroEquity));
   whatWouldChangeIt.push(...closeGapNotes(margin, input.bigBlind, rivalName, cappedAhead));
-  const caution = weakHandCaution(best.action, input, bettingCanFollow);
-  whatWouldChangeIt.push(...caution);
+  const weakHand = isWeakPreflopCall(best.action, input, bettingCanFollow);
+  if (weakHand) whatWouldChangeIt.push(WEAK_HAND_CAUTION);
   if (whatWouldChangeIt.length === 0) {
     whatWouldChangeIt.push('A different assumption about the opponent range would change the numbers.');
   }
 
-  // In units, to match every figure beside it on the panel. The fold-rate note, when there is one,
-  // says why a row the table shows higher is not the reading.
+  // Never a bet, even one every hand calls: "worth more than betting 60" says nothing about a bet of 40.
+  const barRow = ranked.find((c) => c.action !== 'bet' && c.action !== 'raise');
+  const bar = barRow === undefined ? null : { name: lineName(barRow), ev: barRow.ev };
+  const plainCase = plainCaseOf(
+    {
+      best,
+      rival,
+      sizes: sameActionSizes,
+      bar,
+      weakHand,
+      openBehind,
+      overtaker: confidence === 'low' ? overtaker : undefined,
+    },
+    ranked,
+    input,
+    equitySummary,
+    split,
+  );
+
+  // In units, to match every figure beside it on the panel. The plain line is read first, so the reason
+  // does not repeat it. The fold-rate note, when there is one, says why a higher row is not the reading.
   const actionWord = ACTION_GERUND[best.action];
   const setAside = best.action === top.action ? '' : foldRateNote(top, best, input, split);
   const ahead = `${actionWord} is ahead by ${margin.toFixed(1)} units over ${rivalName}.`;
-  const byMargin =
-    margin < 0 && rival?.byCallers === true
-      ? sameHandsBehind(best, rival, -margin, measuredBest)
-      : openBehind !== null
-        ? `${ahead} The price leaves out what ${yetToMatch(openBehind)} would add, so treat this as close.`
-        : confidence === 'low' && smallMargin
-          ? `${actionWord} is ahead of ${rivalName} by ${onlyUnits(margin)}. ${nearTie(rival)}`
-          : confidence === 'low' && overtaker !== undefined
-            ? `${ahead} Your share is an estimate, ±${intervalPoints.toFixed(2)} points. At the ${overtaker.end} end, ${nameOfRival(overtaker)} is ahead by ${overtaker.ahead.toFixed(1)} units, so treat this as close.`
-            : ahead;
-  const bar = { name: barRow === undefined ? 'folding' : lineName(barRow), ev: measuredBest };
+  const byMargin = (): string => {
+    if (margin < 0 && rival?.byCallers === true) return sameHandsBehind(best, rival, -margin, measuredBest);
+    if (plainCase.kind === 'players-behind') return ahead;
+    if (plainCase.kind === 'near-tie') return 'The gap is under a quarter of a big blind.';
+    if (smallMargin) {
+      const gap = `${actionWord} is ahead of ${rivalName} by ${onlyUnits(margin)}.`;
+      return plainCase.kind === 'weak-hand' ? `${gap} ${nearTie(rival)}` : gap;
+    }
+    if (confidence !== 'low' || overtaker === undefined) return ahead;
+    return (
+      `${ahead} At the ${overtaker.end} end of your share, ±${intervalPoints.toFixed(2)} points, ` +
+      `${nameOfRival(overtaker)} is ahead by ${overtaker.ahead.toFixed(1)} units.`
+    );
+  };
   const reason =
-    [cappedAhead ?? byMargin, ...caution].join(' ') +
-    aheadOfCallersNote(best, bar, input, split) +
+    (cappedAhead ?? byMargin()) +
+    (bar === null ? '' : aheadOfCallersNote(best, bar, input, split)) +
     (setAside === '' ? readsCloserNote(ranked, best, rival, input, split) : setAside) +
     abovePotNote(ranked, best, setAsideBy, input);
 
@@ -1957,7 +1977,8 @@ function buildSuggestion(
     ...(sameActionSizes.length > 0
       ? { sizeRange: { min: Math.min(...sameActionSizes), max: Math.max(...sameActionSizes) } }
       : {}),
-    confidence: caution.length > 0 ? 'low' : confidence,
+    confidence: weakHand ? 'low' : confidence,
+    plain: plainLineFor(plainCase),
     reason,
     whatWouldChangeIt,
   };
@@ -1967,11 +1988,12 @@ function buildSuggestion(
  * A preflop call can be ahead on price with any two cards, because the share counts five free cards. So a
  * hand the starting guide plays at no table says so, and claims no more than low confidence.
  */
-function weakHandCaution(action: CoachAction, input: CoachInput, bettingCanFollow: boolean): string[] {
-  if (input.street !== 'preflop' || action !== 'call' || !bettingCanFollow) return [];
-  if (startingHandPercent(input.heroCards) <= guidePlaysPercent(0, 1)) return [];
-  return ['A weak hand often folds to a later bet, so it wins less than this share suggests.'];
+function isWeakPreflopCall(action: CoachAction, input: CoachInput, bettingCanFollow: boolean): boolean {
+  if (input.street !== 'preflop' || action !== 'call' || !bettingCanFollow) return false;
+  return startingHandPercent(input.heroCards) > guidePlaysPercent(0, 1);
 }
+
+const WEAK_HAND_CAUTION = 'A weak hand often folds to a later bet, so it wins less than this share suggests.';
 
 /** The starting guide's reading. A raise is offered at the bar's own sizes, and only where it is priced. */
 function guideReading(
@@ -1991,6 +2013,94 @@ function guideReading(
     raiseSizes: canRaise ? { min: sizeOf('half'), max: sizeOf('pot') } : null,
     canWinAtOnce: input.opponentStacks.every((opponent) => opponent.behind > 0),
   });
+}
+
+/** What the reading was chosen on, as the plain line needs it. */
+interface ChosenOn {
+  readonly best: ActionCandidate;
+  readonly rival: Rival | undefined;
+  /** Every defensible size, as street totals. */
+  readonly sizes: readonly number[];
+  /** The choice worth the most with no bet or raise in it, or null where the table offers none. */
+  readonly bar: { readonly name: string; readonly ev: number } | null;
+  readonly weakHand: boolean;
+  readonly openBehind: CallIfTheyCall | null;
+  /** Set only where sampling error is what makes the confidence low. */
+  readonly overtaker: Overtaker | undefined;
+}
+
+/**
+ * The case the plain line is written for, first match wins. A case that needs its own words comes before
+ * the general one, because "you win too rarely" is false of split pots and "almost the same" of a rival ahead.
+ */
+function plainCaseOf(
+  chosen: ChosenOn,
+  ranked: readonly ActionCandidate[],
+  input: CoachInput,
+  equitySummary: EquitySummary,
+  split: PotSplit,
+): PlainCase {
+  const { best, rival, bar } = chosen;
+  const own = best.to ?? best.cost;
+  const sizes = { min: Math.min(own, ...chosen.sizes), max: Math.max(own, ...chosen.sizes) };
+  const opens = plainAction(best.action, best.allIn === true, sizes);
+  if (chosen.weakHand) return { kind: 'weak-hand' };
+  if (chosen.openBehind !== null) {
+    return { kind: 'players-behind', who: yetToMatch(chosen.openBehind), seats: chosen.openBehind.seats };
+  }
+  if (rival !== undefined && rival.gap < 0) {
+    return { kind: 'depends-on-callers', opens, rival: lineName(rival.row) };
+  }
+  // Giving up the hand is not close to a free check, however little the hand is worth.
+  const freeCheck = best.action === 'check' && rival?.row.action === 'fold';
+  if (rival !== undefined && isNearTie(rival.gap, input.bigBlind) && !freeCheck) {
+    const { action } = rival.row;
+    return {
+      kind: 'near-tie',
+      best: lineName(best),
+      rival: lineName(rival.row),
+      ...(rival.alwaysCalled && (action === 'bet' || action === 'raise')
+        ? { called: { by: rival.byCallers ? 'callers' : 'anyone', action } }
+        : {}),
+      gap: gapUnits(rival.gap),
+    };
+  }
+  if (chosen.overtaker !== undefined) {
+    return { kind: 'sampled', opens, rival: lineName(chosen.overtaker.row) };
+  }
+  const priced = ranked.find((row) => row.action === 'call');
+  if (bar === null || (best.action === 'fold' && priced === undefined)) {
+    return { kind: 'nothing-to-compare', opens };
+  }
+  if (priced !== undefined && (best.action === 'fold' || best.action === 'call')) {
+    // The call row publishes no share where the middle is several pots, each with its own.
+    const layered = priced.potShareIfCalled === undefined;
+    const wins = equitySummary.perPlayer[0]?.win ?? 0;
+    if (best.action === 'fold') {
+      const mostlySplits = equitySummary.heroEquity > 2 * wins;
+      return { kind: 'fold', cost: priced.cost, onAverage: layered || mostlySplits };
+    }
+    const needed = priced.cost / (input.contestablePot + priced.cost);
+    return { kind: 'call', opens, cost: priced.cost, onAverage: layered || wins < needed };
+  }
+  const sized = ranked.filter((row) => row.action === 'bet' || row.action === 'raise');
+  if (best.action === 'check') {
+    const other = sized[0]?.action;
+    return {
+      kind: 'check',
+      other: other === 'bet' || other === 'raise' ? other : null,
+      otherIsAhead: sized.some((row) => row.ev > best.ev),
+    };
+  }
+  const whenCalled = sized
+    .filter(({ to }) => to !== undefined && sizes.min <= to && to <= sizes.max)
+    .map((row) => branchesOf(row, input, split).calledAtWorst);
+  // As the reason prints the same gap: under 0.05 units is "no less than", not "more than".
+  return { kind: 'sized', opens, bar: bar.name, more: Math.min(...whenCalled) - bar.ev >= 0.05 };
+}
+
+function isNearTie(gap: number, bigBlind: number): boolean {
+  return gap / bigBlind < 0.25;
 }
 
 /** A tie measured against the hands that call holds only against them, so it says so. */
@@ -2351,12 +2461,8 @@ export function buildCoachReport(input: CoachInput): CoachReport {
 /** Read by `apps/bot`, which has no Scenario Lab and swaps this sentence for its own. */
 export const SCENARIO_LAB_POINTER = 'You can change it in the Scenario Lab.';
 
-function capitalisedLabel(label: string): string {
-  return `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
-}
-
 function namesList(labels: readonly string[]): string {
-  const named = labels.map(capitalisedLabel);
+  const named = labels.map(capitalised);
   return named.length === 1 ? (named[0] ?? '') : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`;
 }
 
@@ -2458,9 +2564,13 @@ function percentOfTime(rate: number): string {
   return `${(rate * 100).toFixed(0)}% of the time`;
 }
 
-/** A small gap in units, said as under 0.05 where one decimal would print it as nothing at all. */
 function onlyUnits(margin: number): string {
-  return Math.abs(margin) < 0.05 ? 'under 0.05 units' : `only ${margin.toFixed(1)} units`;
+  return `${Math.abs(margin) < 0.05 ? '' : 'only '}${gapUnits(margin)}`;
+}
+
+/** A small gap in units, said as under 0.05 where one decimal would print it as nothing at all. */
+function gapUnits(margin: number): string {
+  return Math.abs(margin) < 0.05 ? 'under 0.05 units' : `${margin.toFixed(1)} units`;
 }
 
 /** Whole percents, except where that would round part of the range to all of it or none. */

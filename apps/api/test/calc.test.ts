@@ -755,6 +755,7 @@ describe('POST /math/coach', () => {
 
         const advice = objectAt(shape, 'suggestion');
         assert.ok(['low', 'moderate', 'reasonable'].includes(String(advice['confidence'])));
+        assert.match(String(advice['plain']), /^(?:Bet|Call|Check|Close|Fold|Raise)\b.*\.$/u, spot.label);
         const changes = advice['whatWouldChangeIt'];
         assert.ok(Array.isArray(changes) && changes.length > 0, `${spot.label}: no "what would change it"`);
         // There must never be a field that can say "correct".

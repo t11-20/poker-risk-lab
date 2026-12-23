@@ -12,6 +12,8 @@ import { strengthOf } from '../src/hand-ranking.ts';
 import { call, cardsOf, fold, HANDS, raiseTo, spotOf, viewAfter } from './support/live-preflop.ts';
 
 const CAUTION = 'A weak hand often folds to a later bet, so it wins less than this share suggests.';
+const PLAIN =
+  'Close. The price is good, but a weak hand often folds to a later bet and wins less than your share suggests.';
 
 /** The button raises to 20 and the small blind folds, so the big blind closes the action. */
 const BUTTON_RAISES: readonly Action[] = [fold, fold, fold, raiseTo(20), fold];
@@ -21,11 +23,12 @@ const read = (label: string, spot: CoachSpot = SPOT) =>
   buildCoachReport(coachInputFor({ ...spot, heroCards: cardsOf(label) }));
 
 describe('a weak hand calling before the flop', () => {
-  it('72o still reads call, at low confidence, with the caution second', () => {
+  it('72o still reads call, at low confidence, with the caution as its plain line', () => {
     const { suggestion, candidates } = read('72o');
     assert.equal(suggestion.action, 'call');
     assert.equal(suggestion.confidence, 'low');
-    assert.equal(suggestion.reason.split(/(?<=\.)\s/u)[1], CAUTION);
+    assert.equal(suggestion.plain, PLAIN);
+    assert.ok(!suggestion.reason.includes('weak hand'), 'said once above the fold');
     assert.equal(suggestion.whatWouldChangeIt.at(-1), CAUTION);
     assert.equal(suggestion.basis, undefined, 'it is still a units reading');
     assert.equal(candidates.find((row) => row.action === 'call')?.ev.toFixed(1), '2.9', 'the figure stays');
@@ -34,6 +37,7 @@ describe('a weak hand calling before the flop', () => {
   it('T9s, inside the stronger half, does not get it', () => {
     const { suggestion } = read('T9s');
     assert.equal(suggestion.action, 'call');
+    assert.notEqual(suggestion.plain, PLAIN);
     assert.ok(!JSON.stringify(suggestion).includes(CAUTION));
   });
 
@@ -41,7 +45,8 @@ describe('a weak hand calling before the flop', () => {
     let weak = 0;
     for (const { label } of HANDS) {
       const { suggestion } = read(label);
-      const cautioned = suggestion.reason.includes(CAUTION);
+      const cautioned = suggestion.plain === PLAIN;
+      assert.equal(suggestion.whatWouldChangeIt.includes(CAUTION), cautioned, label);
       const percent = strengthOf(label)?.cumulativePercent ?? 0;
       assert.equal(cautioned, suggestion.action === 'call' && percent > 50, label);
       if (cautioned) {
@@ -52,12 +57,13 @@ describe('a weak hand calling before the flop', () => {
     assert.ok(weak >= 50, `${weak} weak calls`);
   });
 
-  it('follows the whole claim about the call, not the first half of a near tie', () => {
-    const { reason } = read('J4s').suggestion;
+  it('takes the plain line from a near tie, so the reason says the tie', () => {
+    const { plain, reason } = read('J4s').suggestion;
+    assert.equal(plain, PLAIN);
     assert.ok(
       reason.startsWith(
         'Calling is ahead of raising to 30 (if always called) by only 2.5 units. That is a near tie, under ' +
-          `a quarter of a big blind. ${CAUTION} Raising to 30 `,
+          'a quarter of a big blind. Raising to 30 ',
       ),
       reason,
     );
@@ -69,7 +75,7 @@ describe('a weak hand calling before the flop', () => {
       const { suggestion } = read(label, limped);
       const weak = !['JTs', '33'].includes(label);
       assert.equal(suggestion.confidence, weak ? 'low' : 'moderate', label);
-      assert.equal(suggestion.reason.includes(CAUTION), weak, label);
+      assert.equal(suggestion.plain === PLAIN, weak, label);
     }
   });
 
@@ -77,11 +83,11 @@ describe('a weak hand calling before the flop', () => {
     const allIn = viewAfter(BUTTON_RAISES, [20, 1_000, 1_000, 1_000, 1_000, 1_000]);
     const report = read('72o', spotOf(allIn));
     assert.equal(report.suggestion.action, 'call');
-    assert.ok(!report.suggestion.reason.includes(CAUTION));
+    assert.ok(!JSON.stringify(report.suggestion).includes('A weak hand'));
   });
 
   it('needs no guide, so the Lab and the spot editor say it too', () => {
     const { preflopGuide: _asked, ...described } = SPOT;
-    assert.ok(read('72o', described).suggestion.reason.includes(CAUTION));
+    assert.equal(read('72o', described).suggestion.plain, PLAIN);
   });
 });

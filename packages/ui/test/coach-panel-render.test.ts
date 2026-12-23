@@ -16,10 +16,7 @@ import { SPLIT_POTS, UI_LABELS, UI_TIPS } from '../src/tips.ts';
 import { findAll, hasClass, type MarkupElement, markupTree } from './support/markup-tree.ts';
 import { loadComponent } from './support/render-component.ts';
 
-async function render(
-  report: CoachReport,
-  options: { readingFirst?: boolean; title?: string } = {},
-): Promise<string> {
+async function render(report: CoachReport, options: { title?: string } = {}): Promise<string> {
   const CoachPanel = await loadComponent<{ report: CoachReport } & typeof options>(
     'components/CoachPanel',
     'CoachPanel',
@@ -114,6 +111,7 @@ const NINE_OUT_DRAW: CoachReport = {
     action: 'call',
     sizeRange: { min: 50, max: 50 },
     confidence: 'moderate',
+    plain: 'Call. It costs 50 units and you win often enough to pay for it.',
     reason: 'Calling is ahead by 9.2 units over folding.',
     whatWouldChangeIt: ['A narrower, stronger range does the opposite.'],
   },
@@ -165,6 +163,7 @@ const CHECKED_TO: CoachReport = {
   suggestion: {
     action: 'check',
     confidence: 'reasonable',
+    plain: 'Check. It is free, and a bet is not worth more here.',
     reason: 'Checking is ahead by 0.4 units over betting 50.',
     whatWouldChangeIt: ['Nothing about the range can make folding better than a free check.'],
   },
@@ -577,28 +576,42 @@ test('a withheld shortcut is explained rather than silently dropped', async () =
   assert.ok(markup.includes('clean outs'), 'and say what the shortcut needs in order to apply');
 });
 
-test('the reading of the spot comes after the price and before the detail', async () => {
-  // At a live table the Coach is a scroll pane, so the suggestion must not sit screens down the rail.
-  // Equity and the price stay first, because the reading follows from them.
+test('the panel opens with the plain line, its confidence and its disclaimer, and the figures follow', async () => {
   const markup = await render(NINE_OUT_DRAW);
   const at = (text: string): number => {
     const index = markup.indexOf(text);
     assert.ok(index !== -1, `"${text}" is rendered`);
+    assert.equal(markup.indexOf(text, index + 1), -1, `"${text}" is rendered once`);
     return index;
   };
-  const reading = at('One reading of this spot');
-  // The heading, not `>Equity<`, which the jump link above every section also renders.
-  assert.ok(
-    at('<h3 class="prl-coach__section-heading">Equity</h3>') < reading,
-    'the equity figure is read before the suggestion',
+  const order = [
+    'One reading of this spot',
+    'class="prl-suggestion__action"',
+    '>moderate confidence<',
+    NINE_OUT_DRAW.suggestion.plain,
+    'not a claim about the best play',
+    '>What this choice is worth<',
+    NINE_OUT_DRAW.suggestion.reason,
+    'What would change this (1 factor)',
+    '<h3 class="prl-coach__section-heading">Equity</h3>',
+    '>The price<',
+    'Outs — 9 cards in total',
+    '>Stack context<',
+    '>What each choice is worth (3 choices)<',
+  ];
+  assert.deepEqual(
+    order.toSorted((left, right) => at(left) - at(right)),
+    order,
   );
-  assert.ok(at('>The price<') < reading, 'and so is the price');
-  assert.ok(reading < at('Outs — 9 cards in total'), 'the suggestion is read before the outs detail');
-  assert.ok(reading < at('>Stack context<'), 'and before the stack context');
-  assert.ok(
-    at('not a claim about the best play') < at('Outs — 9 cards in total'),
-    'its disclaimer travels with it, never left behind at the bottom',
-  );
+});
+
+test('a report from before the plain line shows its reason alone, and no empty line', async () => {
+  const { plain: _dropped, ...older } = NINE_OUT_DRAW.suggestion;
+  // An older API sends no field, which the type cannot say.
+  const markup = await render({ ...NINE_OUT_DRAW, suggestion: older as CoachReport['suggestion'] });
+  assert.doesNotMatch(markup, /prl-suggestion__plain|undefined/u);
+  assert.ok(markup.includes(older.reason));
+  assert.match(await render(NINE_OUT_DRAW), /prl-suggestion__plain/u, 'control: a current report has it');
 });
 
 test('explanatory prose under outs and stack is behind a disclosure, and the figures are not', async () => {
@@ -681,17 +694,18 @@ test('a starting guide reading is labelled as one and shows no units as its wort
       sizeRange: { min: 23, max: 35 },
       confidence: 'low',
       basis: 'starting-guide',
-      reason: 'Starting guide: raise. Your hand is in the top 2% of starting hands.',
+      plain: 'Starting guide: raise. Your hand is in the top 2% of starting hands.',
+      reason: 'This is a rule of thumb, not a calculation.',
       whatWouldChangeIt: ['Fewer players still in means the guide plays more hands.'],
     },
   };
   const block = (markup: string): string => {
     const start = markup.indexOf('class="prl-suggestion"');
-    const end = markup.indexOf('class="prl-suggestion__disclaimer"');
+    const end = markup.indexOf('>Equity</h3>');
     assert.ok(start !== -1 && end > start);
     return markup.slice(start, end);
   };
-  const markup = await render(spot, { readingFirst: true });
+  const markup = await render(spot);
   const guide = block(markup);
   assert.match(guide, />Starting guide<\/span>/u);
   assert.match(guide, /class="prl-suggestion__action">Raise to 23–35 units</u);
@@ -710,7 +724,7 @@ test('a starting guide reading is labelled as one and shows no units as its wort
   assert.doesNotMatch(markup, /(?:over|under|at) break-even/u, 'the share is not set against the price');
 
   const { basis: _dropped, ...older } = spot.suggestion;
-  const olderMarkup = await render({ ...spot, suggestion: older }, { readingFirst: true });
+  const olderMarkup = await render({ ...spot, suggestion: older });
   assert.match(olderMarkup, /(?:over|under|at) break-even/u);
   const units = block(olderMarkup);
   assert.match(units, /One reading of this spot/u, 'a report with no basis is a units reading');
@@ -1083,6 +1097,7 @@ test('what would change the reading is collapsed, and the reading and its caveat
     }
     const outside = suggestion.inner.replace(details[0]?.inner ?? '', '');
     assert.ok(outside.includes('One reading of this spot'), 'the label stays open');
+    assert.ok(outside.includes(report.suggestion.plain), 'so does the plain line');
     assert.ok(outside.includes(report.suggestion.reason), 'so does the reason');
     // A substring of the caveat stays true after the rest of the sentence is deleted.
     const disclaimer =
@@ -1093,21 +1108,6 @@ test('what would change the reading is collapsed, and the reading and its caveat
       'the full disclaimer, not only the caveat clause',
     );
   }
-});
-
-test('the jump strip can follow the reading-first order used at the play table', async () => {
-  const labels = (markup: string) =>
-    findAll(markupTree(markup), (element) => hasClass(element, 'prl-coach__jump-link')).map(
-      (element) => element.inner,
-    );
-  assert.deepEqual(labels(await render(NINE_OUT_DRAW)), ['Equity', 'Price', 'Reading', 'Depth', 'Details']);
-  assert.deepEqual(labels(await render(NINE_OUT_DRAW, { readingFirst: true })), [
-    'Reading',
-    'Equity',
-    'Price',
-    'Depth',
-    'Details',
-  ]);
 });
 
 test('every jump link lands on an element of its own panel, and two panels share no id', async () => {
@@ -1136,7 +1136,7 @@ test('every jump link lands on an element of its own panel, and two panels share
     const links = findAll(panel, (element) => hasClass(element, 'prl-coach__jump-link'));
     assert.deepEqual(
       links.map((link) => link.inner),
-      ['Equity', 'Price', 'Reading', 'Depth', 'Details'],
+      ['Reading', 'Equity', 'Price', 'Depth', 'Details'],
     );
     for (const link of links) {
       const href = link.attributes.get('href') ?? '';

@@ -104,6 +104,7 @@ function coachReport(options: {
     suggestion: {
       action: best.action,
       confidence: 'moderate',
+      plain: 'A test suggestion in one line.',
       reason: 'A test suggestion, with a confidence that is not certainty.',
       whatWouldChangeIt: ['A different range assumption would move every figure here.'],
     },

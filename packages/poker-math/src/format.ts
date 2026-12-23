@@ -21,6 +21,10 @@ export function chips(value: number): string {
   return atMostTwoDecimals(value);
 }
 
+export function capitalised(text: string): string {
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+}
+
 /** Chips, bracketed when negative, so a written-out sum reads "50 + (-25)", not "50 + -25". */
 export function signedChips(value: number): string {
   return value < 0 ? `(${chips(value)})` : chips(value);

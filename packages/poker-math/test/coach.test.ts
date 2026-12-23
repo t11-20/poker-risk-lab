@@ -132,6 +132,7 @@ test('nothing in a report is ever labelled correct or optimal', () => {
   for (const spot of spots) {
     const report = buildCoachReport(spot);
     const strings: string[] = [
+      report.suggestion.plain,
       report.suggestion.reason,
       ...report.suggestion.whatWouldChangeIt,
       ...report.assumptions,

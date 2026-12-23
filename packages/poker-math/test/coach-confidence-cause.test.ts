@@ -68,9 +68,8 @@ test('an interval that could close the gap says so, naming the line ahead at its
   assert.equal(report.suggestion.confidence, 'low');
   assert.equal(
     report.suggestion.reason,
-    `Folding is ahead by ${gap} units over calling. Your share ` +
-      `is an estimate, ±${points.toFixed(2)} points. At the high end, calling is ahead by ${ahead} units, ` +
-      'so treat this as close.',
+    `Folding is ahead by ${gap} units over calling. At the high end of your share, ` +
+      `±${points.toFixed(2)} points, calling is ahead by ${ahead} units.`,
   );
 });
 
@@ -95,11 +94,7 @@ test('a margin under a quarter of a big blind says it is small, not that it is s
   });
   assert.equal(report.suggestion.action, 'bet');
   assert.equal(report.suggestion.confidence, 'low');
-  assert.equal(
-    report.suggestion.reason,
-    'Betting is ahead of checking by only 17.5 units. That is a near tie, under a quarter of a big ' +
-      'blind.',
-  );
+  assert.equal(report.suggestion.reason, 'The gap is under a quarter of a big blind.');
 });
 
 const ANY = parseRange('random');
@@ -143,7 +138,7 @@ test('a line other than the runner-up that overtakes at the end of the interval 
   assert.equal(report.suggestion.confidence, 'low');
   assert.match(
     report.suggestion.reason,
-    /^Calling is ahead by 12\.0 units over raising to 80 \(if always called\)\. Your share is an estimate, ±9\.08 points\. At the low end, folding is ahead by 0\.1 units, so treat this as close\. A weak hand often folds to a later bet, so it wins less than this share suggests\. /u,
+    /^Calling is ahead by 12\.0 units over raising to 80 \(if always called\)\. At the low end of your share, ±9\.08 points, folding is ahead by 0\.1 units\. /u,
   );
 });
 
@@ -156,8 +151,8 @@ test('a call capped at hero stack is repriced on the pot it plays for, so its in
   assert.equal(report.suggestion.confidence, 'low');
   assert.equal(
     report.suggestion.reason,
-    'Calling is ahead by 3.1 units over folding. Your share ' +
-      'is an estimate, ±2.82 points. At the low end, folding is ahead by 5.4 units, so treat this as close.',
+    'Calling is ahead by 3.1 units over folding. At the low end of your share, ±2.82 points, folding is ' +
+      'ahead by 5.4 units.',
   );
 });
 

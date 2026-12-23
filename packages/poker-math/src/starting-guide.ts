@@ -196,7 +196,6 @@ export function guideSuggestion(
   const raises = guide.plays && spot.raiseSizes !== null && (!raised || guide.chance >= RAISE_AGAIN_CHANCE);
   const action = !guide.plays ? 'fold' : raises ? 'raise' : 'call';
   const reason = [
-    plainLine(guide, action),
     guide.callsOnPrice
       ? 'This is a rule of thumb, not a calculation.'
       : 'This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the ' +
@@ -226,6 +225,7 @@ export function guideSuggestion(
     ...(sizeRange === null ? {} : { sizeRange }),
     confidence: 'low',
     basis: 'starting-guide',
+    plain: plainLine(guide, action),
     reason: reason.join(' '),
     whatWouldChangeIt: [
       'Fewer players still in means the guide plays more hands.',

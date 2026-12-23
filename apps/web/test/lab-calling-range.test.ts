@@ -53,7 +53,7 @@ describe('the Lab reads a bet or raise against what continues', () => {
     assert.match(
       raise.suggestion.reason,
       new RegExp(
-        `Called only by the strongest ${whole(read.continuingShare)} of the range, raising to 185 is still worth \\d+\\.\\d units more than calling\\.`,
+        `Called only by the strongest ${whole(read.continuingShare)}, raising to 185 is worth \\d+\\.\\d units more than calling\\.`,
       ),
     );
     assert.match(

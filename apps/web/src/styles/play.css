@@ -1384,15 +1384,6 @@
     background-color: transparent;
   }
 
-  /* Visual order only. The DOM keeps equity and the price first, so a screen reader still meets them first. */
-  .prl-play__coach .prl-coach__header {
-    order: -2;
-  }
-
-  .prl-play__coach .prl-suggestion {
-    order: -1;
-  }
-
   /* The sheet already leads with the reading, and a strip of links would push it off the first screen. */
   .prl-play__coach .prl-coach__jump {
     display: none;
@@ -1404,23 +1395,6 @@
     border-start-start-radius: var(--prl-radius-0);
     border-start-end-radius: var(--prl-radius-0);
     background-color: transparent;
-  }
-
-  /* The visual order matches the jump links; a screen reader meets equity and price first in the DOM. */
-  .prl-play__coach .prl-coach__header {
-    order: -4;
-  }
-
-  .prl-play__coach .prl-coach__jump {
-    order: -3;
-  }
-
-  .prl-play__coach .prl-coach > .prl-callout {
-    order: -2;
-  }
-
-  .prl-play__coach .prl-suggestion {
-    order: -1;
   }
 }
 

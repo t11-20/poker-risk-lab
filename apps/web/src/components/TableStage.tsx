@@ -988,7 +988,7 @@ function CoachSheet({
         {body === 'hand-over' ? (
           <CoachHandOver reviewHref={reviewHref} />
         ) : body === 'report' && report !== null ? (
-          <CoachPanel report={report} readingFirst />
+          <CoachPanel report={report} />
         ) : body === 'skeleton' ? (
           <CoachSkeleton />
         ) : (

@@ -348,7 +348,8 @@
       "suggestion": {
         "action": "check",
         "confidence": "moderate",
-        "reason": "Checking is ahead by 6.7 units over raising to 20 (if always called). Raising to 20 looks better only on a guess that they fold 35% of the time. It beats checking only if they fold more than 13.8% of the time.",
+        "plain": "Check. It is free. A raise does better only on a guess about how often they fold.",
+        "reason": "Checking is ahead by 6.7 units over raising to 20 (if always called). Raising to 20 beats checking only if they fold more than 13.8% of the time. The table guesses 35%.",
         "whatWouldChangeIt": [
           "No opponent range can make folding better than checking, which is free and keeps the hand. The range only changes whether betting beats checking.",
           "The equity figure is sampled, ±1.62 points at 95% confidence. A close decision could sit either side of that.",
@@ -763,7 +764,8 @@
           "max": 15
         },
         "confidence": "low",
-        "reason": "Calling is ahead of raising to 30 (both against the hands that call it) by only 0.2 units. That is a near tie against those hands, under a quarter of a big blind. Raising to 30 shows more in the table, 17.0 against 13.8. That figure assumes the weakest 30% of the range folds.",
+        "plain": "Close. Calling and raising to 30 are worth almost the same against the hands that call the raise. The reading leans to calling by 0.2 units.",
+        "reason": "The gap is under a quarter of a big blind. Raising to 30 shows more in the table, 17.0 against 13.8. That figure assumes the weakest 30% of the range folds.",
         "whatWouldChangeIt": [
           "A wider opponent range would raise your equity and can flip a fold into a call.",
           "A narrower, stronger range does the opposite.",
@@ -1066,7 +1068,8 @@
         "action": "fold",
         "confidence": "low",
         "basis": "starting-guide",
-        "reason": "Starting guide: fold. Your hand is in the top 49%. Against 2 players who raised or called a raise, the guide plays the top 8%. This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the strongest among the players still in. It assumes each player who raised or called a raise holds one of the strongest 27% of hands. That is few, because the bet is big.",
+        "plain": "Starting guide: fold. Your hand is in the top 49%. Against 2 players who raised or called a raise, the guide plays the top 8%.",
+        "reason": "This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the strongest among the players still in. It assumes each player who raised or called a raise holds one of the strongest 27% of hands. That is few, because the bet is big.",
         "whatWouldChangeIt": [
           "Fewer players still in means the guide plays more hands.",
           "The ranking is all-in strength against a random hand. It undervalues small pairs and suited connected cards.",
@@ -1472,6 +1475,7 @@
       "suggestion": {
         "action": "fold",
         "confidence": "reasonable",
+        "plain": "Fold. Calling costs 40 units and you win too rarely to pay for it.",
         "reason": "Folding is ahead by 34.4 units over calling. Raising to 80 looks closer in the table only because it assumes the weakest 39% of the range folds.",
         "whatWouldChangeIt": [
           "A wider opponent range would raise your equity and can flip a fold into a call.",
@@ -1856,7 +1860,8 @@
       "suggestion": {
         "action": "check",
         "confidence": "moderate",
-        "reason": "Checking is ahead by 3.0 units over betting 10 (if always called). Betting 10 looks better only on a guess that they fold 35% of the time. It beats checking only if they fold more than 13.3% of the time.",
+        "plain": "Check. It is free. A bet does better only on a guess about how often they fold.",
+        "reason": "Checking is ahead by 3.0 units over betting 10 (if always called). Betting 10 beats checking only if they fold more than 13.3% of the time. The table guesses 35%.",
         "whatWouldChangeIt": [
           "No opponent range can make folding better than checking, which is free and keeps the hand. The range only changes whether betting beats checking.",
           "The gap to betting 10 (if always called) is only 3.0 units. That is under a big blind, so this is close to a tie."

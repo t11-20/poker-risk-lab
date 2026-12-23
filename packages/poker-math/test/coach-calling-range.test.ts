@@ -153,8 +153,8 @@ test('a bet ahead of what calls it is the reading, and states the fold rate it w
   );
   assert.equal(
     report.suggestion.reason,
-    'Betting is ahead by 11.8 units over checking. Called ' +
-      'only by the strongest 82% of the range, betting 100 is still worth 6.7 units more than checking.',
+    'Betting is ahead by 11.8 units over checking. Called only by the strongest 82%, betting 100 is worth ' +
+      '6.7 units more than checking.',
   );
 });
 
@@ -164,8 +164,8 @@ test('a table priced at one fold rate for every size keeps its reason and caveat
     report.suggestion.reason,
     'Betting is ahead by 18.7 units over checking. Betting ' +
       '300 shows a higher figure only because it assumes the same hands call any size. Real ' +
-      'opponents fold more of the hands you beat as bets grow. So the reading stops at a ' +
-      'pot-sized bet, or all in if that is at most twice the pot.',
+      'opponents fold more of the hands you beat as bets grow. The reading stops at a pot-sized bet, ' +
+      'or an all-in up to twice the pot.',
   );
   assert.equal(
     report.suggestion.whatWouldChangeIt[0],
@@ -197,7 +197,7 @@ test('a size past the pot is still set aside, and the report says what its figur
   assert.deepEqual(report.suggestion.sizeRange, { min: 100, max: 100 });
   assert.match(
     report.suggestion.reason,
-    /Betting 1000 shows a higher figure, but only on a guess about how often a bet that large is called\. So the reading stops at a pot-sized bet/,
+    /Betting 1000 shows a higher figure, but only on a guess about how often a bet that large is called\. The reading stops at a pot-sized bet/,
   );
   const stated = report.assumptions.filter((line) => line.startsWith('Bet and raise figures assume'));
   assert.equal(stated.length, 1);
@@ -290,7 +290,7 @@ test('a reading behind a raise it set aside for its size says so, never a margin
   assert.equal(report.suggestion.confidence, 'low');
   assert.match(
     report.suggestion.reason,
-    /^Calling is the reading only because raising to 1000 is more than the pot\. Raising to 1000 \(both against the hands that call it\) is ahead by 31\.5 units, so treat this as close\./,
+    /^Calling is the reading only because raising to 1000 is more than the pot\. Raising to 1000 \(both against the hands that call it\) is ahead by 31\.5 units\./,
   );
   const said = [report.suggestion.reason, ...report.suggestion.whatWouldChangeIt].join(' ');
   assert.doesNotMatch(said, /only -\d|The gap to/);
@@ -493,7 +493,7 @@ test('within 0.05 of the bar or of the whole range, and at 99.7% of it, the note
   assert.equal(report.suggestion.action, 'bet');
   assert.match(
     report.suggestion.reason,
-    / Called only by the strongest 99\.7% of the range, betting 2 is still worth no less than checking\.$/,
+    / Called only by the strongest 99\.7%, betting 2 is worth no less than checking\.$/,
   );
   assert.ok(
     report.suggestion.whatWouldChangeIt.includes(
