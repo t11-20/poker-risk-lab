@@ -260,12 +260,19 @@ function days(source: string, name: string): number {
 describe('how long a guest record can be reached', () => {
   const longest = days(api('auth/session.ts'), 'SESSION_ABSOLUTE_TTL_SECONDS');
   const shortest = days(api('repositories/sessions.ts'), 'SESSION_TTL_SECONDS');
+  const refreshAfter = Number(
+    /\bconst SESSION_REFRESH_AFTER = ([0-9.]+);/u.exec(api('auth/session.ts'))?.[1],
+  );
+  // A visit just before the refresh point moves nothing, so only what is left of the window is a safe gap.
+  const safeGap = shortest * (1 - refreshAfter);
+  const often = safeGap === 7 ? 'a week' : `every ${safeGap} days`;
   const line =
-    `A guest record is tied to this browser. It can end ${shortest} days after it starts, and it always ` +
-    `ends by day ${longest}. Clearing this site’s cookies ends it at once. How long things are kept`;
+    `A guest record is tied to this browser. Come back at least once ${often} and it lasts ` +
+    `up to ${longest} days from when it starts. A longer gap can end it, and ${shortest} days away always ` +
+    'does. Clearing this site’s cookies ends it at once. How long things are kept';
 
   it('is the first thing under "Your data", in every state, with the code’s own figures', async () => {
-    assert.ok(longest > shortest && shortest > 0);
+    assert.ok(longest > shortest && shortest > safeGap && safeGap > 0);
     for (const answer of [json(200, progressOf({})), signedOut(), outage()]) {
       const html = await renderRecord(answer);
       const data = html.slice(html.indexOf('>Your data</h2>') + 1);

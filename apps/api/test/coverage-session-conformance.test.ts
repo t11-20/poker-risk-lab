@@ -468,7 +468,7 @@ async function runScript(harness: StoreHarness): Promise<readonly string[]> {
     record('private-signed-in', {
       status: authorised.statusCode,
       isTheUser: authorised.body.includes(user.id),
-      // Short of halfway, so the cookie must not be re-sent.
+      // Short of halfway, so the row stays put and only the cookie is re-sent.
       cookieTouched: touchedCookie(authorised.headers),
     });
 
@@ -517,6 +517,10 @@ describe('the real session middleware behaves identically over both stores', () 
     assert.ok(
       memory.some((line) => line.startsWith('private-signed-in status=200 isTheUser=true')),
       `the script never authenticated anybody:\n${memory.join('\n')}`,
+    );
+    assert.ok(
+      memory.some((line) => line.startsWith('private-signed-in') && line.includes('cookieTouched=true')),
+      `a live session’s cookie was not re-sent:\n${memory.join('\n')}`,
     );
     assert.ok(
       memory.some((line) => line.startsWith('slides-past-halfway') && line.includes('expiryMoved=true')),

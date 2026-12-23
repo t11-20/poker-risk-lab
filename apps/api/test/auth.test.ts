@@ -7,9 +7,19 @@
 
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto';
+import { once } from 'node:events';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { createRequire } from 'node:module';
+import type { AddressInfo } from 'node:net';
 import { describe, it } from 'node:test';
-import type { DeleteAccountResponse, UserKind } from '@prl/contracts';
+import {
+  ACCOUNT_DELETE_CONFIRMATION,
+  API_PATHS,
+  type DeleteAccountResponse,
+  type UserKind,
+} from '@prl/contracts';
 import type { FastifyInstance } from 'fastify';
+import WebSocket from 'ws';
 import { buildApp, registerRoutes } from '../src/app.ts';
 import type { Jwk, OidcRelyingParty, VerifiedIdToken } from '../src/auth/oidc.ts';
 import { createOidcRelyingParty, discoveryUrlFor } from '../src/auth/oidc.ts';
@@ -17,19 +27,25 @@ import type {
   IssuedSession,
   SessionAccount,
   SessionFingerprints,
+  SessionStore,
   StoredSession,
 } from '../src/auth/session.ts';
 import {
   SESSION_ABSOLUTE_TTL_SECONDS,
   SESSION_IDLE_TTL_MS,
   SESSION_REFRESH_AFTER,
+  sessionPlugin,
 } from '../src/auth/session.ts';
 import { type AppConfig, type EnvRecord, loadConfig, type OidcConfig } from '../src/config.ts';
 import type { DatabaseHandle } from '../src/db.ts';
 import { hashOidcSecret } from '../src/repositories/hashing.ts';
 import { DEFAULT_UNIT_ALLOWANCE } from '../src/repositories/users.ts';
+import { RoomRegistry } from '../src/rooms/registry.ts';
 import type { AuthStore, OidcAttemptStore, UserStore } from '../src/routes/auth.ts';
 import { createAuthRoutes, sanitiseDisplayName } from '../src/routes/auth.ts';
+import contentRoutes from '../src/routes/content.ts';
+import { createWsHub } from '../src/ws/hub.ts';
+import { seatingOnlyStore } from './helpers/live-room.ts';
 
 const ALLOWED_ORIGIN = 'http://localhost:3000';
 const ISSUER = 'https://idp.example.test';
@@ -842,7 +858,7 @@ describe('sliding expiry', () => {
     await app.close();
   });
 
-  it('leaves a fresh session alone, so a read is not a write on every request', async () => {
+  it('re-sends a fresh session’s cookie and writes nothing, so a read is not a write', async () => {
     const { app, store } = await harness();
     const user = store.seedUser();
     const expiresAt = new Date(Date.now() + SESSION_IDLE_TTL_MS * (1 - SESSION_REFRESH_AFTER / 2));
@@ -856,7 +872,7 @@ describe('sliding expiry', () => {
 
     assert.ok(sessionBody(response.json()).user !== null);
     assert.equal(session.expiresAt.getTime(), expiresAt.getTime());
-    assert.equal(cookieValue(response, 'prl_session'), null);
+    assertCookieEndsWithRow(response, session);
     assert.deepEqual(store.lastSeen, []);
     await app.close();
   });
@@ -880,6 +896,378 @@ describe('sliding expiry', () => {
     assert.equal(session.expiresAt.getTime(), ceiling);
     assert.ok(session.expiresAt.getTime() < Date.now() + SESSION_IDLE_TTL_MS);
     await app.close();
+  });
+});
+
+type Answer = Awaited<ReturnType<FastifyInstance['inject']>>;
+
+/** Every session `Set-Cookie` on the response, because `cookieValue` stops at the first. */
+function sessionCookies(response: Answer): readonly { readonly value: string; readonly maxAge?: number }[] {
+  return response.cookies.filter((entry) => entry.name === 'prl_session');
+}
+
+function assertEndsWithRow(maxAge: number | undefined, session: FakeSession, label = ''): void {
+  assert.ok(maxAge !== undefined, `${label} the cookie has no Max-Age`);
+  const drift = Date.now() + maxAge * 1_000 - session.expiresAt.getTime();
+  assert.ok(Math.abs(drift) < 5_000, `${label} the cookie ends ${drift} ms from its row`);
+}
+
+function assertCookieEndsWithRow(response: Answer, session: FakeSession, label = ''): void {
+  const cookies = sessionCookies(response);
+  assert.equal(cookies.length, 1, `${label} expected one session cookie, got ${cookies.length}`);
+  assert.ok(cookies[0]?.value.startsWith(`${session.token}.`), `${label} the token changed`);
+  assertEndsWithRow(cookies[0]?.maxAge, session, label);
+}
+
+/** Three quarters through its idle window, so the next request slides it. */
+function seedPastHalfway(store: FakeStore): FakeSession {
+  return store.seedSession(store.seedUser().id, {
+    createdAt: new Date(Date.now() - SESSION_IDLE_TTL_MS * 0.75),
+    expiresAt: new Date(Date.now() + SESSION_IDLE_TTL_MS * 0.25),
+  });
+}
+
+function withSessions(store: FakeStore, overrides: Partial<SessionStore>): FakeStore {
+  return { ...store, store: { ...store.store, sessions: { ...store.store.sessions, ...overrides } } };
+}
+
+/** `sessionPlugin` on the root, as `routes/index.ts` has it, so every route resolves the session. */
+async function wholeApp(store: FakeStore, overrides: EnvRecord = {}): Promise<FastifyInstance> {
+  const app = await buildApp({ config: testConfig(overrides), database: stubDatabase });
+  await app.register(sessionPlugin, { store: store.store.sessions });
+  const registry = new RoomRegistry({ store: seatingOnlyStore(), onProblem: () => undefined });
+  await registerRoutes(app, [
+    createAuthRoutes({ store: store.store, tables: registry }),
+    contentRoutes,
+    createWsHub({ registry }),
+  ]);
+  return app;
+}
+
+function readSession(app: FastifyInstance, session: FakeSession): Promise<Answer> {
+  return app.inject({
+    method: 'GET',
+    url: '/api/v1/auth/session',
+    cookies: { prl_session: app.signCookie(session.token) },
+  });
+}
+
+describe('the session cookie ends when its row does', () => {
+  it('announces the slide again when the response that first announced it is dropped', async () => {
+    const { app, store } = await harness();
+    const session = seedPastHalfway(store);
+    const before = session.expiresAt.getTime();
+
+    await readSession(app, session);
+    assert.ok(session.expiresAt.getTime() > before, 'the dropped call should have moved the row');
+
+    assertCookieEndsWithRow(await readSession(app, session), session);
+    await app.close();
+  });
+
+  it('announces a slide that a WebSocket upgrade made, on the next request', async () => {
+    const store = createFakeStore();
+    const app = await wholeApp(store);
+    const session = seedPastHalfway(store);
+    const before = session.expiresAt.getTime();
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    const { port } = app.server.address() as AddressInfo;
+    const socket = new WebSocket(`ws://127.0.0.1:${port}${API_PATHS.ws()}`, {
+      origin: ALLOWED_ORIGIN,
+      headers: { cookie: `prl_session=${app.signCookie(session.token)}` },
+    });
+    try {
+      await once(socket, 'open');
+      assert.ok(session.expiresAt.getTime() > before, 'the upgrade should have moved the row');
+      assertCookieEndsWithRow(await readSession(app, session), session);
+    } finally {
+      socket.terminate();
+      await app.close();
+    }
+  });
+
+  it('gives both of two racing calls the moved expiry when only one can move it', async () => {
+    const fake = createFakeStore();
+    // Inside the last idle window, so one slide reaches the ceiling and the other finds nothing to move.
+    const session = fake.seedSession(fake.seedUser().id, {
+      createdAt: new Date(Date.now() - (SESSION_ABSOLUTE_TTL_SECONDS * 1_000 - SESSION_IDLE_TTL_MS * 0.4)),
+      expiresAt: new Date(Date.now() + SESSION_IDLE_TTL_MS * 0.1),
+    });
+    const { findValidByToken, extendExpiry } = fake.store.sessions;
+    const { promise: bothRead, resolve } = Promise.withResolvers<void>();
+    const moves: (Date | null)[] = [];
+    let reads = 0;
+    const store = withSessions(fake, {
+      findValidByToken: async (token) => {
+        const found = await findValidByToken(token);
+        reads += 1;
+        if (reads === 2) resolve();
+        await bothRead;
+        return found;
+      },
+      extendExpiry: async (sessionId) => {
+        const moved = await extendExpiry(sessionId);
+        moves.push(moved);
+        return moved;
+      },
+    });
+    const { app } = await harness({ store });
+
+    const answers = await Promise.all([readSession(app, session), readSession(app, session)]);
+    assert.equal(moves.length, 2);
+    assert.equal(moves.filter((moved) => moved === null).length, 1, 'the two calls did not race');
+    for (const answer of answers) assertCookieEndsWithRow(answer, session);
+    await app.close();
+  });
+
+  it('still re-sends the cookie when the slide, or the write after it, fails', async () => {
+    const failure = (): Promise<never> => Promise.reject(new Error('the database went away'));
+    for (const broken of ['extendExpiry', 'touchLastSeen'] as const) {
+      const store = withSessions(createFakeStore(), { [broken]: failure });
+      const { app } = await harness({ store });
+      const session = seedPastHalfway(store);
+      const answer = await readSession(app, session);
+      assert.equal(answer.statusCode, 200, broken);
+      assertCookieEndsWithRow(answer, session, broken);
+      await app.close();
+    }
+  });
+
+  it('does not re-send a session revoked between the lookup and the slide', async () => {
+    const fake = createFakeStore();
+    const store = withSessions(fake, {
+      extendExpiry: async (sessionId) => {
+        await fake.store.sessions.revoke(sessionId);
+        return fake.store.sessions.extendExpiry(sessionId);
+      },
+    });
+    const { app } = await harness({ store });
+    const session = seedPastHalfway(store);
+    assert.deepEqual(sessionCookies(await readSession(app, session)), []);
+    const next = sessionCookies(await readSession(app, session));
+    assert.deepEqual(
+      next.map(({ value, maxAge }) => [value, maxAge]),
+      [['', 0]],
+    );
+    await app.close();
+  });
+
+  it('clears a refused cookie once and never re-sends it', async () => {
+    const { app, store } = await harness();
+    const user = store.seedUser();
+    const refused = {
+      expired: app.signCookie(store.seedSession(user.id, { expiresAt: new Date(Date.now() - 1) }).token),
+      revoked: app.signCookie(store.seedSession(user.id, { revokedAt: new Date() }).token),
+      unknown: app.signCookie('no-such-token'),
+      forged: `${store.seedSession(user.id).token}.forged`,
+    };
+    for (const [kind, cookie] of Object.entries(refused)) {
+      const answer = await app.inject({
+        method: 'GET',
+        url: '/api/v1/auth/session',
+        cookies: { prl_session: cookie },
+      });
+      const sent = sessionCookies(answer).map(({ value, maxAge }) => [value, maxAge]);
+      assert.deepEqual(sent, [['', 0]], kind);
+      assert.equal(answer.headers['cache-control'], 'no-store', kind);
+    }
+    await app.close();
+  });
+
+  it('answers sign-out, deletion and sign-in with one session cookie, the handler’s', async () => {
+    const store = createFakeStore();
+    const app = await wholeApp(store);
+    const { token, cookie } = await csrfPair(app);
+    const post = async (url: string, payload: Record<string, unknown>) => {
+      const session = seedPastHalfway(store);
+      const answer = await app.inject({
+        method: 'POST',
+        url,
+        payload,
+        cookies: { prl_csrf: cookie, prl_session: app.signCookie(session.token) },
+        headers: { 'x-csrf-token': token },
+      });
+      const sent = sessionCookies(answer);
+      assert.equal(sent.length, 1, `${url} sent ${sent.length} session cookies`);
+      return { status: answer.statusCode, sent: sent[0]?.value ?? '', token: session.token };
+    };
+
+    const out = await post('/api/v1/auth/logout', {});
+    assert.deepEqual([out.status, out.sent], [204, '']);
+    const erased = await post('/api/v1/me/delete', { confirm: ACCOUNT_DELETE_CONFIRMATION });
+    assert.deepEqual([erased.status, erased.sent], [200, '']);
+    const guest = await post('/api/v1/auth/guest', {});
+    assert.equal(guest.status, 201);
+    assert.ok(guest.sent !== '' && !guest.sent.startsWith(guest.token), 'the old token came back');
+    await app.close();
+  });
+
+  it('answers an OIDC sign-in from a live guest session with the new session’s cookie alone', async () => {
+    const { app, store } = await harness({ config: oidcConfig(), relyingParty: makeStubbedParty() });
+    const flow = await startFlow(app);
+    const guest = seedPastHalfway(store);
+    const callback = await app.inject({
+      method: 'GET',
+      url: `/api/v1/auth/oidc/callback?code=the-code&state=${encodeURIComponent(flow.state)}`,
+      cookies: { prl_oidc: flow.attemptCookie, prl_session: app.signCookie(guest.token) },
+    });
+    assert.equal(callback.statusCode, 303, callback.payload);
+    const sent = sessionCookies(callback);
+    assert.equal(sent.length, 1);
+    assert.ok(sent[0]?.value !== '' && !sent[0]?.value.startsWith(guest.token));
+    await app.close();
+  });
+});
+
+describe('what a request carrying a session cookie gets back', () => {
+  it('is the cookie and no-store from every answer after the session lookup, a 304 included', async () => {
+    const store = createFakeStore();
+    const app = await wholeApp(store);
+    const session = store.seedSession(store.seedUser().id);
+    const glossary = await app.inject({ method: 'GET', url: '/api/v1/content/glossary' });
+    const etag = String(glossary.headers.etag);
+    assert.equal(glossary.headers['cache-control'], 'public, max-age=300', 'nothing here is cacheable');
+    assert.deepEqual(sessionCookies(glossary), []);
+
+    const answers = [
+      ['GET', '/api/v1/auth/session', 200, {}],
+      ['GET', '/api/v1/content/glossary', 200, {}],
+      ['HEAD', '/api/v1/content/glossary', 200, {}],
+      ['GET', '/api/v1/content/glossary', 304, { 'if-none-match': etag }],
+      ['GET', '/api/v1/content/lessons/no-such-lesson', 404, {}],
+      ['GET', '/api/v1/no-such-route', 404, {}],
+      ['GET', '/api/v1/auth/oidc/start', 501, {}],
+    ] as const;
+    for (const [method, url, status, headers] of answers) {
+      const label = `${method} ${url} ${status}`;
+      const answer = await app.inject({
+        method,
+        url,
+        headers,
+        cookies: { prl_session: app.signCookie(session.token) },
+      });
+      assert.equal(answer.statusCode, status, label);
+      assert.equal(answer.headers['cache-control'], 'no-store', label);
+      assert.match(String(answer.headers.vary), /\bCookie\b/u, label);
+      assertCookieEndsWithRow(answer, session, label);
+    }
+    await app.close();
+  });
+
+  it('is no-store and no cookie from an answer given before the session lookup', async () => {
+    const store = createFakeStore();
+    const app = await wholeApp(store);
+    const session = seedPastHalfway(store);
+    const before = session.expiresAt.getTime();
+    const { token, cookie } = await csrfPair(app);
+    const cookies = { prl_csrf: cookie, prl_session: app.signCookie(session.token) };
+    const refusals = [
+      ['POST', '/api/v1/auth/logout', 403, {}],
+      ['POST', '/api/v1/auth/logout', 403, { origin: 'https://evil.example', 'x-csrf-token': token }],
+      ['POST', '/api/v1/me/delete', 400, { 'x-csrf-token': token }],
+      ['GET', '/api/v1/auth/oidc/start?redirectAfter=//evil.example', 400, {}],
+      ['GET', '/api/v1/content/lessons/%zz', 400, {}],
+    ] as const;
+    for (const [method, url, status, headers] of refusals) {
+      const label = `${method} ${url} ${status}`;
+      const payload = method === 'POST' ? { payload: {} } : {};
+      const answer = await app.inject({ method, url, headers, cookies, ...payload });
+      assert.equal(answer.statusCode, status, label);
+      assert.equal(answer.headers['cache-control'], 'no-store', label);
+      assert.deepEqual(sessionCookies(answer), [], label);
+    }
+    assert.equal(session.expiresAt.getTime(), before, 'a refused request moved the session');
+    await app.close();
+
+    const limited = await wholeApp(store, { RATE_LIMIT_MAX: '10' });
+    const answers: Answer[] = [];
+    for (let call = 0; call < 11; call += 1) answers.push(await readSession(limited, session));
+    const last = answers.at(-1);
+    assert.ok(last !== undefined);
+    assert.equal(last.statusCode, 429);
+    assert.equal(last.headers['cache-control'], 'no-store');
+    assert.deepEqual(sessionCookies(last), []);
+    await limited.close();
+  });
+});
+
+interface Rewrite {
+  readonly source: string;
+  readonly destination: string;
+}
+
+/** The web app's own rule, and the function `next start` carries it out with. */
+async function webRewrite(apiOrigin: string): Promise<(req: IncomingMessage, res: ServerResponse) => void> {
+  const web = new URL('../../web/', import.meta.url);
+  const held = process.env['PRL_API_REWRITE_ORIGIN'];
+  process.env['PRL_API_REWRITE_ORIGIN'] = apiOrigin;
+  let rules: readonly Rewrite[];
+  try {
+    const loaded: { default: (phase: string) => { rewrites: () => Promise<readonly Rewrite[]> } } =
+      await import(new URL('next.config.ts', web).href);
+    rules = await loaded.default('phase-development-server').rewrites();
+  } finally {
+    if (held === undefined) delete process.env['PRL_API_REWRITE_ORIGIN'];
+    else process.env['PRL_API_REWRITE_ORIGIN'] = held;
+  }
+  const rule = rules[0];
+  assert.ok(
+    rules.length === 1 && rule?.source === '/api/:path*',
+    'the web app no longer has one API rewrite',
+  );
+
+  const { proxyRequest }: { proxyRequest: (req: unknown, res: unknown, url: object) => Promise<boolean> } =
+    createRequire(new URL('package.json', web))('next/dist/server/lib/router-utils/proxy-request.js');
+  return (req, res) => {
+    const path = (req.url ?? '').slice('/api/'.length);
+    const { protocol, host, pathname } = new URL(rule.destination.replace(':path*', path));
+    void proxyRequest(req, res, { protocol, host, pathname, query: {} });
+  };
+}
+
+describe('the session cookie through the web app’s /api rewrite', () => {
+  it('reaches the browser after a dropped announcement, and is cleared once on sign-out', async () => {
+    const store = createFakeStore();
+    const app = await wholeApp(store);
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    const web = createServer(
+      await webRewrite(`http://127.0.0.1:${(app.server.address() as AddressInfo).port}`),
+    );
+    web.listen(0, '127.0.0.1');
+    await once(web, 'listening');
+    try {
+      const origin = `http://127.0.0.1:${(web.address() as AddressInfo).port}`;
+      const session = seedPastHalfway(store);
+      const held = `prl_session=${app.signCookie(session.token)}`;
+      const sent = (response: Response) =>
+        response.headers.getSetCookie().filter((raw) => raw.startsWith('prl_session='));
+
+      // The server render's own call goes straight to the API, and its response stops there.
+      await readSession(app, session);
+      const read = await fetch(`${origin}${API_PATHS.session()}`, { headers: { cookie: held } });
+      const [cookie, ...extra] = sent(read);
+      assert.deepEqual(extra, []);
+      assert.ok(cookie?.startsWith(`${held};`), 'the rewrite dropped the session cookie');
+      assertEndsWithRow(Number(/Max-Age=(\d+)/u.exec(cookie ?? '')?.[1]), session);
+      assert.equal(read.headers.get('cache-control'), 'no-store');
+
+      const csrf = read.headers.getSetCookie().find((raw) => raw.startsWith('prl_csrf='));
+      const out = await fetch(`${origin}/api/v1/auth/logout`, {
+        method: 'POST',
+        headers: {
+          cookie: `${held}; ${csrf?.split(';')[0]}`,
+          'x-csrf-token': sessionBody(await read.json()).csrfToken ?? '',
+        },
+      });
+      assert.equal(out.status, 204);
+      const cleared = sent(out);
+      assert.equal(cleared.length, 1);
+      assert.match(cleared[0] ?? '', /^prl_session=; Max-Age=0;/u);
+    } finally {
+      web.close();
+      web.closeAllConnections();
+      await app.close();
+    }
   });
 });
 

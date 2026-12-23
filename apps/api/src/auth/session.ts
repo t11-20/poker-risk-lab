@@ -223,14 +223,14 @@ interface Resolution {
   readonly rejection: SessionRejection | null;
   /** True whenever a cookie was presented and refused, so it should stop being resent. */
   readonly clear: boolean;
-  /** Carries the plaintext token so the cookie can be re-sent with a new `Max-Age`. Never logged. */
-  readonly refresh: { readonly token: string; readonly sessionId: string; readonly userId: string } | null;
+  /** The live session's plaintext token, so the cookie can be re-sent. Never logged. */
+  readonly token: string | null;
 }
 
-const NO_SESSION: Resolution = { session: null, rejection: null, clear: false, refresh: null };
+const NO_SESSION: Resolution = { session: null, rejection: null, clear: false, token: null };
 
 function refused(rejection: SessionRejection): Resolution {
-  return { session: null, rejection, clear: true, refresh: null };
+  return { session: null, rejection, clear: true, token: null };
 }
 
 async function resolveSession(request: FastifyRequest, store: SessionStore): Promise<Resolution> {
@@ -250,10 +250,35 @@ async function resolveSession(request: FastifyRequest, store: SessionStore): Pro
     session: { sessionId: found.sessionId, user: found.user, expiresAt: found.expiresAt },
     rejection: null,
     clear: false,
-    refresh: shouldRefresh(Date.now(), found.expiresAt)
-      ? { token: unsigned.value, sessionId: found.sessionId, userId: found.user.id }
-      : null,
+    token: unsigned.value,
   };
+}
+
+/**
+ * The row's `expires_at` after any slide, or null when the session was revoked since the lookup.
+ * A failed slide must not fail the request, and the expiry already read is never later than the row's.
+ */
+async function currentExpiry(
+  request: FastifyRequest,
+  store: SessionStore,
+  session: ResolvedSession,
+  token: string,
+): Promise<Date | null> {
+  if (!shouldRefresh(Date.now(), session.expiresAt)) return session.expiresAt;
+  let expiresAt = session.expiresAt;
+  try {
+    const moved = await store.extendExpiry(session.sessionId);
+    if (moved === null) {
+      // At the ceiling, just moved by a parallel request, or revoked, and only the row knows which.
+      const row = await store.findValidByToken(token);
+      return row === null ? null : row.expiresAt;
+    }
+    expiresAt = moved;
+    await store.touchLastSeen(session.user.id);
+  } catch (error) {
+    request.log.warn({ err: error }, 'sliding session expiry could not be written');
+  }
+  return expiresAt;
 }
 
 /**
@@ -302,23 +327,16 @@ export const sessionPlugin: FastifyPluginAsync<SessionPluginOptions> = (app, opt
       return;
     }
 
-    const refresh = outcome.refresh;
-    if (refresh === null) return;
-
-    // A failed slide must not fail the request. The cookie is re-sent only after the row moves, so the
-    // browser never holds a later expiry than the server honours.
-    try {
-      const expiresAt = await options.store.extendExpiry(refresh.sessionId);
-      if (expiresAt === null) return;
-      await options.store.touchLastSeen(refresh.userId);
-      // The WebSocket upgrade bounds the socket by `request.session.expiresAt`, so it moves with the row.
-      const current = request.session;
-      if (current !== null) request.session = { ...current, expiresAt };
-      const config = request.server.appConfig;
-      reply.setCookie(sessionCookieName(config), refresh.token, cookieOptions(config, expiresAt));
-    } catch (error) {
-      request.log.warn({ err: error }, 'sliding session expiry could not be written');
-    }
+    const { session, token } = outcome;
+    if (session === null || token === null) return;
+    const expiresAt = await currentExpiry(request, options.store, session, token);
+    if (expiresAt === null) return;
+    // The WebSocket upgrade bounds the socket by `request.session.expiresAt`, so it moves with the row.
+    request.session = { ...session, expiresAt };
+    // On every response, because a server render, an upgrade or an aborted read drops the one that says
+    // the row moved. Set before the handler, whose own `setCookie` or `clearCookie` then replaces it.
+    const config = request.server.appConfig;
+    reply.setCookie(sessionCookieName(config), token, cookieOptions(config, expiresAt));
   });
 
   return Promise.resolve();
