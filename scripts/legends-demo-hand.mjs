@@ -2,7 +2,7 @@ import { parseCard, rankIndexOf, suitIndexOf } from '../packages/poker-engine/sr
 import { classOfCombo, parseRange, topPercentRange } from '../packages/poker-math/src/index.ts';
 
 const HEART_SUIT = suitIndexOf(parseCard('Ah'));
-const TOP_35 = topPercentRange(35).notation;
+const TOP_40 = topPercentRange(40).notation;
 
 // Each category in the published label must contribute at least one live combination.
 export function namedDemoRange(liveCombos, categories, source) {
@@ -52,15 +52,15 @@ function twoPairOnBoard(combo, board) {
 export function demoOpponentRange(street, heroCards, board) {
   if (street === 'preflop') {
     return {
-      ...parseRange(TOP_35, [...heroCards, ...board]),
-      notation: 'the top 35% of hands, as ordered by the measured strength table',
+      ...parseRange(TOP_40, [...heroCards, ...board]),
+      notation: 'the top 40% of hands, as ordered by the measured strength table',
     };
   }
   if (street === 'flop') {
     return namedDemoRange(
-      parseRange(TOP_35, [...heroCards, ...board]).combos,
+      parseRange(TOP_40, [...heroCards, ...board]).combos,
       { pairs: (combo) => pairOrBetter(combo, board), 'heart flush draws': flushDraw },
-      'the top 35% of hands',
+      'the top 40% of hands',
     );
   }
   if (street === 'turn') {

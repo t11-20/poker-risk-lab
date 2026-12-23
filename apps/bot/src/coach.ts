@@ -20,6 +20,7 @@ import {
   coachInputFor,
   coachSpotForView,
   LIVE_COACH_POLICY,
+  readsFromStartingGuide,
   SCENARIO_LAB_POINTER,
   type SeatNamer,
   suggestedCandidate,
@@ -172,8 +173,12 @@ function actionText(report: CoachReport): string {
     : `${words} to ${sizeRange.min.toLocaleString('en-US')}–${units(sizeRange.max)}`;
 }
 
-/** What a span of sizes means, as the web panel says it. One size needs no sentence. */
+/**
+ * What a span of sizes means, as the web panel says it. One size needs no sentence, and a starting
+ * guide's span is not ranked by worth.
+ */
 function sizeSpanText(report: CoachReport): string[] {
+  if (readsFromStartingGuide(report)) return [];
   const { action, sizeRange } = report.suggestion;
   const named = suggestedCandidate(report)?.to;
   if (
@@ -189,6 +194,10 @@ function sizeSpanText(report: CoachReport): string[] {
   ];
 }
 
+/** Without it the two figures above a guide reading look like its grounds. */
+const GUIDE_NOTE =
+  "The reading below is the starting guide's. It does not compare your equity with the price above.";
+
 /** The message "Why?" sends. Suggestion, disclaimer and assumptions are one block, never split. */
 export function coachWhy(reading: CoachReading): string {
   if (reading.kind === 'unavailable') {
@@ -201,6 +210,7 @@ export function coachWhy(reading: CoachReading): string {
     '',
     `Equity: ${equityText(report)}, against ${RANGE_WORDS}.`,
     `Price: ${priceText(report)}.`,
+    ...(readsFromStartingGuide(report) ? [GUIDE_NOTE] : []),
     '',
     `One reading: ${actionText(report)} (${CONFIDENCE_WORDS[suggestion.confidence]}).`,
     ...sizeSpanText(report),

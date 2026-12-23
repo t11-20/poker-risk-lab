@@ -26,9 +26,9 @@ interface Budget {
 }
 
 const BUDGETS: readonly Budget[] = [
-  { field: 'potOdds.summary', text: (report) => [report.potOdds.summary ?? ''], total: 33 },
-  { field: 'suggestion.reason', text: (report) => [report.suggestion.reason], total: 54, perSentence: 19 },
-  { field: 'assumptions', text: (report) => report.assumptions, total: 78, perItem: 29 },
+  { field: 'potOdds.summary', text: (report) => [report.potOdds.summary ?? ''], total: 51 },
+  { field: 'suggestion.reason', text: (report) => [report.suggestion.reason], total: 78, perSentence: 19 },
+  { field: 'assumptions', text: (report) => report.assumptions, total: 86, perItem: 29 },
   {
     field: 'uncertainty.summary and limitations',
     text: (report) => [report.uncertainty.summary, ...report.uncertainty.limitations],

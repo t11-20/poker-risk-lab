@@ -13,6 +13,7 @@ import type {
   HandComparison,
   ModelReasoning,
 } from '@prl/contracts';
+import { readsFromStartingGuide } from '@prl/poker-math';
 import {
   AssumptionList,
   Callout,
@@ -126,6 +127,9 @@ function DecisionMaths({
       <div className="prl-legend-maths">
         {split ? (
           <Metric {...equity} note={`${equity.note} ${SPLIT_POTS.equity}`} />
+        ) : readsFromStartingGuide(report) ? (
+          // The guide does not set the share against the price, so no margin is shown for its reading.
+          <Metric {...equity} />
         ) : (
           <Metric
             {...equity}
@@ -400,6 +404,8 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
   const { comparison, bigBlind, className } = props;
   const { disclosure, decisionQuality } = comparison;
   const result = comparison.chipResult;
+  // With nothing scored, the aggregate is a zero, which would read as a hand played without a mistake.
+  const scored = comparison.decisions.some((decision) => decision.userDecisionQuality !== null);
   const resultWord = result < 0 ? 'A loss of' : result > 0 ? 'A gain of' : 'Flat:';
   const communityCards = (
     <CardRow
@@ -458,19 +464,23 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
           title="Decision quality"
           tone="raised"
         >
-          <div className="prl-legend-head__meta">
-            <Chip tone={BAND_TONE[decisionQuality.band]} glyph={BAND_GLYPH[decisionQuality.band]}>
-              {BAND_WORD[decisionQuality.band]}
-            </Chip>
-          </div>
-          <Metric
-            decimals={EV_DECIMALS}
-            format="units"
-            label="Expected value given up"
-            note={`Against the Coach’s reading at each decision. ${bandScaleNote(bigBlind)}`}
-            size="lg"
-            value={shortfall(decisionQuality.evGivenUp)}
-          />
+          {scored ? (
+            <>
+              <div className="prl-legend-head__meta">
+                <Chip tone={BAND_TONE[decisionQuality.band]} glyph={BAND_GLYPH[decisionQuality.band]}>
+                  {BAND_WORD[decisionQuality.band]}
+                </Chip>
+              </div>
+              <Metric
+                decimals={EV_DECIMALS}
+                format="units"
+                label="Expected value given up"
+                note={`Against the Coach’s reading at each decision. ${bandScaleNote(bigBlind)}`}
+                size="lg"
+                value={shortfall(decisionQuality.evGivenUp)}
+              />
+            </>
+          ) : null}
           <p>{decisionQuality.note}</p>
         </Panel>
       </section>

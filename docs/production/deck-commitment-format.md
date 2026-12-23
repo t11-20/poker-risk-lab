@@ -190,12 +190,12 @@ hole positions: seat 1 = 0, 3; seat 2 = 1, 4; seat 3 = 2, 5
 
 ## Reveal on the wire
 
-The hand-review response, `HandReviewResponse` (`packages/contracts/src/api-types.ts:429`), carries
+The hand-review response, `HandReviewResponse` (`packages/contracts/src/api-types.ts:435`), carries
 `commitmentRoot`, `commitmentContext` and `reveal`. It also sends `buttonSeat`
-(`packages/contracts/src/api-types.ts:437`), which pins which seat each hole card belongs to and is not
+(`packages/contracts/src/api-types.ts:443`), which pins which seat each hole card belongs to and is not
 part of the hashed data, so a verifier takes it on the server's word. `reveal` is a `DeckReveal`
 (`commitment.ts:61`) or `null`, and the contract types it as `unknown` (`reveal`,
-`packages/contracts/src/api-types.ts:444`).
+`packages/contracts/src/api-types.ts:450`).
 The server sends `null` (`checkReveal`, `apps/api/src/review/build-review.ts:361`) when the hand has
 no stored reveal, and when the stored one fails its own checks: the wrong shape, another hand's root
 or context, a complete reveal, or a malformed proof (`revealFromJson`,

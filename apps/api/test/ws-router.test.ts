@@ -775,6 +775,10 @@ describe('live Coach follows the match difficulty', () => {
     );
     const coach = await waitForReply(actor.recorded, 'coach', 'req-coach-ed');
     assert.ok(coach !== null, 'a table without an Expert bot must still receive a Coach report');
+    // The small blind owes units before the flop, so the guide must survive the worker thread and the frame.
+    const { suggestion } = coach['report'] as CoachReport;
+    assert.equal(suggestion.basis, 'starting-guide');
+    assert.match(suggestion.reason, /^Starting guide: /);
     await test.app.close();
   });
 

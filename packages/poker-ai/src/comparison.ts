@@ -5,6 +5,7 @@
  * depends on outcome. The two meet only in `outcomeVersusQualityNote`.
  * Only the learner's own decisions are analysed. A model decision's `CoachReport` would list its outs and
  * leak its hole cards, so it carries `ModelReasoning` from public state and `analysis: null`.
+ * A decision the Coach read from its starting guide is never scored: the guide claims no units to give up.
  * Every recorded view must be the acting seat's own, on its turn, in this hand, with the action offered.
  * When nothing was scored, the aggregate is a zero with a note and the outcome note is suppressed.
  * Post-hand only. `actionProbabilities` is conditioned on the model's hole cards and would leak live.
@@ -18,7 +19,7 @@ import type {
   HandComparison,
 } from '@prl/contracts';
 import { type Action, type Card, cardToString, contestablePotFor, type PlayerView } from '@prl/poker-engine';
-import { suggestedCandidate } from '@prl/poker-math';
+import { readsFromStartingGuide, suggestedCandidate } from '@prl/poker-math';
 import {
   candidateForAction,
   commentOnDecision,
@@ -186,6 +187,9 @@ export function scoreDecisionQuality(input: {
   if (!Number.isFinite(bigBlind) || bigBlind <= 0) {
     throw new ComparisonError(`bigBlind must be a positive finite number, received ${bigBlind}`);
   }
+  if (readsFromStartingGuide(analysis)) {
+    throw new ComparisonError('a starting guide reading names no units, so nothing can be scored against it');
+  }
   const benchmark = suggestedCandidate(analysis);
   if (benchmark === null) {
     throw new ComparisonError(
@@ -319,9 +323,9 @@ function aggregateQuality(totals: ScoredTotals, bigBlind: number): DecisionQuali
       evGivenUp: 0,
       band: 'consistent-with-analysis',
       note: publishCommentary(
-        'No decision in this hand could be scored. Either no analysis was available, or it did not price ' +
-          'the action taken. So this figure carries no information about the hand, and is no judgement of ' +
-          'how it was played.',
+        'No decision in this hand could be scored. The Coach had no analysis, did not price the action ' +
+          'taken, or used its starting guide. So this figure carries no information about the hand, and is ' +
+          'no judgement of how it was played.',
         'aggregateQuality.unscored',
       ),
     };
@@ -375,7 +379,11 @@ function buildComparedDecision(input: {
             view,
           }),
     analysis,
-    alternatives: analysis === null ? [] : buildAlternatives(analysis, recorded.action, where),
+    // The list ranks actions by units, which is the claim a starting guide reading does not make.
+    alternatives:
+      analysis === null || readsFromStartingGuide(analysis)
+        ? []
+        : buildAlternatives(analysis, recorded.action, where),
     userDecisionQuality: input.quality,
     commentary: commentOnDecision({
       street: view.street,
@@ -454,7 +462,8 @@ export function buildHandComparison(input: {
     // A model's analysis would leak its hole cards.
     const analysis = isUser ? input.analyse(recorded) : null;
     let quality: DecisionQuality | null = null;
-    if (analysis !== null && analysisEvaluatedAction(analysis, recorded.action)) {
+    const scorable = analysis !== null && !readsFromStartingGuide(analysis);
+    if (scorable && analysisEvaluatedAction(analysis, recorded.action)) {
       quality = scoreDecisionQuality({ analysis, chosenAction: recorded.action, bigBlind });
       count += 1;
       bestTotal += quality.bestAvailableEv;
