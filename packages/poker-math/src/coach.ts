@@ -1661,9 +1661,10 @@ function sameHandsBehind(best: ActionCandidate, rival: Rival, by: number, measur
 /** Empty at a big blind or more, and where the reading already says the other line is ahead. */
 function closeGapNotes(margin: number, bigBlind: number, rivalName: string, cappedAhead: string | null) {
   if (margin >= bigBlind || margin < 0 || cappedAhead !== null) return [];
-  return [
-    `The gap to ${rivalName} is ${onlyUnits(margin)}. That is under a big blind, so this is close to a tie.`,
-  ];
+  const size = isNearTie(margin, bigBlind)
+    ? 'That is close to a tie.'
+    : 'That is under a big blind, so the lead is small.';
+  return [`The gap to ${rivalName} is ${onlyUnits(margin)}. ${size}`];
 }
 
 /** `intervalPoints` is 0 when no other line overtakes the reading inside the interval. */

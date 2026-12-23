@@ -13,6 +13,7 @@ import {
   deriveContestablePot,
   deriveLegalActions,
 } from '../../src/coach.ts';
+import { CONSISTENCY_MARGIN_BIG_BLINDS } from '../../src/consistency.ts';
 import { exactRange, parseRange } from '../../src/ranges.ts';
 import { bundledScenarios, ungrouped } from './coach-grade-oracle.ts';
 import { scenarioInput } from './scenario-input.ts';
@@ -214,6 +215,22 @@ test('no chip figure of four digits is printed without its comma (exhaustive ove
   ]) {
     assert.ok(grouped.has(`report.${path}`), `no grouped figure was seen in ${path}`);
   }
+});
+
+test('a gap is called close to a tie only under a quarter of a big blind, the Lab’s own margin', () => {
+  const seen = { tie: 0, small: 0 };
+  for (const scenario of bundledScenarios()) {
+    const { id: where, bigBlind } = scenario;
+    const report = buildCoachReport(scenarioInput(scenario));
+    for (const line of report.suggestion.whatWouldChangeIt) {
+      const m = /^The gap to .+? is (?:only )?([\d.]+) units\. (.+)$/u.exec(ungrouped(line));
+      if (m === null) continue;
+      const tie = Number(m[1]) < CONSISTENCY_MARGIN_BIG_BLINDS * bigBlind;
+      seen[tie ? 'tie' : 'small'] += 1;
+      assert.match(m[2] ?? '', tie ? /That is close to a tie/u : /so the lead is small/u, where);
+    }
+  }
+  assert.ok(seen.tie > 0 && seen.small > 0, JSON.stringify(seen));
 });
 
 test('no gap to another line is printed below zero, where the reason already says it is ahead', () => {

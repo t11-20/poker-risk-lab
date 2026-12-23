@@ -586,7 +586,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             'A wider opponent range would raise your equity and can flip a fold into a call.',
             'A narrower, stronger range does the opposite.',
             '7 of your 15 outs are dirty, so counting all 15 overstates your chances.',
-            'The gap to raising to 130 (both against the hands that call it) is only 8.7 units. That is under a big blind, so this is close to a tie.',
+            'The gap to raising to 130 (both against the hands that call it) is only 8.7 units. That is under a big blind, so the lead is small.',
           ],
         },
         stackContext: {
