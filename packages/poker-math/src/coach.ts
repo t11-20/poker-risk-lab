@@ -1664,7 +1664,7 @@ function closeGapNotes(margin: number, bigBlind: number, rivalName: string, capp
 /** `intervalPoints` is 0 when no other line overtakes the reading inside the interval. */
 function confidenceFor(marginInBigBlinds: number, intervalPoints: number): CoachSuggestion['confidence'] {
   if (marginInBigBlinds < 0.25 || intervalPoints > 2) return 'low';
-  if (marginInBigBlinds < 1 || intervalPoints > 0.75) return 'moderate';
+  if (marginInBigBlinds < 1 || intervalPoints > 0) return 'moderate';
   return 'reasonable';
 }
 
@@ -2056,7 +2056,7 @@ function plainCaseOf(
   const own = best.to ?? best.cost;
   const sizes = { min: Math.min(own, ...chosen.sizes), max: Math.max(own, ...chosen.sizes) };
   const opens = plainAction(best.action, best.allIn === true, sizes);
-  if (chosen.weakHand) return { kind: 'weak-hand' };
+  if (chosen.weakHand && chosen.overtaker === undefined) return { kind: 'weak-hand' };
   if (chosen.openBehind !== null) {
     return { kind: 'players-behind', who: yetToMatch(chosen.openBehind), seats: chosen.openBehind.seats };
   }

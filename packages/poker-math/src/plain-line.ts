@@ -71,7 +71,8 @@ export function plainLineFor(reading: PlainCase): string {
     case 'players-behind': {
       const call = reading.seats === 1 ? 'calls' : 'call';
       return (
-        'Folding is ahead if you count only the pot now. ' + `If ${reading.who} ${call} too, calling pays.`
+        'Folding is ahead if you count only the pot now. ' +
+        `If ${reading.who} ${call} too, calling could pay.`
       );
     }
     case 'depends-on-callers':
@@ -98,7 +99,7 @@ export function plainLineFor(reading: PlainCase): string {
         const loses = reading.onAverage
           ? 'it wins back less than that on average'
           : 'you win too rarely to pay for it';
-        return `Fold. Calling costs ${unitsOf(reading.cost)}. If nobody else calls, ${loses}.`;
+        return `Fold. Calling costs ${unitsOf(reading.cost)}. Counting only the pot now, ${loses}.`;
       }
       return reading.onAverage
         ? `Fold. Calling costs ${unitsOf(reading.cost)} and wins back less than that on average.`

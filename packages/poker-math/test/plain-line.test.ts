@@ -253,25 +253,46 @@ describe('each template says its exact words where it holds', () => {
     assert.equal(
       river({ ...spot, villains: [bettor, ['5c 5d', 0, 500]] }),
       'Folding is ahead if you count only the pot now. ' +
-        'If the player yet to match the bet calls too, calling pays.',
+        'If the player yet to match the bet calls too, calling could pay.',
     );
     assert.equal(
       river({ ...spot, villains: [bettor, ['5c 5d', 0, 500], ['6c 6d', 0, 500]] }),
       'Folding is ahead if you count only the pot now. ' +
-        'If the 2 players yet to match the bet call too, calling pays.',
+        'If the 2 players yet to match the bet call too, calling could pay.',
     );
   });
 
-  it('limits a fold to nobody else calling where a short stack behind leaves that pot unpriced', () => {
+  it('limits a fold to the pot now where a short stack behind leaves the larger pot unpriced', () => {
     const spot = { hero: THREES, pot: 60, toCall: 40, stack: 500 } as const;
     const short = ['5c 5d', 0, 20] as const;
     assert.equal(
       river({ ...spot, villains: [[FOURS, 40, 500], short] }),
-      'Fold. Calling costs 40 units. If nobody else calls, you win too rarely to pay for it.',
+      'Fold. Calling costs 40 units. Counting only the pot now, you win too rarely to pay for it.',
     );
     assert.equal(
       river({ ...spot, villains: [[FOURS, 40, 500], short], board: '8h 9c Td Jd Qs' }),
-      'Fold. Calling costs 40 units. If nobody else calls, it wins back less than that on average.',
+      'Fold. Calling costs 40 units. Counting only the pot now, it wins back less than that on average.',
+    );
+    // Tens lose to the kings behind, and beat one of the bettor's two hands if the kings fold: a call then
+    // gains 0.5 x 140 less 40. So the line may not say what happens when nobody else calls.
+    const tens = riverInput({
+      ...spot,
+      hero: 'Th Ts',
+      pot: 100,
+      villains: [
+        [ACES, 40, 500],
+        ['Kh Ks', 0, 20],
+      ],
+    });
+    const range = ranged({ ...spot, villains: [] }, ['9h 9d', ACES]).opponents[0]?.range;
+    assert.ok(range !== undefined);
+    assert.equal(
+      plainOf({
+        ...tens,
+        board: parseCards('2c 5d 8h Jc Kd'),
+        opponents: [{ label: 'bettor', range }, ...tens.opponents.slice(1)],
+      }),
+      'Fold. Calling costs 40 units. Counting only the pot now, you win too rarely to pay for it.',
     );
     // The same seat all in for less has nothing left to call with.
     assert.equal(
@@ -300,6 +321,24 @@ describe('each template says its exact words where it holds', () => {
       assert.doesNotMatch(plainOf({ ...input, opponentStacks: nobodyLeft }), /a later bet/u, label);
     }
     assert.ok(warned > 0, 'no hand was warned with units behind');
+  });
+
+  it('never sets a line in doubt beside the highest confidence, however many big blinds ahead it is', () => {
+    // 2,900 x 0.3476 less 1,000 is 8 big blinds of 1, and the 0.45 points of error are worth 13.
+    const spot = riverInput({ hero: '7c 2d', villains: [], pot: 1_900, toCall: 1_000, stack: 1_000 });
+    const { suggestion, equity } = buildCoachReport({
+      ...spot,
+      board: [],
+      street: 'preflop',
+      opponents: [{ label: 'any hand', range: parseRange('random') }],
+      opponentStacks: [{ behind: 0, committedThisStreet: 1_000 }],
+      bigBlind: 1,
+      samples: 40_000,
+      seed: 1,
+    });
+    assert.ok((equity.confidenceHalfWidthPoints ?? 9) < 0.75, 'a small sampling error');
+    assert.match(suggestion.plain, /but it is not clear-cut/u);
+    assert.equal(suggestion.confidence, 'moderate');
   });
 
   it('says a call is not clear-cut wherever the sampling error reaches the price, at any confidence', () => {

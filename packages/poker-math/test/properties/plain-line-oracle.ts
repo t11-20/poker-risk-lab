@@ -35,7 +35,7 @@ const TEMPLATES: readonly (readonly [string, RegExp])[] = [
   ],
   [
     'players behind',
-    /^Folding is ahead if you count only the pot now\. If the (?:player|(\d) players) yet to match the bet calls? too, calling pays\.$/u,
+    /^Folding is ahead if you count only the pot now\. If the (?:player|(\d) players) yet to match the bet calls? too, calling could pay\.$/u,
   ],
   [
     'depends on callers',
@@ -62,7 +62,7 @@ const TEMPLATES: readonly (readonly [string, RegExp])[] = [
   ['fold, too rarely', /^Fold\. Calling costs (\d+) units? and you win too rarely to pay for it\.$/u],
   [
     'fold, unless others call',
-    /^Fold\. Calling costs (\d+) units?\. If nobody else calls, (?:you win too rarely to pay for it|it wins back less than that on average)\.$/u,
+    /^Fold\. Calling costs (\d+) units?\. Counting only the pot now, (?:you win too rarely to pay for it|it wins back less than that on average)\.$/u,
   ],
   ['fold, on average', /^Fold\. Calling costs (\d+) units? and wins back less than that on average\.$/u],
   [
@@ -154,6 +154,7 @@ function problemWith(template: string, m: RegExpExecArray, facts: PlainFacts): s
       ) {
         return 'nobody can bet later';
       }
+      if (unsettled) return 'the sampling error reaches the price';
       return best.ev >= 0 ? null : 'the price is not good';
     case 'players behind': {
       const level = ledger.heroCommitted + ledger.toCall;
@@ -186,7 +187,7 @@ function problemWith(template: string, m: RegExpExecArray, facts: PlainFacts): s
     }
     case 'sampled': {
       if (!opensAs(m[1] ?? '', report)) return 'opens with another action';
-      if (half <= 0) return 'nothing is sampled';
+      if (half <= 0 || confidence === 'reasonable') return 'nothing is sampled, or the chip shows no doubt';
       const row = rowNamed(rows, m[2] ?? '');
       if (row === undefined) return 'names no such row';
       // One pot, and nothing whose value rests on who calls: each line is its share of that pot less its cost.
