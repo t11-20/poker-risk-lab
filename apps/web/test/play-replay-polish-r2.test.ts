@@ -76,8 +76,8 @@ describe('the replay transport', () => {
 });
 
 describe('the replay’s reading order', () => {
-  it('puts the transport and the table before the timeline and its instructions (REGRESSION)', async () => {
-    // The felt started at 1,277px of a 900px window at 1440, under the note and a 252px timeline.
+  it('puts the table, then its analysis, before the timeline and its instructions (REGRESSION)', async () => {
+    // The felt started at 1,277px of a 900px window at 1440, and the analysis at 2,613px of a 390px phone.
     const { HandReplay } = await importPage<{
       HandReplay: (props: {
         review: HandReviewResponse;
@@ -99,13 +99,14 @@ describe('the replay’s reading order', () => {
       'class="prl-replay__transport-column"',
       'class="prl-replay__transport"',
       'class="prl-replay__stage"',
+      'class="prl-coach"',
       'class="prl-note prl-replay__instructions" id=',
       'class="prl-timeline"',
     ].map(at);
     assert.deepEqual(
       order,
       [...order].sort((a, b) => a - b),
-      'transport, table, instructions, timeline',
+      'transport, table, analysis, instructions, timeline',
     );
   });
 });

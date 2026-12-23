@@ -544,8 +544,7 @@ span.prl-review-table__cell-label {
 .prl-timeline {
   overflow-x: auto;
   min-inline-size: 0;
-  margin-block: var(--prl-space-7);
-  margin-inline: 0;
+  margin: 0;
   padding: var(--prl-space-8);
   border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-3);
@@ -711,7 +710,7 @@ span.prl-review-table__cell-label {
 /* 60rem holds two 19rem Coach columns. Full width at 1440 left each prose box more than half empty. */
 .prl-replay > .prl-coach,
 .prl-replay > .prl-panel,
-.prl-replay > .prl-timeline {
+.prl-replay__rail {
   max-inline-size: calc(6 * var(--prl-space-16));
 }
 
@@ -873,6 +872,41 @@ span.prl-review-table__cell-label {
   }
 }
 
+/* One height whether it holds the button or the words, so reaching the decision does not move the table.
+   It wraps at large text, so the button cannot squeeze the sentence. */
+.prl-replay__worth {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--prl-space-3) var(--prl-space-5);
+  min-block-size: var(--prl-target-min);
+}
+
+.prl-replay__worth > p {
+  flex: 1 1 var(--prl-space-16);
+  margin: 0;
+  color: var(--prl-text);
+  font-size: var(--prl-type-body-sm);
+  font-weight: var(--prl-weight-medium);
+}
+
+.prl-replay__worth-here {
+  color: var(--prl-text-muted);
+  font-size: var(--prl-type-body-sm);
+}
+
+/* The note and the timeline it describes. */
+.prl-replay__rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--prl-space-4);
+  min-inline-size: 0;
+}
+
+.prl-replay__instructions {
+  margin: 0;
+}
+
 /**
  * Keyed on the step index, so a scrub remounts the panel and replays the keyframe on `transform` and
  * `opacity` only. `--prl-dur-base` on the material curve, because a scrub is a state change and 420ms
@@ -952,31 +986,37 @@ span.prl-review-table__cell-label {
     padding-block: var(--prl-space-4);
   }
 
-  /* Dense flow lifts the rail beside the table; the key note stays first in reading order (J6.1). */
+  /* Two columns, each read down: the table and its analysis, then the timeline. Dense flow lifts the rail
+     beside the table, so Tab and the eye take the order the phone does. */
   .prl-replay {
     grid-template-columns: minmax(0, 1fr) clamp(12rem, 26%, 19rem);
     grid-auto-flow: row dense;
     align-items: start;
     gap: var(--prl-space-5) var(--prl-space-6);
+    /* A jump swaps a short panel for the long analysis, and Chrome's anchoring then moved the page 561px. */
+    overflow-anchor: none;
   }
 
   .prl-replay-head + .prl-replay {
     margin-block-start: var(--prl-space-5);
   }
 
-  .prl-replay > :not(.prl-replay__stage, .prl-replay__instructions, .prl-timeline) {
-    grid-column: 1 / -1;
-  }
-
-  .prl-replay > .prl-replay__instructions {
+  .prl-replay > * {
     grid-column: 1;
   }
 
-  .prl-replay > .prl-timeline {
+  .prl-replay > :is(.prl-replay__transport-column, .prl-replay__worth, .prl-error) {
+    grid-column: 1 / -1;
+  }
+
+  .prl-replay > .prl-replay__rail {
     grid-area: span 2 / 2;
-    /* DecisionTimeline uses this cap to keep focus inside the side rail when it fits on screen. */
-    max-block-size: min(38rem, calc(100svh - var(--prl-sticky-header-h) - 12rem));
-    margin: 0;
+  }
+
+  .prl-timeline {
+    /* DecisionTimeline uses this cap to keep focus inside the side rail when it fits on screen. It is on
+       the fieldset because one shrunk by its wrapper paints its content past its own border. */
+    max-block-size: min(34rem, calc(100svh - var(--prl-sticky-header-h) - 17rem));
     padding: var(--prl-space-5);
     overflow-y: auto;
     scroll-padding-block: var(--prl-space-4);
@@ -1084,6 +1124,27 @@ span.prl-review-table__cell-label {
 
   .prl-replay .prl-seat__disc .prl-turn-timer {
     --prl-turn-size: calc(var(--prl-space-9) + var(--prl-space-3));
+  }
+}
+
+/* The empty part of the transport's row: a row of its own pushed the reader's seat out of a 1280x720
+   window. Sticky with the band, which would otherwise cover it. */
+@media (min-width: 68em) and (min-height: 42em) {
+  .prl-replay:has(> .prl-replay__worth) .prl-replay__transport {
+    margin-inline: 0;
+  }
+
+  .prl-replay > :is(.prl-replay__transport-column, .prl-replay__worth) {
+    grid-row: 1;
+  }
+
+  .prl-replay > .prl-replay__worth {
+    position: sticky;
+    z-index: var(--prl-z-sticky);
+    inset-block-start: var(--prl-sticky-header-h);
+    justify-self: end;
+    align-self: center;
+    inline-size: calc(100% - 4 * var(--prl-space-16) - var(--prl-space-7));
   }
 }
 

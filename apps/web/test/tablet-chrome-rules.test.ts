@@ -137,11 +137,11 @@ describe('the replay stage', () => {
       rule(wide, '.prl-replay'),
       /grid-template-columns: minmax\(0, 1fr\) clamp\(12rem, 26%, 19rem\);/u,
     );
-    // Dense flow puts the rail beside the table while keeping the key note first in reading order (J6.1).
+    // The rail starts beside the table and spans the analysis under it, so Tab reads each column down.
     assert.match(rule(wide, '.prl-replay'), /grid-auto-flow: row dense;/u);
-    assert.match(rule(wide, '.prl-replay > .prl-replay__instructions'), /grid-column: 1;/u);
-    const rail = rule(wide, '.prl-replay > .prl-timeline');
-    assert.match(rail, /grid-area: span 2 \/ 2;/u);
+    assert.match(rule(wide, '.prl-replay > *'), /grid-column: 1;/u);
+    assert.match(rule(wide, '.prl-replay > .prl-replay__rail'), /grid-area: span 2 \/ 2;/u);
+    const rail = rule(wide, '.prl-timeline');
     assert.match(rail, /max-block-size:.*var\(--prl-sticky-header-h\)/u);
     assert.match(rail, /overflow-y: auto;/u);
   });

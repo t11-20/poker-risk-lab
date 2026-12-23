@@ -8,7 +8,7 @@ import { formatPercent, formatUnits } from '@prl/ui/format';
 import { isProbabilityFraction } from '@prl/ui/probability';
 import { type Consistency, foldAssumingActions, type ScenarioAction } from './consistency.ts';
 
-const ACTION_NAME: Readonly<Record<ScenarioAction, string>> = {
+export const ACTION_NAME: Readonly<Record<ScenarioAction, string>> = {
   fold: 'folding',
   check: 'checking',
   call: 'calling',

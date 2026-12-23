@@ -72,7 +72,7 @@ describe('the replay head’s four facts', () => {
 
 describe('the replay column below the table', () => {
   it('caps the timeline and verifier at the Coach’s right edge', () => {
-    for (const selector of ['.prl-replay > .prl-timeline', '.prl-replay > .prl-verifier']) {
+    for (const selector of ['.prl-replay__rail', '.prl-replay > .prl-verifier']) {
       assert.equal(value(review, selector, 'max-inline-size'), 'calc(6 * var(--prl-space-16))', selector);
     }
   });
