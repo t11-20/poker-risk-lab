@@ -104,7 +104,7 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
     let mounted = true;
     let inFlight = 0;
 
-    const readSession = (): void => {
+    const readSession = (background: boolean): void => {
       inFlight += 1;
       setReading(true);
       const read = fetchSession({ signal: controller.signal });
@@ -118,8 +118,9 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
         keeper.settled(result.ok);
         if (!result.ok) {
           // The failure is the answer. Keeping the starting balance here stated a figure nobody
-          // confirmed for as long as the API was down.
-          setUnits({ state: 'unknown' });
+          // confirmed for as long as the API was down. A background read follows a good one and no
+          // mutation, so its failure leaves the confirmed figure alone.
+          if (!background) setUnits({ state: 'unknown' });
           return;
         }
         const user = result.data.user;
@@ -130,12 +131,12 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
     };
 
     const keeper = keepSession(() => {
-      if (inFlight === 0) readSession();
+      if (inFlight === 0) readSession(true);
     });
     keeperRef.current = keeper;
-    readSession();
+    readSession(false);
     // Re-read after any accepted mutation instead of trusting the echo.
-    const unsubscribe = subscribeToAcceptedMutations(readSession);
+    const unsubscribe = subscribeToAcceptedMutations(() => readSession(false));
     return () => {
       mounted = false;
       unsubscribe();
