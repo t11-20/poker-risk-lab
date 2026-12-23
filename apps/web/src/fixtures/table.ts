@@ -453,6 +453,7 @@ export const FLOP_DECISION_REPORT: CoachReport = {
     action: 'raise',
     sizeRange: { min: 90, max: 120 },
     confidence: 'moderate',
+    plain: 'Raise to between 90 and 120. It is worth more than calling, even if you are called.',
     reason:
       'Raising is worth more than calling under the assumptions listed below, because a hand with 15 improving cards keeps its value when the raise is called and picks up the pot when it is not. Confidence is moderate rather than high because the figure turns on an assumed fold frequency of 35%, which is a guess about one opponent rather than a measurement.',
     whatWouldChangeIt: [

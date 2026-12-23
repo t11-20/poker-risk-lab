@@ -66,17 +66,14 @@ it('aligns a lone Review and widens the bust callout only in a wide play band', 
   assert.equal(value(wide, '.prl-play__decision > .prl-callout', 'max-width'), 'none');
 });
 
-it('puts the reading ahead of the figures at every play width (834 led with Equity and Price)', () => {
-  const widths = {
-    phone: ['(width < 37.5em)'],
-    tablet: ['(min-width: 37.5em)'],
-    rail: ['(min-width: 37.5em)', '(min-width: 56.25em)'],
-  };
-  for (const [name, conditions] of Object.entries(widths)) {
-    const applied = withMedia(css, ...conditions);
-    assert.equal(value(applied, '.prl-play__coach .prl-suggestion', 'order'), '-1', name);
-    assert.ok(Number(value(applied, '.prl-play__coach .prl-coach__header', 'order')) < -1, name);
-  }
+it('leaves the Coach in its markup order, so a screen reader and an eye meet the reading first', () => {
+  const coach = [...css.matchAll(/([^{}]*prl-(?:coach|suggestion)[^{}]*)\{([^{}]*)\}/gu)];
+  assert.ok(coach.length > 10, `${coach.length} Coach rules read`);
+  const moved = coach.filter(([, , body]) => /(?:^|[;\s])order\s*:/u.test(body ?? ''));
+  assert.deepEqual(
+    moved.map(([, selector]) => selector?.trim()),
+    [],
+  );
 });
 
 describe('the sticky action row on a phone', () => {

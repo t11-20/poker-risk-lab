@@ -194,6 +194,7 @@ describe('spot editor field grids', () => {
     assert.match(selectors, /\.prl-equity-bar__value\b/u);
     assert.doesNotMatch(selectors, /\.prl-metric__unit\b/u);
     assert.match(selectors, /\.prl-suggestion__action\b/u);
+    assert.match(selectors, /\.prl-suggestion__plain\b/u);
     assert.match(body, /color: var\(--prl-text-muted\);/u);
     const normal = /@media \(forced-colors: none\) \{([^{}]+)\{([^}]+)\}/u.exec(css);
     assert.equal(
