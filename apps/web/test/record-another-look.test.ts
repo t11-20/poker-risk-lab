@@ -269,7 +269,7 @@ describe('how long a guest record can be reached', () => {
   const gap = safeGap === 7 ? 'a week' : `${safeGap} days`;
   const line =
     'A guest record is tied to this browser. Come back every few days and it lasts up to ' +
-    `${longest} days from when it starts. A gap of more than ${gap} can end it, and ${shortest} days away ` +
+    `${longest} days from when it starts. A gap over ${gap} can end it, and ${shortest} days away ` +
     'always does. Clearing this site’s cookies ends it at once. How long things are kept';
 
   it('is the first thing under "Your data", in every state, with the code’s own figures', async () => {
