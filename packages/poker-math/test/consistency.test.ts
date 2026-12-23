@@ -61,6 +61,7 @@ function reportWith(candidates: readonly ActionCandidate[]): CoachReport {
     suggestion: {
       action: 'call',
       confidence: 'moderate',
+      plain: 'fixed for this test',
       reason: 'fixed for this test',
       whatWouldChangeIt: ['nothing: this report is a fixture'],
     },
@@ -335,7 +336,7 @@ describe('a close verdict', () => {
 });
 
 describe('an action the scenario decides on something chips do not count', () => {
-  // Shaped like `rk-when-survival-outweighs-chip-ev`: the call is far ahead and the scenario folds.
+  // The figures of `rk-when-survival-outweighs-chip-ev`, naming the fold alone so the call is a control.
   const report = reportWith([
     candidate({ action: 'fold', ev: 0 }),
     candidate({ action: 'call', ev: 4092.8 }),

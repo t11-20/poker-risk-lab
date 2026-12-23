@@ -255,7 +255,7 @@ page/packages/ui/src/components/CardPicker.tsx	41	0
 page/packages/ui/src/components/CardRow.tsx	3	0
 page/packages/ui/src/components/CardText.tsx	2	0
 page/packages/ui/src/components/CoachJumpBar.tsx	4	0
-page/packages/ui/src/components/CoachPanel.tsx	976	5
+page/packages/ui/src/components/CoachPanel.tsx	972	4
 page/packages/ui/src/components/EquityBar.tsx	4	0
 page/packages/ui/src/components/HandGlance.tsx	4	0
 page/packages/ui/src/components/HandRankings.tsx	8	0

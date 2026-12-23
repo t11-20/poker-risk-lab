@@ -3279,6 +3279,12 @@ td.prl-candidates__ev,
   color: var(--prl-favourable);
 }
 
+.prl-suggestion__plain {
+  margin: 0;
+  max-width: var(--prl-measure);
+  font-size: var(--prl-type-body-lg);
+}
+
 /** Beside the suggestion, not only in the collapsed table. A reading with no number is an opinion. */
 .prl-suggestion__ev {
   padding-block: var(--prl-space-2);

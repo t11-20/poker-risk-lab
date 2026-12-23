@@ -320,6 +320,7 @@
     .prl-stat__value,
     .prl-equity-bar__value,
     .prl-suggestion__action,
+    .prl-suggestion__plain,
     .prl-suggestion__confidence
   ) {
   color: var(--prl-text-muted);

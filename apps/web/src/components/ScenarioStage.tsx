@@ -191,9 +191,9 @@ function serverNote(judgement: Consistency, server: ServerVerdict): string | nul
     return 'Your decision could not be sent, so nothing was recorded. Your browser worked out this verdict by the same rule.';
   }
   if (!server.recorded) return 'Nothing was recorded, because a guest session could not be started.';
-  if (judgement.pricing === 'priced') return 'Your record keeps the action you chose.';
-  // Its own note, which is always shown, says why there is no verdict.
-  return judgement.pricing === 'beyond-the-count' ? null : unpricedNote(judgement);
+  // The callout below says what a judged choice leaves on the record, and the other has its own note.
+  if (judgement.pricing === 'priced' || judgement.pricing === 'beyond-the-count') return null;
+  return unpricedNote(judgement);
 }
 
 /** The rule in words with this action's numbers, so the figures do not read as contradictions. */
@@ -574,8 +574,10 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
               {server.state === 'live' && server.recorded ? (
                 <>
                   {' '}
-                  There is no score. Your record keeps the action you chose. It notes whether yours matched
-                  only where the analysis supports one action.
+                  There is no score. Your record keeps the action you chose.
+                  {judgement.pricing === 'priced'
+                    ? ' It notes whether yours matched only where the analysis supports one action.'
+                    : null}
                 </>
               ) : null}
             </Callout>

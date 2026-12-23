@@ -131,13 +131,13 @@ describe('the words', () => {
       for (const { cards, label } of HANDS) {
         const guide = guideAt(cards, strong, others, bet);
         assert.ok(guide !== null);
-        const { action, reason } = guideSuggestion(guide, SPOT);
-        const [hand, played] = [...reason.matchAll(/the top ([\d.]+)%/gu)].map((match) => match[1] ?? '');
-        assert.ok(hand !== undefined && played !== undefined, reason);
-        assert.ok(Number(hand) >= 1, reason);
-        assert.equal(action === 'fold', Number(hand) > Number(played), `${label}: ${reason}`);
+        const { action, plain } = guideSuggestion(guide, SPOT);
+        const [hand, played] = [...plain.matchAll(/the top ([\d.]+)%/gu)].map((match) => match[1] ?? '');
+        assert.ok(hand !== undefined && played !== undefined, plain);
+        assert.ok(Number(hand) >= 1, plain);
+        assert.equal(action === 'fold', Number(hand) > Number(played), `${label}: ${plain}`);
         if (hand.includes('.')) decimals += 1;
-        assert.equal(hand.split('.')[1]?.length, played.split('.')[1]?.length, reason);
+        assert.equal(hand.split('.')[1]?.length, played.split('.')[1]?.length, plain);
       }
     }
     assert.ok(decimals > 0, 'some hand sits close enough to need decimals');
@@ -149,10 +149,14 @@ describe('the words', () => {
       for (const { cards } of HANDS) {
         const guide = guideAt(cards, strong, others, bet);
         assert.ok(guide !== null);
-        const reasons = [true, false].map((canWinAtOnce) =>
+        const readings = [true, false].map((canWinAtOnce) =>
           guideSuggestion(guide, { ...SPOT, canWinAtOnce }),
         );
-        const said = reasons.flatMap(({ reason, whatWouldChangeIt }) => [reason, ...whatWouldChangeIt]);
+        const said = readings.flatMap(({ plain, reason, whatWouldChangeIt }) => [
+          plain,
+          reason,
+          ...whatWouldChangeIt,
+        ]);
         for (const text of [...said, ...guideAssumptions(guide), GUIDE_PRICE_NOTE]) {
           assert.doesNotMatch(text, banned);
           for (const sentence of text.split(/(?<=\.)\s/u))

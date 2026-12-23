@@ -138,7 +138,7 @@ function plainLine(guide: StartingGuide, action: CoachSuggestion['action']): str
   const opening = `Starting guide: ${action}. Your hand is in the top ${hand}%`;
   if (guide.strong === 0) {
     return (
-      `${opening} of starting hands. With ${playersWord(guide.others)} still in, the guide plays the ` +
+      `${opening} of starting hands. With ${playersWord(guide.others, 'other player')} still in, the guide plays the ` +
       `top ${played}%.`
     );
   }
@@ -196,7 +196,6 @@ export function guideSuggestion(
   const raises = guide.plays && spot.raiseSizes !== null && (!raised || guide.chance >= RAISE_AGAIN_CHANCE);
   const action = !guide.plays ? 'fold' : raises ? 'raise' : 'call';
   const reason = [
-    plainLine(guide, action),
     guide.callsOnPrice
       ? 'This is a rule of thumb, not a calculation.'
       : 'This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the ' +
@@ -226,6 +225,7 @@ export function guideSuggestion(
     ...(sizeRange === null ? {} : { sizeRange }),
     confidence: 'low',
     basis: 'starting-guide',
+    plain: plainLine(guide, action),
     reason: reason.join(' '),
     whatWouldChangeIt: [
       'Fewer players still in means the guide plays more hands.',

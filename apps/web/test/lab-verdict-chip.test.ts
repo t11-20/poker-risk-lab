@@ -106,12 +106,14 @@ describe('the survival choice', () => {
     });
   }
 
-  it('is measured against nothing on the page', () => {
-    const { judgement, report, action } = choose(SURVIVAL, 'fold');
-    assert.equal(resultSentence(judgement, action, report), null);
-    const html = markup(Verdict({ judgement, action, report }));
-    assert.match(html, /Your action is worth/u);
-    assert.doesNotMatch(html, /Judged against|Distance from that|Allowance|verdict-rule/u);
+  it('is measured against nothing on the page, whichever side was picked', () => {
+    for (const side of ['fold', 'call'] as const) {
+      const { judgement, report, action } = choose(SURVIVAL, side);
+      assert.equal(resultSentence(judgement, action, report), null);
+      const html = markup(Verdict({ judgement, action, report }));
+      assert.match(html, /Your action is worth/u);
+      assert.doesNotMatch(html, /Judged against|Distance from that|Allowance|verdict-rule/u);
+    }
   });
 
   it('control: without the field it reads as a miss', () => {

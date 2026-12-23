@@ -1038,8 +1038,10 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           },
           confidence: 'low',
           basis: 'starting-guide',
+          plain:
+            'Starting guide: raise. Your hand is in the top 3% of starting hands. With 1 other player still in, the guide plays the top 50%.',
           reason:
-            'Starting guide: raise. Your hand is in the top 3% of starting hands. With 1 player still in, the guide plays the top 50%. This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the strongest among the players still in. The guide raises when it enters. A raise can win the pot at once, and a call cannot.',
+            'This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the strongest among the players still in. The guide raises when it enters. A raise can win the pot at once, and a call cannot.',
           whatWouldChangeIt: [
             'Fewer players still in means the guide plays more hands.',
             'The ranking is all-in strength against a random hand. It undervalues small pairs and suited connected cards.',
@@ -1378,8 +1380,9 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             max: 120,
           },
           confidence: 'reasonable',
+          plain: 'Bet 80 to 120. It is worth more than checking, even if you are called.',
           reason:
-            'Betting is ahead by 58.8 units over checking. Called only by the strongest 67% of the range, betting 120 is still worth 80.8 units more than checking. Betting 340 shows a higher figure, but only on a guess about how often a bet that large is called. So the reading stops at a pot-sized bet, or all in if that is at most twice the pot.',
+            'Betting is ahead by 58.8 units over checking. Called only by the strongest 67%, betting 120 is worth 80.8 units more than checking. Betting 340 shows a higher figure, but only on a guess about how often a bet that large is called. The reading stops at a pot-sized bet, or an all-in up to twice the pot.',
           whatWouldChangeIt: [
             'This assumes a bet of 120 is called by the strongest 67% of the range on this board, and the rest fold. If every hand called, it would be worth 196.3 units instead of 164.3.',
             'Being raised is not modelled here, so treat the figure as optimistic.',
@@ -1671,6 +1674,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             max: 250,
           },
           confidence: 'reasonable',
+          plain: 'Call all in. It costs 250 units and you win often enough to pay for it.',
           reason: 'Calling is ahead by 129.5 units over folding.',
           whatWouldChangeIt: [
             'A wider opponent range would raise your equity and can flip a fold into a call.',
@@ -1890,6 +1894,8 @@ const COMPARE_ANALYSIS: CoachReport = {
     // claim a distinction the arithmetic does not support.
     sizeRange: { min: 520, max: 700 },
     confidence: 'low',
+    plain:
+      'Raise to between 520 and 700. It is worth more than folding, but only on a guess about how often they fold.',
     reason:
       `Calling is priced ${units(Math.abs(COMPARE_CALL_EV))} units below folding, so the draw does not justify ` +
       `the price on its own. Raising is priced about ${units(COMPARE_RAISE_520_EV)} units above folding — but ` +

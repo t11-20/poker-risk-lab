@@ -20,6 +20,7 @@ import {
   coachInputFor,
   coachSpotForView,
   LIVE_COACH_POLICY,
+  plainLineOf,
   readsFromStartingGuide,
   SCENARIO_LAB_POINTER,
   type SeatNamer,
@@ -205,6 +206,7 @@ export function coachWhy(reading: CoachReading): string {
   }
   const { report } = reading;
   const { suggestion } = report;
+  const plain = plainLineOf(report);
   const lines = [
     `Coach, ${STREET_WORDS[report.street] ?? report.street}`,
     '',
@@ -213,6 +215,7 @@ export function coachWhy(reading: CoachReading): string {
     ...(readsFromStartingGuide(report) ? [GUIDE_NOTE] : []),
     '',
     `One reading: ${actionText(report)} (${CONFIDENCE_WORDS[suggestion.confidence]}).`,
+    ...(plain === null ? [] : [chatText(plain)]),
     ...sizeSpanText(report),
     chatText(suggestion.reason),
   ];

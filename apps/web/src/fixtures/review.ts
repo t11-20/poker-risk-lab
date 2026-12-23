@@ -343,8 +343,10 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           action: 'fold',
           confidence: 'low',
           basis: 'starting-guide',
+          plain:
+            'Starting guide: fold. Your hand is in the top 49% of starting hands. With 2 other players still in, the guide plays the top 29%.',
           reason:
-            'Starting guide: fold. Your hand is in the top 49% of starting hands. With 2 players still in, the guide plays the top 29%. This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the strongest among the players still in.',
+            'This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the strongest among the players still in.',
           whatWouldChangeIt: [
             'Fewer players still in means the guide plays more hands.',
             'The ranking is all-in strength against a random hand. It undervalues small pairs and suited connected cards.',
@@ -577,6 +579,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             max: 65,
           },
           confidence: 'moderate',
+          plain: 'Call. It costs 65 units and you win often enough to pay for it.',
           reason:
             'Calling is ahead by 8.7 units over raising to 130 (both against the hands that call it). Raising to 325 looks better only because it assumes the weakest 44% of the range folds. That is a guess.',
           whatWouldChangeIt: [
@@ -783,6 +786,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             max: 130,
           },
           confidence: 'reasonable',
+          plain: 'Call. It costs 130 units and you win often enough to pay for it.',
           reason:
             'Calling is ahead by 40.8 units over folding. Raising to 303 looks better only because it assumes the weakest 27% of the range folds. That is a guess.',
           whatWouldChangeIt: [
@@ -955,8 +959,9 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             max: 745,
           },
           confidence: 'reasonable',
+          plain: 'Raise to 745. It is worth more than calling, even if you are called.',
           reason:
-            'Raising is ahead by 347.7 units over calling. Called only by the strongest 67% of the range, raising to 745 is still worth 512.4 units more than calling.',
+            'Raising is ahead by 347.7 units over calling. Called only by the strongest 67%, raising to 745 is worth 512.4 units more than calling.',
           whatWouldChangeIt: [
             'This assumes a raise to 745 is called by the strongest 67% of the range on this board, and the rest fold. If every hand called, it would be worth 1233.6 units instead of 1053.3.',
             'Being raised is not modelled here, so treat the figure as optimistic.',
@@ -1207,8 +1212,10 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
           action: 'fold',
           confidence: 'low',
           basis: 'starting-guide',
+          plain:
+            'Starting guide: fold. Your hand is in the top 49% of starting hands. With 2 other players still in, the guide plays the top 29%.',
           reason:
-            'Starting guide: fold. Your hand is in the top 49% of starting hands. With 2 players still in, the guide plays the top 29%. This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the strongest among the players still in.',
+            'This is a rule of thumb, not a calculation. It plays a hand that is more likely than not the strongest among the players still in.',
           whatWouldChangeIt: [
             'Fewer players still in means the guide plays more hands.',
             'The ranking is all-in strength against a random hand. It undervalues small pairs and suited connected cards.',

@@ -281,6 +281,11 @@ export interface CoachSuggestion {
    * decision against it. Absent means `units`, which is all an older report could mean.
    */
   readonly basis?: 'units' | 'starting-guide';
+  /**
+   * The suggestion in one plain line, read before the figures. A report from before the field has none, so
+   * a client reads it through `plainLineOf` and falls back to `reason`.
+   */
+  readonly plain: string;
   readonly reason: string;
   /** What would change this suggestion. Always populated. */
   readonly whatWouldChangeIt: readonly string[];

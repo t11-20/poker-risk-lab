@@ -74,7 +74,7 @@ may be low**, a **size range rather than a single number**, and an explicit list
   A report cannot be constructed without them.
 * `CoachSuggestion` has no field capable of expressing "correct" — the type is
   `{ action, sizeRange?, confidence: 'low' | 'moderate' | 'reasonable',
-  basis?: 'units' | 'starting-guide', reason, whatWouldChangeIt }`. See ADR 0015.
+  basis?: 'units' | 'starting-guide', plain, reason, whatWouldChangeIt }`. See ADR 0015.
 * The UI must not collapse assumptions or uncertainty behind a toggle. They render inline.
 * Bots are labelled as heuristic opponents with recognisable styles, not as strong play.
 * The ICM model states that it is Malmuth–Harville and lists what it ignores. Risk of ruin

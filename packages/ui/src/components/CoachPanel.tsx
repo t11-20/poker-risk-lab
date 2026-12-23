@@ -18,8 +18,8 @@
  *    fixtures. Prose fields are the producer's job.
  * 6. A count is called "outs" only where `countsAsOuts` (`../outs-count.ts`) says a card could be one.
  *
- * The panel emits `h2` and `h3`, never `h1`. The suggestion comes after the equity and the price, so a
- * reader meets the reasoning before the conclusion.
+ * The panel emits `h2` and `h3`, never `h1`. The reading comes first, as one plain sentence with its
+ * confidence and disclaimer, and the figures it rests on stay open below it.
  */
 
 import type {
@@ -31,7 +31,13 @@ import type {
   PotOddsSummary,
   StackContext,
 } from '@prl/contracts';
-import { callIsAllIn, LIVE_COACH_POLICY, readsFromStartingGuide, suggestedCandidate } from '@prl/poker-math';
+import {
+  callIsAllIn,
+  LIVE_COACH_POLICY,
+  plainLineOf,
+  readsFromStartingGuide,
+  suggestedCandidate,
+} from '@prl/poker-math';
 import { type ReactElement, type ReactNode, useId } from 'react';
 import { parseCardText } from '../cards.ts';
 import { cx } from '../cx.ts';
@@ -84,7 +90,6 @@ export interface CoachPanelProps {
   readonly title?: string;
   readonly className?: string;
   readonly unnestOnPhone?: boolean;
-  readonly readingFirst?: boolean;
 }
 
 const ACTION_WORD: Readonly<Record<ActionCandidate['action'], string>> = {
@@ -579,6 +584,7 @@ function SuggestionBlock({ id, suggestion, candidate }: SuggestionBlockProps): R
   // A bet or raise range is street totals, so "to"; a bare span reads as a raise from one figure to the other.
   const sized = range !== undefined && (suggestion.action === 'bet' || suggestion.action === 'raise');
   const guide = readsFromStartingGuide({ suggestion });
+  const plain = plainLineOf({ suggestion });
 
   return (
     <div id={id} tabIndex={-1} className="prl-suggestion">
@@ -604,11 +610,11 @@ function SuggestionBlock({ id, suggestion, candidate }: SuggestionBlockProps): R
         </span>
       </div>
 
-      {!guide && sized && range.min !== range.max && candidate?.to !== undefined ? (
-        <p className="prl-suggestion__reason">
-          {`${suggestion.action === 'bet' ? 'Betting' : 'Raising to'} ${formatChips(candidate.to)} is worth the most of the sizes from ${formatChips(range.min)} to ${formatUnits(range.max)}, and each other size is within one big blind of it.`}
-        </p>
-      ) : null}
+      {plain === null ? null : <p className="prl-suggestion__plain">{plain}</p>}
+      <p className="prl-suggestion__disclaimer">
+        A suggestion based on the assumptions below, not a claim about the best play. Different assumptions
+        about your opponent give different answers.
+      </p>
 
       {guide ? (
         <StatTile
@@ -638,6 +644,12 @@ function SuggestionBlock({ id, suggestion, candidate }: SuggestionBlockProps): R
         />
       )}
 
+      {!guide && sized && range.min !== range.max && candidate?.to !== undefined ? (
+        <p className="prl-suggestion__reason">
+          {`${suggestion.action === 'bet' ? 'Betting' : 'Raising to'} ${formatChips(candidate.to)} is worth the most of the sizes from ${formatChips(range.min)} to ${formatUnits(range.max)}, and each other size is within one big blind of it.`}
+        </p>
+      ) : null}
+
       <p className="prl-suggestion__reason">{suggestion.reason}</p>
 
       {changes.length === 0 ? null : (
@@ -649,11 +661,6 @@ function SuggestionBlock({ id, suggestion, candidate }: SuggestionBlockProps): R
           </ul>
         </Disclose>
       )}
-
-      <p className="prl-suggestion__disclaimer">
-        A suggestion based on the assumptions below, not a claim about the best play. Different assumptions
-        about your opponent give different answers.
-      </p>
     </div>
   );
 }
@@ -741,11 +748,6 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
     depth: `${idPrefix}-depth`,
     details: `${idPrefix}-details`,
   };
-  const figures = [
-    { id: ids.equity, label: 'Equity' },
-    { id: ids.price, label: 'Price' },
-  ];
-  const reading = { id: ids.reading, label: 'Reading' };
 
   return (
     <div className={cx('prl-coach', className)} data-unnest-on-phone={unnestOnPhone || undefined}>
@@ -763,7 +765,9 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
 
       <CoachJumpBar
         items={[
-          ...(props.readingFirst ? [reading, ...figures] : [...figures, reading]),
+          { id: ids.reading, label: 'Reading' },
+          { id: ids.equity, label: 'Equity' },
+          { id: ids.price, label: 'Price' },
           { id: ids.depth, label: 'Depth' },
           { id: ids.details, label: 'Details' },
         ]}
@@ -777,10 +781,8 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
         </Callout>
       ) : null}
 
-      {/*
-        The two figures a decision turns on, then the reading, then the detail. Leading with the reading
-        pushed the equity 1,480px down the rail (measured in Chrome).
-      */}
+      <SuggestionBlock id={ids.reading} suggestion={report.suggestion} candidate={suggested} />
+
       <div className="prl-coach__grid">
         <EquitySection
           id={ids.equity}
@@ -797,8 +799,6 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
           outOfReach={report.outOfReach}
         />
       </div>
-
-      <SuggestionBlock id={ids.reading} suggestion={report.suggestion} candidate={suggested} />
 
       <div id={ids.depth} tabIndex={-1} className="prl-coach__grid">
         <OutsSection

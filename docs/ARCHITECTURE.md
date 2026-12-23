@@ -189,8 +189,8 @@ The Coach is the product. At any decision it assembles, from the pure maths:
   sampled, a **95% confidence interval**;
 * **pot odds** and break-even equity, and the surplus or shortfall against equity;
 * **candidate EVs** per legal action, each with its derivation shown;
-* **a suggestion** with a size *range*, a confidence level that may be `low`, the reason,
-  and an explicit list of what would change it;
+* **a suggestion** opening with one plain sentence, with a size *range*, a confidence level that may be
+  `low`, the reason, and an explicit list of what would change it;
 * **the assumptions**, always, never collapsed behind a toggle.
 
 Three rules are enforced in the types themselves, not left to reviewer discipline:

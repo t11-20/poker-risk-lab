@@ -45,8 +45,8 @@ export interface Consistency {
    */
   readonly shortfallUnits: number;
   /**
-   * Zero for any action but a fold, since the rule asks whether it beats folding. For a fold, the best
-   * row that does not rest on an assumed fold frequency (`measuredBestEv`).
+   * Zero for most actions, since the rule asks whether they beat folding. For a fold, and for a choice
+   * the chips cannot judge, the best row that assumes no folds (`measuredBestEv`).
    */
   readonly benchmarkEv: number;
   /** The action whose row `benchmarkEv` was read from. `fold` when no measured row beats folding. */

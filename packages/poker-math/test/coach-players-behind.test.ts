@@ -56,7 +56,7 @@ test('a fold that only the missing chips of the seat behind decide is low confid
   assert.equal(report.suggestion.confidence, 'low');
   assert.match(report.potOdds.explanation, /1 player after you has yet to match the bet/);
   assert.match(report.potOdds.explanation, /If they call too, you play for 330 and need 27\.3%/);
-  assert.match(report.suggestion.reason, /leaves out what the player yet to match the bet would add/);
+  assert.match(report.suggestion.plain, /If the player yet to match the bet calls too, calling could pay\.$/);
   assert.ok(
     report.suggestion.whatWouldChangeIt.some((line) => /27\.3%, which your 33\.3% clears/.test(line)),
     report.suggestion.whatWouldChangeIt.join('\n'),
