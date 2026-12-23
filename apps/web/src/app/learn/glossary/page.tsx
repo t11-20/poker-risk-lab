@@ -8,7 +8,6 @@ import { Callout } from '@prl/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
-import { FallbackText } from '@/components/FallbackText.tsx';
 import { GlossaryBrowser } from '@/components/GlossaryBrowser.tsx';
 import { LEARN_PATH, loadGlossary } from '@/lib/learn-data.ts';
 
@@ -40,7 +39,7 @@ export default async function GlossaryPage(): Promise<ReactElement> {
 
       {glossary.source === 'fixture' && glossary.fallbackReason !== null ? (
         <Callout tone="warning" title="These definitions are the bundled copy">
-          <FallbackText reason={glossary.fallbackReason} />
+          {glossary.fallbackReason}
         </Callout>
       ) : null}
 

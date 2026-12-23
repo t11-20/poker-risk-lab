@@ -206,6 +206,15 @@ function warnOnNotFound(method: string, path: string): void {
   );
 }
 
+/** Screens print `ApiRequestError.message`, so these are for the reader. `logFailure` keeps the rest. */
+const NO_ANSWER = 'The app could not reach its server. Check your connection and try again.';
+const UNREADABLE_ANSWER = 'The server sent an answer the app could not read. Try again in a moment.';
+
+/** Server renders only, because a browser logs its own failed requests. No path, which can hold an id. */
+function logFailure(what: string): void {
+  if (typeof window === 'undefined') console.error(`[api] ${what}`);
+}
+
 /** `init` is built conditionally because `exactOptionalPropertyTypes` rejects `{ body: undefined }`. */
 async function call<T>(method: string, path: string, body: unknown, options: ApiCallOptions): Promise<T> {
   return (await callWithHeaders<T>(method, path, body, options)).data;
@@ -244,11 +253,8 @@ async function callWithHeaders<T>(
     response = await fetch(url, init);
   } catch (cause) {
     // No handler was reached, so there is no code or request id.
-    throw new ApiRequestError({
-      message: `could not reach the API at ${target}: ${failure(cause)}`,
-      status: 0,
-      code: 'transport',
-    });
+    logFailure(`could not reach the API at ${target}: ${failure(cause)}`);
+    throw new ApiRequestError({ message: NO_ANSWER, status: 0, code: 'transport' });
   }
 
   if (response.status === 204) {
@@ -262,11 +268,8 @@ async function callWithHeaders<T>(
   try {
     text = await response.text();
   } catch (cause) {
-    throw new ApiRequestError({
-      message: `the API at ${target} stopped sending its response: ${failure(cause)}`,
-      status: 0,
-      code: 'transport',
-    });
+    logFailure(`the API at ${target} stopped sending its response: ${failure(cause)}`);
+    throw new ApiRequestError({ message: NO_ANSWER, status: 0, code: 'transport' });
   }
   let parsed: unknown = null;
   if (text !== '') {
@@ -282,8 +285,9 @@ async function callWithHeaders<T>(
   if (!response.ok) {
     const envelope = readApiError(parsed);
     if (envelope === null) {
+      logFailure(`a ${method} got status ${response.status} with no error envelope`);
       throw new ApiRequestError({
-        message: `${method} ${path} failed with status ${response.status}`,
+        message: UNREADABLE_ANSWER,
         status: response.status,
         code: 'internal_error',
       });
@@ -299,8 +303,9 @@ async function callWithHeaders<T>(
   }
 
   if (parsed === null) {
+    logFailure(`a ${method} got status ${response.status} with a body that is not JSON`);
     throw new ApiRequestError({
-      message: `${method} ${path} returned a body that is not JSON`,
+      message: UNREADABLE_ANSWER,
       status: response.status,
       code: 'internal_error',
     });
@@ -340,6 +345,14 @@ export async function safeFetch<T>(run: () => Promise<T>): Promise<SafeResult<T>
     if (cause instanceof ApiRequestError) return { ok: false, error: cause };
     throw cause;
   }
+}
+
+/**
+ * What a failed write may say it did. Only the API's own refusal, which carries a request id, proves that
+ * nothing changed: a request that got no answer may still have been carried out.
+ */
+export function failedWrite(error: ApiRequestError, refused: string, unanswered: string): string {
+  return error.requestId === null ? unanswered : `${error.message} ${refused}`;
 }
 
 /** No query string. The cookie identifies the session, and identity in a URL ends up in logs. */

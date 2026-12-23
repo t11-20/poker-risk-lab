@@ -97,12 +97,3 @@ describe('the record figures at tablet width', () => {
     assert.equal(value(tablet, '.prl-record__figures > :last-child', 'grid-column'), 'span 2');
   });
 });
-
-describe('the replay error detail', () => {
-  it('sets the human sentence in body type and keeps mono for the hand id', () => {
-    const pageSource = readFileSync(join(HERE, '..', 'src', 'app', 'review', '[handId]', 'page.tsx'), 'utf8');
-    assert.match(pageSource, /<dd>\{detail\}<\/dd>/u);
-    assert.match(pageSource, /<code className="prl-mono">\{handId\}<\/code>/u);
-    assert.doesNotMatch(pageSource, /<dd className="prl-mono">\{detail\}<\/dd>/u);
-  });
-});

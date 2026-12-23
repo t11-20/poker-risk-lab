@@ -124,8 +124,7 @@ function messageFor(problem: HandComparisonProblem): readonly [string, string] {
     case 'unavailable':
       return [
         'The analysis service could not be reached',
-        'Every figure on this page comes from that analysis, so nothing is shown. ' +
-          `What happened: ${problem.detail}`,
+        'Every figure here comes from that analysis, so nothing is shown. Try again soon.',
       ];
     // `not-found` never reaches here — the caller renders the 404 body for it.
     case 'not-found':

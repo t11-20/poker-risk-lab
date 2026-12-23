@@ -116,8 +116,8 @@ describe('what the page shows for a named scenario', () => {
   });
 
   for (const [cause, outcome] of [
-    ['busy', { kind: 'busy', detail: 'slow down' }],
-    ['unreachable', { kind: 'unreachable', detail: 'connect ECONNREFUSED' }],
+    ['busy', { kind: 'busy' }],
+    ['unreachable', { kind: 'unreachable' }],
   ] as const) {
     it(`says the scenario could not be compared when the service is ${cause}, and shows no sample`, async () => {
       const decided = await decideScenarioComparison(REAL_ID, () =>

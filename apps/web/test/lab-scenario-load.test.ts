@@ -13,7 +13,6 @@ import { scenarios } from '@prl/content';
 import { API_PATHS, ERROR_MESSAGES, ERROR_STATUS, type ErrorCode } from '@prl/contracts';
 import { LAB_SCENARIOS, scenarioFixture } from '../src/fixtures/scenarios.ts';
 import {
-  API_ORIGIN,
   ApiRequestError,
   isApiUnavailable,
   isMissingResource,
@@ -62,18 +61,14 @@ function fromEnvelope(status: number, code: ErrorCode): ApiRequestError {
 
 function bareStatus(id: string, status: number): ApiRequestError {
   return new ApiRequestError({
-    message: `GET ${API_PATHS.scenario(id)} failed with status ${status}`,
+    message: `the ${id} answer could not be read`,
     status,
     code: 'internal_error',
   });
 }
 
 function transport(kind: 'reach' | 'body', cause: string): ApiRequestError {
-  const target = API_ORIGIN === '' ? 'this origin' : API_ORIGIN;
-  const message =
-    kind === 'reach'
-      ? `could not reach the API at ${target}: ${cause}`
-      : `the API at ${target} stopped sending its response: ${cause}`;
+  const message = `${kind}: ${cause}`;
   return new ApiRequestError({ message, status: 0, code: 'transport' });
 }
 
@@ -378,16 +373,12 @@ describe('decideScenarioLoad', () => {
           const cause = column === 'busy' ? 'busy' : 'unreachable';
           if (cell === 'sampled') {
             assert.ok(bundled !== null, label);
-            assert.deepEqual(
-              returned,
-              { state: 'sampled', response: bundled, detail: error.message, cause },
-              label,
-            );
+            assert.deepEqual(returned, { state: 'sampled', response: bundled, cause }, label);
             if (returned.state === 'sampled') assert.equal(returned.response, bundled, label);
             return;
           }
           assert.equal(bundled, null, label);
-          assert.deepEqual(returned, { state: 'unavailable', detail: error.message, cause }, label);
+          assert.deepEqual(returned, { state: 'unavailable', cause }, label);
         };
 
         const liveResult: SafeResult<Carrier> = { ok: true, data };
@@ -448,11 +439,10 @@ describe('decideScenarioLoad', () => {
     assert.equal(sampled.state, 'sampled');
     if (sampled.state !== 'sampled') throw new Error(fixtureId);
     assert.equal(sampled.response, produced);
-    assert.equal(sampled.detail, error.message);
     assert.equal(produced.scenario.id, fixtureId);
 
     const unavailable = decideScenarioLoad(contentId, { ok: false, error }, scenarioFixture);
-    assert.deepEqual(unavailable, { state: 'unavailable', detail: error.message, cause: 'unreachable' });
+    assert.deepEqual(unavailable, { state: 'unavailable', cause: 'unreachable' });
   });
 
   it('uses the lookup it was given, not the id’s place in the catalogue', () => {
@@ -475,7 +465,6 @@ describe('decideScenarioLoad', () => {
     assert.equal(sampled.state, 'sampled');
     if (sampled.state !== 'sampled') throw new Error(contentId);
     assert.equal(sampled.response, injected);
-    assert.equal(sampled.detail, error.message);
 
     calls = 0;
     const refused = decideScenarioLoad(fixtureId, { ok: false, error }, (asked) => {
@@ -484,7 +473,7 @@ describe('decideScenarioLoad', () => {
       return null;
     });
     assert.equal(calls, 1);
-    assert.deepEqual(refused, { state: 'unavailable', detail: error.message, cause: 'unreachable' });
+    assert.deepEqual(refused, { state: 'unavailable', cause: 'unreachable' });
   });
 
   it('asks for the id it was given and shows the shipped fixture only on an outage', async () => {
@@ -505,7 +494,6 @@ describe('decideScenarioLoad', () => {
     // scenarioFixture builds a new object on every call, so the shipped copy matches by value.
     assert.deepEqual(sampled.response, produced);
     assert.equal(sampled.response.scenario.id, fixtureId);
-    assert.equal(sampled.detail, error.message);
 
     paths.length = 0;
     const unavailable = await loadLabScenario(contentId, (path) => {
@@ -513,7 +501,7 @@ describe('decideScenarioLoad', () => {
       return { ok: false, error };
     });
     assert.deepEqual(paths, [API_PATHS.scenario(contentId)]);
-    assert.deepEqual(unavailable, { state: 'unavailable', detail: error.message, cause: 'unreachable' });
+    assert.deepEqual(unavailable, { state: 'unavailable', cause: 'unreachable' });
 
     paths.length = 0;
     const live = await loadLabScenario(contentId, (path) => {
@@ -539,7 +527,7 @@ describe('decideScenarioLoad', () => {
       return { ok: false, error };
     });
     assert.deepEqual(paths, [API_PATHS.scenario(padded)]);
-    assert.deepEqual(paddedLoad, { state: 'unavailable', detail: error.message, cause: 'unreachable' });
+    assert.deepEqual(paddedLoad, { state: 'unavailable', cause: 'unreachable' });
 
     const upper = fixtureId.toUpperCase();
     assert.notEqual(upper, fixtureId);
@@ -549,7 +537,7 @@ describe('decideScenarioLoad', () => {
       return { ok: false, error };
     });
     assert.deepEqual(paths, [API_PATHS.scenario(upper)]);
-    assert.deepEqual(upperLoad, { state: 'unavailable', detail: error.message, cause: 'unreachable' });
+    assert.deepEqual(upperLoad, { state: 'unavailable', cause: 'unreachable' });
 
     const missing = await loadLabScenario(fixtureId, (path) => {
       paths.push(path);

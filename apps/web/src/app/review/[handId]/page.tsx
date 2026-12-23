@@ -76,11 +76,9 @@ export async function generateMetadata({
 function ReviewUnavailable({
   handId,
   cause,
-  detail,
 }: {
   readonly handId: string;
   readonly cause: ReviewFallbackCause;
-  readonly detail: string;
 }): ReactElement {
   return (
     <div className="prl-container prl-review-page">
@@ -111,10 +109,6 @@ function ReviewUnavailable({
           <dd>
             <code className="prl-mono">{handId}</code>
           </dd>
-        </div>
-        <div>
-          <dt className="prl-label">What happened</dt>
-          <dd>{detail}</dd>
         </div>
       </dl>
       {/* The slow-answer note is false for a 429, which answered at once. */}
@@ -159,7 +153,7 @@ export default async function HandReviewPage({
   // time, so the page renders the missing-hand body itself.
   if (data.state === 'missing') return <ReviewNotFoundBody />;
   if (data.state === 'unavailable') {
-    return <ReviewUnavailable handId={handId} cause={data.cause} detail={data.detail} />;
+    return <ReviewUnavailable handId={handId} cause={data.cause} />;
   }
 
   const { review } = data;

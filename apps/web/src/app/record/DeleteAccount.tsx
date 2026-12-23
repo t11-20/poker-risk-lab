@@ -13,7 +13,7 @@ import { ACCOUNT_DELETE_CONFIRMATION } from '@prl/contracts';
 import { Button, Callout, pluralise } from '@prl/ui';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type ReactElement, useEffect, useId, useRef, useState } from 'react';
-import { deleteAccount, fetchSession } from '@/lib/api.ts';
+import { deleteAccount, failedWrite, fetchSession } from '@/lib/api.ts';
 import { browserSpotStore, removeLibrary, type SpotRemoval } from '@/lib/spot-storage.ts';
 
 /**
@@ -93,7 +93,14 @@ export function AccountDeletion({ deletable }: AccountDeletionProps): ReactEleme
       }
       const result = await deleteAccount(token);
       if (!result.ok) {
-        setDeletion({ state: 'failed', message: `${result.error.message} Nothing was deleted.` });
+        setDeletion({
+          state: 'failed',
+          message: failedWrite(
+            result.error,
+            'Nothing was deleted.',
+            'No answer came back, so your account may or may not be deleted. Reload the page to check.',
+          ),
+        });
         return;
       }
       // Only once the server has confirmed, so a refused deletion leaves the spots where they were.

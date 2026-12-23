@@ -91,11 +91,10 @@ export type ScenarioLoad<R extends ScenarioCarrier> =
   | {
       readonly state: 'sampled';
       readonly response: R;
-      readonly detail: string;
       readonly cause: FallbackCause;
     }
   | { readonly state: 'missing' }
-  | { readonly state: 'unavailable'; readonly detail: string; readonly cause: FallbackCause };
+  | { readonly state: 'unavailable'; readonly cause: FallbackCause };
 
 /** The document head. Description is absent, not empty, when the page has nothing to describe. */
 export type ScenarioDocument = { readonly title: string; readonly description?: string };
@@ -116,7 +115,6 @@ export type ScenarioPageForResult<R extends ScenarioCarrier> =
   | {
       readonly body: 'unavailable';
       readonly metadata: { readonly title: string; readonly description: string };
-      readonly detail: string;
       readonly cause: FallbackCause;
     };
 
@@ -159,7 +157,6 @@ function pageFromLoad<R extends ScenarioCarrier>(
     return {
       body: 'unavailable',
       metadata: { title: decision.title, description: decision.description },
-      detail: loaded.detail,
       cause: loaded.cause,
     };
   }
@@ -184,8 +181,8 @@ export function decideScenarioLoad<R extends ScenarioCarrier>(
   if (!listFallsBackToBundle(error)) throw error;
   const cause = fallbackCause(error);
   const fixture = fixtureFor(id);
-  if (fixture !== null) return { state: 'sampled', response: fixture, detail: error.message, cause };
-  return { state: 'unavailable', detail: error.message, cause };
+  if (fixture !== null) return { state: 'sampled', response: fixture, cause };
+  return { state: 'unavailable', cause };
 }
 
 /**

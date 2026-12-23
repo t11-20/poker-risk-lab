@@ -58,15 +58,14 @@ async function answering<T>(status: number, code: string, run: () => Promise<T>)
 const rateLimited = <T>(run: () => Promise<T>): Promise<T> => answering(429, 'rate_limited', run);
 
 function assertBusySample(
-  loaded: { readonly source: string; readonly fallbackReason: { text: string; cause: string } | null } | null,
+  loaded: { readonly source: string; readonly fallbackReason: string | null } | null,
   what: string,
 ): void {
   assert.ok(loaded !== null, `${what}: a 429 became a not-found`);
   assert.equal(loaded.source, 'fixture', `${what}: a 429 did not serve the bundled copy`);
-  const text = loaded.fallbackReason?.text ?? '';
+  const text = loaded.fallbackReason ?? '';
   assert.match(text, /busy/u, `${what}: the notice does not say the service is busy`);
   assert.doesNotMatch(text, /not reachable|could not be reached/u, `${what}: a 429 is not an outage`);
-  assert.equal(loaded.fallbackReason?.cause, BUSY, `${what}: the API's own words are dropped`);
 }
 
 const LESSON = READABLE_LESSON_IDS[0];
@@ -90,8 +89,7 @@ describe('a 429 serves the bundled copy, and says the service is busy', () => {
     assert.ok(PROFILE !== undefined);
     const stats = await rateLimited(() => loadProfileStats(PROFILE));
     assert.equal(stats.stats, null);
-    assert.match(stats.unavailableReason?.text ?? '', /busy/u);
-    assert.equal(stats.unavailableReason?.cause, BUSY);
+    assert.match(stats.unavailableReason ?? '', /busy/u);
   });
 
   it('is an error, not a not-found, for a lesson the bundle does not carry', async () => {

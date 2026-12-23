@@ -35,7 +35,6 @@ import {
 import { ArchetypeName } from '@/components/ArchetypeName.tsx';
 import { CompareChoiceLimit } from '@/components/CompareChoiceLimit.tsx';
 import { DifficultyPicker } from '@/components/DifficultyPicker.tsx';
-import { FallbackText } from '@/components/FallbackText.tsx';
 import { LegendSigil } from '@/components/LegendSigil.tsx';
 import { ProfileDisclaimers } from '@/components/ProfileDisclaimers.tsx';
 import {
@@ -45,7 +44,6 @@ import {
   scenarioCaveats,
 } from '@/lib/compare-scenario.ts';
 import { compareSummaryRows, type SampledLead, sampledLead } from '@/lib/compare-summary.ts';
-import type { FallbackReason } from '@/lib/fallback.ts';
 import { COMPARE_SCENARIO_PARAM } from '@/lib/lab-compare-link.ts';
 import {
   LEGENDS_BACK,
@@ -161,9 +159,9 @@ interface Shown {
   readonly comparison: CompareProfilesResponse | null;
   readonly spot: CompareSituation | null;
   readonly live: boolean;
-  readonly sampleReason: FallbackReason | null;
+  readonly sampleReason: string | null;
   /** A requested scenario that was not compared. The sample is never shown in its place. */
-  readonly unavailable: FallbackReason | null;
+  readonly unavailable: string | null;
 }
 
 export default async function ComparePage({ searchParams }: ComparePageProps): Promise<ReactElement> {
@@ -208,7 +206,7 @@ export default async function ComparePage({ searchParams }: ComparePageProps): P
             spot: null,
             live: false,
             sampleReason: null,
-            unavailable: { text: SCENARIO_UNAVAILABLE_SENTENCES[decided.cause], cause: decided.detail },
+            unavailable: SCENARIO_UNAVAILABLE_SENTENCES[decided.cause],
           };
   }
   const notices = selectionNotices(selection, profileIds, nameOf, shown.live);
@@ -257,17 +255,13 @@ export default async function ComparePage({ searchParams }: ComparePageProps): P
 
       {shown.sampleReason === null ? null : (
         <Callout tone="warning" title="This comparison is a bundled sample spot">
-          <p>
-            <FallbackText reason={shown.sampleReason} />
-          </p>
+          <p>{shown.sampleReason}</p>
         </Callout>
       )}
 
       {shown.unavailable === null || target.kind !== 'scenario' ? null : (
         <Callout tone="warning" title="This scenario could not be compared now">
-          <p>
-            <FallbackText reason={shown.unavailable} />
-          </p>
+          <p>{shown.unavailable}</p>
           <p>
             <Link href={`/lab/${encodeURIComponent(target.scenario.id)}`}>
               {`Back to ${target.scenario.title}`}

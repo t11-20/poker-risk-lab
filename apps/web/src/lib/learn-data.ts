@@ -23,7 +23,6 @@ import {
   isRateLimited,
   safeFetch,
 } from './api.ts';
-import type { FallbackReason } from './fallback.ts';
 import { readerCallOptions } from './server-session.ts';
 
 export const LEARN_PATH = '/learn';
@@ -39,15 +38,15 @@ export interface LearnData<T> {
   readonly data: T;
   readonly source: LearnDataSource;
   /** What a screen can show a reader. Null when the content is live. */
-  readonly fallbackReason: FallbackReason | null;
+  readonly fallbackReason: string | null;
 }
 
 function live<T>(data: T): LearnData<T> {
   return { data, source: 'api', fallbackReason: null };
 }
 
-function sampled<T>(data: T, text: string, cause: string): LearnData<T> {
-  return { data, source: 'fixture', fallbackReason: { text, cause } };
+function sampled<T>(data: T, fallbackReason: string): LearnData<T> {
+  return { data, source: 'fixture', fallbackReason };
 }
 
 const LESSONS_FALLBACK =
@@ -81,7 +80,7 @@ export async function loadLessonList(): Promise<LearnData<LessonListResponse>> {
   if (result.ok) return live(result.data);
   const text = sampleText(result.error, LESSONS_FALLBACK, LESSONS_BUSY);
   if (text === null) throw result.error;
-  return sampled(LEARN_LESSON_LIST_FIXTURE, text, result.error.message);
+  return sampled(LEARN_LESSON_LIST_FIXTURE, text);
 }
 
 /**
@@ -112,7 +111,7 @@ export async function loadLesson(lessonId: ContentId): Promise<LearnData<LessonR
   // A busy service may have the lesson, so it is not a not-found.
   if (fixture === null && isRateLimited(result.error)) throw result.error;
   if (fixture === null) return null;
-  return sampled(fixture, text, result.error.message);
+  return sampled(fixture, text);
 }
 
 export async function loadGlossary(): Promise<LearnData<GlossaryResponse>> {
@@ -120,7 +119,7 @@ export async function loadGlossary(): Promise<LearnData<GlossaryResponse>> {
   if (result.ok) return live(result.data);
   const text = sampleText(result.error, GLOSSARY_FALLBACK, GLOSSARY_BUSY);
   if (text === null) throw result.error;
-  return sampled(LEARN_GLOSSARY_FIXTURE, text, result.error.message);
+  return sampled(LEARN_GLOSSARY_FIXTURE, text);
 }
 
 /** Derived from the fixture, so a new bundled body updates the index with no second edit. */

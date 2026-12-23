@@ -11,7 +11,7 @@ import { Button, Callout, formatUnits } from '@prl/ui';
 import Link from 'next/link';
 import { type ReactElement, useState } from 'react';
 import { SteadyText } from '@/components/SteadyText.tsx';
-import { apiSend, fetchSession, safeFetch } from '@/lib/api.ts';
+import { apiSend, failedWrite, fetchSession, safeFetch } from '@/lib/api.ts';
 
 export type ResetState =
   | { readonly state: 'idle' }
@@ -54,7 +54,14 @@ export function UnitsReset({ table }: { readonly table?: TableReset }): ReactEle
       setReset(
         result.ok
           ? { state: 'done', units: result.data.units }
-          : { state: 'failed', message: `${result.error.message} Nothing was changed.` },
+          : {
+              state: 'failed',
+              message: failedWrite(
+                result.error,
+                'Nothing was changed.',
+                'No answer came back, so your units may or may not be reset. Reload the page to check.',
+              ),
+            },
       );
     })();
   };

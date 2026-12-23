@@ -71,18 +71,6 @@ describe('the record page', () => {
     assert.match(page, /recordLists\(record\.progress\)/u);
   });
 
-  it('puts the unavailable reason in a paragraph of its own, since a reason may end without a stop', () => {
-    const callout = /title="Your record could not be fetched">([\s\S]*?)<\/Callout>/u.exec(page)?.[1];
-    assert.ok(callout !== undefined, 'read no unavailable callout');
-    const paragraphs = [...callout.matchAll(/<p>([\s\S]*?)<\/p>/gu)].map((m) =>
-      (m[1] ?? '').replace(/\s+/gu, ' ').trim(),
-    );
-    assert.deepEqual(paragraphs, [
-      '{record.reason}',
-      'Your counts are hidden until the record loads, because zeroes would be wrong.',
-    ]);
-  });
-
   it('formats the reset amount the way every other surface does (REGRESSION)', () => {
     assert.doesNotMatch(reset, /String\(reset\.units\)/u);
     assert.match(reset, /formatUnits\(reset\.units\)/u);
