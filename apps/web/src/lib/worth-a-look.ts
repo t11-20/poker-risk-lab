@@ -16,7 +16,7 @@ import type { HandReplay, ReplayStep } from './hand-replay.ts';
 const isSized = ({ action }: ActionCandidate): boolean => action === 'bet' || action === 'raise';
 
 /** What one point of the reader's share is worth to a row: the pot it plays for when called, over 100. */
-function unitsPerPoint({ pot, toCall }: CoachReport['potOdds'], row: ActionCandidate): number {
+export function unitsPerPoint({ pot, toCall }: CoachReport['potOdds'], row: ActionCandidate): number {
   if (row.action === 'fold') return 0;
   const callerAdds = isSized(row) ? row.cost - toCall : 0;
   return ((1 - (row.foldEquityAssumed ?? 0)) * (pot + row.cost + callerAdds)) / 100;
@@ -51,10 +51,12 @@ function suggestsSize({ suggestion }: CoachReport, action: string, to: number): 
 
 /**
  * Low confidence usually means the two best lines are close, which excuses neither a fold nor a shove far
- * behind both. Before the flop, and on a fold others may still call, it doubts the figures themselves.
+ * behind both. Before the flop it doubts the figures themselves, and a call is worth more than its row says
+ * when others may still call too, so a low fold reading never questions one.
  */
-function doubtsItsOwnReading({ street, suggestion }: CoachReport): boolean {
-  return suggestion.confidence === 'low' && (street === 'preflop' || suggestion.action === 'fold');
+function doubtsItsOwnReading({ street, suggestion }: CoachReport, chosen: string): boolean {
+  if (suggestion.confidence !== 'low') return false;
+  return street === 'preflop' || (suggestion.action === 'fold' && chosen === 'call');
 }
 
 /** How far a decision was behind the reading, or `null` where nothing may be said. */
@@ -65,9 +67,9 @@ function gapOf(
   const { decision, analysis } = step;
   // The server's fold for a reader whose clock ran out was not their choice.
   if (decision === null || analysis === null || !step.isViewerDecision || decision.wasAutomatic) return null;
-  if (readsFromStartingGuide(analysis) || doubtsItsOwnReading(analysis)) return null;
-
   const { action, to } = decision;
+  if (readsFromStartingGuide(analysis) || doubtsItsOwnReading(analysis, action)) return null;
+
   let size: number | undefined;
   if (action === 'bet' || action === 'raise') {
     if (to === null || suggestsSize(analysis, action, to)) return null;
