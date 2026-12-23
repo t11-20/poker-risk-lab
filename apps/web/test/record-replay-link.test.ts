@@ -51,6 +51,18 @@ it('offers replay alongside the progress figures when the learner has finished a
   assert.doesNotMatch(await render(0), link);
 });
 
+it('puts the reset button after what it does, and before what it leaves alone', async () => {
+  // The panel shows in every state but signed out, the failed read included.
+  const page = await renderRecord(json(503, {}));
+  const order = ['Resetting them puts your balance back', 'Reset my units to', 'It does not erase anything'];
+  const at = order.map((text) => page.indexOf(text));
+  assert.ok(!at.includes(-1), `missing: ${at.join(', ')}`);
+  assert.deepEqual(
+    at,
+    at.toSorted((a, b) => a - b),
+  );
+});
+
 it('offers a working route to the table in the Reset panel when signed out', async () => {
   const page = await renderRecord(
     json(401, { error: { code: 'not_authenticated', message: 'No session.', requestId: 'req-1' } }),

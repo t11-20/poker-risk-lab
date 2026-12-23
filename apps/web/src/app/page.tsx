@@ -13,7 +13,7 @@ import { CHECKS_PATH } from '@/lib/checks.ts';
 import { homeSpot } from '@/lib/home-spot.ts';
 import { firstLesson } from '@/lib/learn-curriculum.ts';
 import { LEARN_PATH, lessonHref } from '@/lib/learn-data.ts';
-import { RECORD_PATH } from '@/lib/record-data.ts';
+import { RESET_PATH } from '@/lib/record-data.ts';
 import '@/styles/home.css';
 
 export const metadata: Metadata = {
@@ -56,7 +56,7 @@ export default function HomePage(): ReactElement {
             <strong>Not a gambling product.</strong> There is no real money in this app. Chips are{' '}
             <strong>units</strong>: free practice counters with no monetary value, which cannot be bought,
             sold, transferred or cashed out, and which you can{' '}
-            <Link href={RECORD_PATH}>reset to the starting amount at any time</Link>. Nothing here is a
+            <Link href={RESET_PATH}>reset to the starting amount at any time</Link>. Nothing here is a
             recommendation, and no figure is presented as the one correct play.
           </p>
         </div>
